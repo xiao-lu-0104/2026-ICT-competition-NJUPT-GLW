@@ -1,0 +1,28 @@
+# ---- ARM DesignStart Eval：版权限制，不得入库 ----
+src/m0-Kernel/*
+!src/m0-Kernel/README.md
+
+doc/arm_cortex_m0_*.pdf
+
+# ---- Vivado 生成物 ----
+*.jou
+*.log
+*.str
+*.runs/
+*.cache/
+*.hw/
+*.sim/
+*.ip_user_files/
+*.gen/
+.Xil/
+
+# ---- Quartus 生成物 ----
+db/
+incremental_db/
+output_files/
+
+# ---- 系统/编辑器 ----
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
