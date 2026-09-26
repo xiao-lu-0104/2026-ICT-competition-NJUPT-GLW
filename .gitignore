@@ -2,9 +2,13 @@
 src/m0-Kernel/*
 !src/m0-Kernel/README.md
 
-doc/arm_cortex_m0_*.pdf
+# ---- 个人工作区（计划/会话/验收速查/聊天记录）：不入库 ----
+doc/
 
-# ---- Vivado 生成物 ----
+# ---- 完整 ARM 交付包（vendor，版权限制，不进库）----
+vendor/
+
+# ----Vivado生成物 ----
 *.jou
 *.log
 *.str
@@ -16,24 +20,27 @@ doc/arm_cortex_m0_*.pdf
 *.gen/
 .Xil/
 
-# ---- XSim 仿真产物（都在 src/sim 里生成）----
+# ----Vivado 工程目录（可重建，不入库）----
+project/
+
+# ----XSim仿真产物----
 xvlog.pb
 xelab.pb
 xsim.dir/
 *.wdb
 *.vcd
 
-# ---- 固件编译产物 ----
+# ----固件编译产物----
 *.elf
 *.bin
 *.map
 
-# ---- Quartus 生成物 ----
+# ----Quartus生成物----
 db/
 incremental_db/
 output_files/
 
-# ---- 系统/编辑器 ----
+# ----系统/编辑器----
 Thumbs.db
 Desktop.ini
 .DS_Store
