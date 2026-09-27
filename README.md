@@ -4,9 +4,13 @@
 
 ```
 src/
-  axi/          自研总线与DMA：ahb2axi.v  dma6.v
+  axi/          自研总线与DMA：ahb2axi.v  axi_crossbar.v  axi_sram_ctrl.v  axi2apb.v  dma6.v  fir_wrap.v
+  fir/          FIR 加速器 RTL
+  uart/         自研 UART：uart.v
   soc/          m0_wrap.v
-  sim/          仿真与测试台：axi_ram.v  ahb_ram.v  tb_m0.v  tb_bridge.v  tb_dma.v  tb_m0_axi.v
+  sim/          测试台 tb_*.v
+    model/      总线从设备模型：axi_ram.v
+    legacy/     早期模型与测试台：ahb_ram.v  tb_m0.v
   firmware/     固件源码：startup.s  link.ld  main.c  bin2mem.py
   m0-Kernel/    ARM Cortex-M0 RTL，只读不修改
 doc/            计划与文档，本地保留，不入 Git
@@ -30,21 +34,28 @@ vendor/         ARM DesignStart 交付包，不入 Git
 
 ## 当前进度
 
-- 已完成：CPU 子系统、AHB-AXI 总线桥、6 通道 DMA 和行为级 AXI RAM 模型
-- 进行中：AXI 互连、FIR 加速器
-- 待开发：SRAM 控制器、AXI-APB 总线桥、UART、上板联调
+- 已完成：CPU 子系统、AHB-AXI 总线桥、AXI 互连、SRAM 控制器、6 通道 DMA、FIR 加速器、AXI-APB 总线桥、UART
+- 进行中：系统集成仿真，M0 经总线驱动 UART 回显已跑通；下一步挂 DMA 与 FIR 跑全链
+- 待开发：上板联调
 - 时间节点：板卡 10/5 到货，技术报告 10/19 前提交，初赛截止 10/20
 
 ## 仿真
 
-Vivado 图形界面：打开 project/ICT_proj/ICT_proj.xpr，Add Sources 加入测试台与依赖文件，Set as Top 后 Run Simulation；默认只跑 1000ns，要先 Restart 再 Run All。命令行：xvlog 源文件，再 xelab -timescale 1ns/1ps 顶层 -s 快照，最后 xsim 快照 -runall。
+Vivado 图形界面：打开 project/ICT_proj/ICT_proj.xpr，Add Sources 加入测试台与依赖文件，Set as Top 后 Run Simulation；默认只跑 1000ns，要先 Restart 再 Run All。命令行：xvlog 源文件，SystemVerilog 文件加 -sv；再 xelab -timescale 1ns/1ps 顶层 -s 快照；最后 xsim 快照 -runall。FIR 测试台需附 glbl.v 并加 -L unisims_ver。
 
 | 测试台 | 依赖 | 验证内容 |
 | --- | --- | --- |
-| tb_m0 | m0_wrap ahb_ram | M0 执行固件，伪 printf 打印 Hello |
-| tb_bridge | ahb2axi axi_ram | 桥读写、字节使能、背靠背地址相位 |
-| tb_dma | dma6 axi_ram | DMA 搬运、链式、4KB 跨界、排队、非法参数报错 |
-| tb_m0_axi | M0 桥 axi_ram | 系统冒烟，Hello 与落盘校验 |
+| tb_sram | axi_sram_ctrl | 字节使能、burst、SLVERR、读写并发、背靠背 |
+| tb_apb | axi2apb | APB 相位、等待状态、PSLVERR、非法地址 DECERR、ID 回显 |
+| tb_uart | uart | 发送时序、回环收发、溢出、中断 |
+| tb_crossbar | axi_crossbar model/axi_ram | 仲裁、ID 路由、写冲突、读冲突、错误响应 |
+| tb_bridge | ahb2axi model/axi_ram | 桥读写、字节使能、背靠背地址相位 |
+| tb_dma | dma6 model/axi_ram | DMA 搬运、链式、4KB 跨界、排队、非法参数报错 |
+| tb_fir | fir 全部 RTL | FIR 冲激响应 |
+| tb_fir_wrap | fir_wrap fir 全部 RTL | FIR 寄存器访问、系数装载、结果读出 |
+| tb_m0_axi | M0 桥 model/axi_ram | 系统冒烟：Hello 与落盘校验 |
+| tb_m0_sram | M0 桥 axi_crossbar axi_sram_ctrl | 系统集成：Hello 与落盘校验 |
+| tb_m0_uart | M0 桥 axi_crossbar axi_sram_ctrl axi2apb uart | 系统 v3：UART 回显与 Hello |
 
 ## 固件编译
 
