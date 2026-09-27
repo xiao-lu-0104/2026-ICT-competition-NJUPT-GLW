@@ -4,7 +4,9 @@ src/m0-Kernel/*
 
 # ---- 个人工作区：默认不入库（例外：赛题原文 PDF 放行，供队友对照）----
 doc/*
-!doc/3*.pdf
+!doc/赛题/
+doc/赛题/*
+!doc/赛题/3*.pdf
 
 # ---- 完整 ARM 交付包（vendor，版权限制，不进库）----
 vendor/
