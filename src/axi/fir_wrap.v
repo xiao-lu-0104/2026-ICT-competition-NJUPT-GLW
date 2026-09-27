@@ -270,6 +270,7 @@ module fir_wrap #(
 
   //fir core
   filt_fir #(
+    .P_NUMERIC_MODE(0),
     .P_TAPS(P_TAPS),
     .P_DATA_WIDTH(16),
     .P_COEFF_WIDTH(16),
@@ -299,7 +300,11 @@ module fir_wrap #(
     .event_s_reload_tlast_missing(),
     .event_s_reload_tlast_unexpected(),
     .event_s_config_tlast_missing(),
-    .event_config_invalid()
+    .event_config_invalid(),
+    .data_convert_overflow(),
+    .coeff_convert_overflow(),
+    .data_convert_invalid(),
+    .coeff_convert_invalid()
   );
 
 endmodule

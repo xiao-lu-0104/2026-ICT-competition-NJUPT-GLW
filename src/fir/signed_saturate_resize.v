@@ -1,4 +1,5 @@
 `timescale 1ns/1ps
+
 module signed_saturate_resize #(
     parameter integer IN_WIDTH  = 24,
     parameter integer OUT_WIDTH = 12
