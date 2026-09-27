@@ -35,8 +35,8 @@ vendor/         ARM DesignStart 交付包，不入 Git
 ## 当前进度
 
 - 已完成：CPU 子系统、AHB-AXI 总线桥、AXI 互连、SRAM 控制器、6 通道 DMA、FIR 加速器、AXI-APB 总线桥、UART
-- 进行中：系统集成仿真，M0 经总线驱动 UART 回显已跑通；下一步挂 DMA 与 FIR 跑全链
-- 待开发：上板联调
+- 进行中：全链仿真已跑通：M0 配系数 → DMA 搬入 → FIR 滤波 → done 触发 DMA 搬回 → 读回比对
+- 待开发：顶层与约束、上板联调
 - 时间节点：板卡 10/5 到货，技术报告 10/19 前提交，初赛截止 10/20
 
 ## 仿真
@@ -55,7 +55,7 @@ Vivado 图形界面：打开 project/ICT_proj/ICT_proj.xpr，Add Sources 加入�
 | tb_fir_wrap | fir_wrap fir 全部 RTL | FIR 寄存器访问、系数装载、结果读出 |
 | tb_m0_axi | M0 桥 model/axi_ram | 系统冒烟：Hello 与落盘校验 |
 | tb_m0_sram | M0 桥 axi_crossbar axi_sram_ctrl | 系统集成：Hello 与落盘校验 |
-| tb_m0_uart | M0 桥 axi_crossbar axi_sram_ctrl axi2apb uart | 系统 v3：UART 回显与 Hello |
+| tb_m0_full | M0 桥 axi_crossbar axi_sram_ctrl fir_wrap dma6 axi2apb uart | 全链：Hello + FIR 数据流 + UART 回显 |
 
 ## 固件编译
 

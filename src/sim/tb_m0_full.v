@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 
-module tb_m0_uart;
+module tb_m0_full;
 
   reg clk;
   reg reset_n;
@@ -68,6 +68,28 @@ module tb_m0_uart;
   wire m0_arid, m0_arvalid, m0_arready;
   wire m0_rid, m0_rlast, m0_rvalid, m0_rready;
 
+  //crossbar m1 (fir)
+  wire [31:0]m1_awaddr, m1_wdata, m1_araddr, m1_rdata;
+  wire [7:0]m1_awlen, m1_arlen;
+  wire [2:0]m1_awsize, m1_arsize;
+  wire [1:0]m1_awburst, m1_arburst, m1_bresp, m1_rresp;
+  wire [3:0]m1_wstrb;
+  wire m1_awid, m1_awvalid, m1_awready, m1_wlast, m1_wvalid, m1_wready;
+  wire m1_bid, m1_bvalid, m1_bready;
+  wire m1_arid, m1_arvalid, m1_arready;
+  wire m1_rid, m1_rlast, m1_rvalid, m1_rready;
+
+  //crossbar m2 (dma regs)
+  wire [31:0]m2_awaddr, m2_wdata, m2_araddr, m2_rdata;
+  wire [7:0]m2_awlen, m2_arlen;
+  wire [2:0]m2_awsize, m2_arsize;
+  wire [1:0]m2_awburst, m2_arburst, m2_bresp, m2_rresp;
+  wire [3:0]m2_wstrb;
+  wire m2_awid, m2_awvalid, m2_awready, m2_wlast, m2_wvalid, m2_wready;
+  wire m2_bid, m2_bvalid, m2_bready;
+  wire m2_arid, m2_arvalid, m2_arready;
+  wire m2_rid, m2_rlast, m2_rvalid, m2_rready;
+
   //crossbar m3 (apb)
   wire [31:0]m3_awaddr, m3_wdata, m3_araddr, m3_rdata;
   wire [7:0]m3_awlen, m3_arlen;
@@ -78,6 +100,17 @@ module tb_m0_uart;
   wire m3_bid, m3_bvalid, m3_bready;
   wire m3_arid, m3_arvalid, m3_arready;
   wire m3_rid, m3_rlast, m3_rvalid, m3_rready;
+
+  //dma master
+  wire [31:0]dm_awaddr, dm_wdata, dm_araddr, dm_rdata;
+  wire [7:0]dm_awlen, dm_arlen;
+  wire [2:0]dm_awsize, dm_arsize;
+  wire [1:0]dm_awburst, dm_arburst, dm_bresp, dm_rresp;
+  wire [3:0]dm_wstrb;
+  wire dm_awid, dm_awvalid, dm_awready, dm_wlast, dm_wvalid, dm_wready;
+  wire dm_bid, dm_bvalid, dm_bready;
+  wire dm_arid, dm_arvalid, dm_arready;
+  wire dm_rid, dm_rlast, dm_rvalid, dm_rready;
 
   //apb
   wire a_psel;
@@ -92,6 +125,7 @@ module tb_m0_uart;
 
   reg rxd_pc;
   wire txd_pc;
+  wire fir_done_pulse;
 
   m0_wrap m0_wrap_inst0 (
     .clk(clk),
@@ -188,24 +222,35 @@ module tb_m0_uart;
     .s0_rlast(rlast),
     .s0_rvalid(rvalid),
     .s0_rready(rready),
-    .s1_awid(1'b0),
-    .s1_awaddr(32'h0),
-    .s1_awlen(8'h0),
-    .s1_awsize(3'h0),
-    .s1_awburst(2'h0),
-    .s1_awvalid(1'b0),
-    .s1_wdata(32'h0),
-    .s1_wstrb(4'h0),
-    .s1_wlast(1'b0),
-    .s1_wvalid(1'b0),
-    .s1_bready(1'b0),
-    .s1_arid(1'b0),
-    .s1_araddr(32'h0),
-    .s1_arlen(8'h0),
-    .s1_arsize(3'h0),
-    .s1_arburst(2'h0),
-    .s1_arvalid(1'b0),
-    .s1_rready(1'b0),
+    .s1_awid(dm_awid),
+    .s1_awaddr(dm_awaddr),
+    .s1_awlen(dm_awlen),
+    .s1_awsize(dm_awsize),
+    .s1_awburst(dm_awburst),
+    .s1_awvalid(dm_awvalid),
+    .s1_awready(dm_awready),
+    .s1_wdata(dm_wdata),
+    .s1_wstrb(dm_wstrb),
+    .s1_wlast(dm_wlast),
+    .s1_wvalid(dm_wvalid),
+    .s1_wready(dm_wready),
+    .s1_bid(dm_bid),
+    .s1_bresp(dm_bresp),
+    .s1_bvalid(dm_bvalid),
+    .s1_bready(dm_bready),
+    .s1_arid(dm_arid),
+    .s1_araddr(dm_araddr),
+    .s1_arlen(dm_arlen),
+    .s1_arsize(dm_arsize),
+    .s1_arburst(dm_arburst),
+    .s1_arvalid(dm_arvalid),
+    .s1_arready(dm_arready),
+    .s1_rid(dm_rid),
+    .s1_rdata(dm_rdata),
+    .s1_rresp(dm_rresp),
+    .s1_rlast(dm_rlast),
+    .s1_rvalid(dm_rvalid),
+    .s1_rready(dm_rready),
     .m0_awid(m0_awid),
     .m0_awaddr(m0_awaddr),
     .m0_awlen(m0_awlen),
@@ -235,28 +280,64 @@ module tb_m0_uart;
     .m0_rlast(m0_rlast),
     .m0_rvalid(m0_rvalid),
     .m0_rready(m0_rready),
-    .m1_awready(1'b0),
-    .m1_wready(1'b0),
-    .m1_bid(1'b0),
-    .m1_bresp(2'h0),
-    .m1_bvalid(1'b0),
-    .m1_arready(1'b0),
-    .m1_rid(1'b0),
-    .m1_rdata(32'h0),
-    .m1_rresp(2'h0),
-    .m1_rlast(1'b0),
-    .m1_rvalid(1'b0),
-    .m2_awready(1'b0),
-    .m2_wready(1'b0),
-    .m2_bid(1'b0),
-    .m2_bresp(2'h0),
-    .m2_bvalid(1'b0),
-    .m2_arready(1'b0),
-    .m2_rid(1'b0),
-    .m2_rdata(32'h0),
-    .m2_rresp(2'h0),
-    .m2_rlast(1'b0),
-    .m2_rvalid(1'b0),
+    .m1_awid(m1_awid),
+    .m1_awaddr(m1_awaddr),
+    .m1_awlen(m1_awlen),
+    .m1_awsize(m1_awsize),
+    .m1_awburst(m1_awburst),
+    .m1_awvalid(m1_awvalid),
+    .m1_awready(m1_awready),
+    .m1_wdata(m1_wdata),
+    .m1_wstrb(m1_wstrb),
+    .m1_wlast(m1_wlast),
+    .m1_wvalid(m1_wvalid),
+    .m1_wready(m1_wready),
+    .m1_bid(m1_bid),
+    .m1_bresp(m1_bresp),
+    .m1_bvalid(m1_bvalid),
+    .m1_bready(m1_bready),
+    .m1_arid(m1_arid),
+    .m1_araddr(m1_araddr),
+    .m1_arlen(m1_arlen),
+    .m1_arsize(m1_arsize),
+    .m1_arburst(m1_arburst),
+    .m1_arvalid(m1_arvalid),
+    .m1_arready(m1_arready),
+    .m1_rid(m1_rid),
+    .m1_rdata(m1_rdata),
+    .m1_rresp(m1_rresp),
+    .m1_rlast(m1_rlast),
+    .m1_rvalid(m1_rvalid),
+    .m1_rready(m1_rready),
+    .m2_awid(m2_awid),
+    .m2_awaddr(m2_awaddr),
+    .m2_awlen(m2_awlen),
+    .m2_awsize(m2_awsize),
+    .m2_awburst(m2_awburst),
+    .m2_awvalid(m2_awvalid),
+    .m2_awready(m2_awready),
+    .m2_wdata(m2_wdata),
+    .m2_wstrb(m2_wstrb),
+    .m2_wlast(m2_wlast),
+    .m2_wvalid(m2_wvalid),
+    .m2_wready(m2_wready),
+    .m2_bid(m2_bid),
+    .m2_bresp(m2_bresp),
+    .m2_bvalid(m2_bvalid),
+    .m2_bready(m2_bready),
+    .m2_arid(m2_arid),
+    .m2_araddr(m2_araddr),
+    .m2_arlen(m2_arlen),
+    .m2_arsize(m2_arsize),
+    .m2_arburst(m2_arburst),
+    .m2_arvalid(m2_arvalid),
+    .m2_arready(m2_arready),
+    .m2_rid(m2_rid),
+    .m2_rdata(m2_rdata),
+    .m2_rresp(m2_rresp),
+    .m2_rlast(m2_rlast),
+    .m2_rvalid(m2_rvalid),
+    .m2_rready(m2_rready),
     .m3_awid(m3_awid),
     .m3_awaddr(m3_awaddr),
     .m3_awlen(m3_awlen),
@@ -323,6 +404,115 @@ module tb_m0_uart;
     .s_rlast(m0_rlast),
     .s_rvalid(m0_rvalid),
     .s_rready(m0_rready)
+  );
+
+  fir_wrap #(
+    .IDW(1),
+    .P_TAPS(82),
+    .P_INPUT_SAMPLE_RATE_HZ(25_000_000),
+    .P_DATA_FRAC_BITS(0),
+    .P_COEFF_FRAC_BITS(0),
+    .P_OUTPUT_FRAC_BITS(0)
+  ) fir_wrap_inst0 (
+    .clk(clk),
+    .reset_n(reset_n),
+    .o_done(fir_done_pulse),
+    .s_awid(m1_awid),
+    .s_awaddr(m1_awaddr),
+    .s_awlen(m1_awlen),
+    .s_awsize(m1_awsize),
+    .s_awburst(m1_awburst),
+    .s_awvalid(m1_awvalid),
+    .s_awready(m1_awready),
+    .s_wdata(m1_wdata),
+    .s_wstrb(m1_wstrb),
+    .s_wlast(m1_wlast),
+    .s_wvalid(m1_wvalid),
+    .s_wready(m1_wready),
+    .s_bid(m1_bid),
+    .s_bresp(m1_bresp),
+    .s_bvalid(m1_bvalid),
+    .s_bready(m1_bready),
+    .s_arid(m1_arid),
+    .s_araddr(m1_araddr),
+    .s_arlen(m1_arlen),
+    .s_arsize(m1_arsize),
+    .s_arburst(m1_arburst),
+    .s_arvalid(m1_arvalid),
+    .s_arready(m1_arready),
+    .s_rid(m1_rid),
+    .s_rdata(m1_rdata),
+    .s_rresp(m1_rresp),
+    .s_rlast(m1_rlast),
+    .s_rvalid(m1_rvalid),
+    .s_rready(m1_rready)
+  );
+
+  dma6 #(
+    .IDW(1)
+  ) dma6_inst0 (
+    .clk(clk),
+    .reset_n(reset_n),
+    .ext_trig(fir_done_pulse),
+    .irq(),
+    .s_awid(m2_awid),
+    .s_awaddr(m2_awaddr),
+    .s_awlen(m2_awlen),
+    .s_awsize(m2_awsize),
+    .s_awburst(m2_awburst),
+    .s_awvalid(m2_awvalid),
+    .s_awready(m2_awready),
+    .s_wdata(m2_wdata),
+    .s_wstrb(m2_wstrb),
+    .s_wlast(m2_wlast),
+    .s_wvalid(m2_wvalid),
+    .s_wready(m2_wready),
+    .s_bid(m2_bid),
+    .s_bresp(m2_bresp),
+    .s_bvalid(m2_bvalid),
+    .s_bready(m2_bready),
+    .s_arid(m2_arid),
+    .s_araddr(m2_araddr),
+    .s_arlen(m2_arlen),
+    .s_arsize(m2_arsize),
+    .s_arburst(m2_arburst),
+    .s_arvalid(m2_arvalid),
+    .s_arready(m2_arready),
+    .s_rid(m2_rid),
+    .s_rdata(m2_rdata),
+    .s_rresp(m2_rresp),
+    .s_rlast(m2_rlast),
+    .s_rvalid(m2_rvalid),
+    .s_rready(m2_rready),
+    .m_awid(dm_awid),
+    .m_awaddr(dm_awaddr),
+    .m_awlen(dm_awlen),
+    .m_awsize(dm_awsize),
+    .m_awburst(dm_awburst),
+    .m_awvalid(dm_awvalid),
+    .m_awready(dm_awready),
+    .m_wdata(dm_wdata),
+    .m_wstrb(dm_wstrb),
+    .m_wlast(dm_wlast),
+    .m_wvalid(dm_wvalid),
+    .m_wready(dm_wready),
+    .m_bid(dm_bid),
+    .m_bresp(dm_bresp),
+    .m_bvalid(dm_bvalid),
+    .m_bready(dm_bready),
+    .m_arid(dm_arid),
+    .m_araddr(dm_araddr),
+    .m_arlen(dm_arlen),
+    .m_arsize(dm_arsize),
+    .m_arburst(dm_arburst),
+    .m_arvalid(dm_arvalid),
+    .m_arready(dm_arready),
+    .m_rid(dm_rid),
+    .m_rdata(dm_rdata),
+    .m_rresp(dm_rresp),
+    .m_rlast(dm_rlast),
+    .m_rvalid(dm_rvalid),
+    .m_rready(dm_rready)
   );
 
   axi2apb #(
@@ -394,12 +584,15 @@ module tb_m0_uart;
   reg mon_we;
   reg [7:0]ch;
   reg hello_done;
+  reg chain_done;
   reg [7:0]rb;
   integer i;
+  integer k;
+  integer acc;
 
   //firmware preload
   initial begin
-    $display("==== M0 UART TB START ====");
+    $display("==== M0 FULL TB START ====");
     #1;
     //bram power-up value is 0 on xilinx fpga
     for (i = 0; i < 16384; i = i + 1)
@@ -415,17 +608,21 @@ module tb_m0_uart;
       ch = hwdata[8*mon_addr[1:0] +: 8];
       if (ch == 8'h0) begin
         repeat (32) @(posedge clk);
-        if (axi_sram_ctrl_inst0.mem[2048] === 32'h6C6C6548 && axi_sram_ctrl_inst0.mem[2049] === 32'h0000006F) begin
-          $display("");
-          $display("HELLO OK: bridge + crossbar + sram_ctrl + true sram");
+        if (!hello_done) begin
+          if (axi_sram_ctrl_inst0.mem[2048] === 32'h6C6C6548 && axi_sram_ctrl_inst0.mem[2049] === 32'h0000006F) begin
+            $display("");
+            $display("HELLO OK: bridge + crossbar + sram_ctrl + true sram");
+          end
+          else begin
+            $display("");
+            $display("HELLO FAIL: mem[2048]=%h mem[2049]=%h",
+                     axi_sram_ctrl_inst0.mem[2048], axi_sram_ctrl_inst0.mem[2049]);
+            errs = errs + 1;
+          end
+          hello_done = 1;
         end
-        else begin
-          $display("");
-          $display("HELLO FAIL: mem[2048]=%h mem[2049]=%h",
-                   axi_sram_ctrl_inst0.mem[2048], axi_sram_ctrl_inst0.mem[2049]);
-          errs = errs + 1;
-        end
-        hello_done = 1;
+        else
+          chain_done = 1;
       end
       else
         $write("%c", ch);
@@ -472,9 +669,34 @@ module tb_m0_uart;
   initial begin
     rxd_pc = 1'b1;
     hello_done = 0;
+    chain_done = 0;
     errs = 0;
     @(posedge reset_n);
     while (!hello_done) @(posedge clk);
+    $display("");
+    $display("FIR chain test:");
+
+    k = 0;
+    while (!chain_done && (k < 100000)) begin
+      @(posedge clk);
+      k = k + 1;
+    end
+    if (!chain_done) begin
+      errs = errs + 1;
+      $display("  [FAIL] chain timeout");
+    end else begin
+      //check sram result by prefix sums
+      acc = 0;
+      for (i = 0; i < 64; i = i + 1) begin
+        if (i <= 81) acc = acc + ((i <= 40) ? (i + 1) : (82 - i));
+        if (axi_sram_ctrl_inst0.mem[3200 + i][15:0] !== acc[15:0]) begin
+          errs = errs + 1;
+          if (errs <= 10)
+            $display("  [FAIL] out[%0d]=%0d expect %0d", i, axi_sram_ctrl_inst0.mem[3200 + i][15:0], acc);
+        end
+      end
+    end
+
     $display("");
     $display("UART echo test:");
 
@@ -510,10 +732,10 @@ module tb_m0_uart;
 
     if (errs == 0) begin
       $display("");
-      $display("==== M0 UART ALL PASS ====");
+      $display("==== M0 FULL ALL PASS ====");
     end else begin
       $display("");
-      $display("==== M0 UART FAIL: %0d ====", errs);
+      $display("==== M0 FULL FAIL: %0d ====", errs);
     end
     $finish;
   end
@@ -522,15 +744,15 @@ module tb_m0_uart;
   always @(posedge clk)
     if (lockup) begin
       $display("");
-      $display("==== M0 UART LOCKUP ====");
+      $display("==== M0 FULL LOCKUP ====");
       $finish;
     end
 
   //watchdog
   initial begin
-    #2_000_000;
+    #3_000_000;
     $display("");
-    $display("==== M0 UART TIMEOUT ====");
+    $display("==== M0 FULL TIMEOUT ====");
     $finish;
   end
 
