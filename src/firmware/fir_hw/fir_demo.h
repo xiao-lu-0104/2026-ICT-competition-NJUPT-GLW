@@ -1,0 +1,13 @@
+#ifndef FIR_DEMO_H
+#define FIR_DEMO_H
+
+#include <stdint.h>
+#include "fir_regs.h"
+
+void fir_load_coeffs(const uint32_t *c);
+void fir_run(int n);
+int fir_wait_done(int spin_max);
+int16_t fir_read_out(int i);
+void fir_demo(void);
+
+#endif

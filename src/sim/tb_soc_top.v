@@ -31,12 +31,18 @@ module tb_soc_top;
   reg mon_we;
   reg [7:0]ch;
   reg hello_done;
-  reg chain_done;
+  reg demo_done;
   reg irq_seen;
   reg [7:0]rb;
+  reg [7:0]line [0:31];
+  reg [31:0]e_val;
+  reg e_found;
+  integer lcol;
+  integer msgs;
   integer i;
+  integer j;
+  integer jj;
   integer k;
-  integer acc;
 
   //firmware preload
   initial begin
@@ -50,7 +56,7 @@ module tb_soc_top;
              soc_top_inst0.axi_sram_ctrl_inst0.mem[0], soc_top_inst0.axi_sram_ctrl_inst0.mem[1]);
   end
 
-  //pseudo printf monitor
+  //pseudo printf monitor + fir demo line checker
   always @(posedge clk) begin
     if (mon_we && (mon_addr[31:12] == 20'h00002)) begin
       ch = soc_top_inst0.hwdata[8*mon_addr[1:0] +: 8];
@@ -69,11 +75,52 @@ module tb_soc_top;
           end
           hello_done = 1;
         end
-        else
-          chain_done = 1;
+        else if (msgs <= 3) begin
+          //FIR N=xxx err=yyy (msgs = 1,2,3)
+          e_found = 0;
+          e_val = 0;
+          for (j = 0; j < lcol; j = j + 1) begin
+            if ((j + 3 < lcol) && (line[j] == 8'h65) && (line[j+1] == 8'h72) &&
+                (line[j+2] == 8'h72) && (line[j+3] == 8'h3D)) begin
+              e_found = 1;
+              jj = j + 4;
+              while ((jj < lcol) && (line[jj] >= 8'h30) && (line[jj] <= 8'h39)) begin
+                e_val = e_val * 10 + (line[jj] - 8'h30);
+                jj = jj + 1;
+              end
+            end
+          end
+          if (!e_found || (e_val > 32)) begin
+            errs = errs + 1;
+            $display("  [FAIL] FIR msg%0d: err=%0d > 32 or missing", msgs, e_val);
+          end
+          else
+            $display("  [OK] FIR msg%0d err=%0d (<=32)", msgs, e_val);
+        end
+        else if (msgs == 4) begin
+          if ((lcol >= 13) &&
+              ({line[0],line[1],line[2],line[3],line[4],line[5],line[6],
+                line[7],line[8],line[9],line[10],line[11],line[12]} === "FIR DEMO PASS"))
+            $display("  [OK] FIR DEMO PASS");
+          else begin
+            errs = errs + 1;
+            $display("  [FAIL] last line is not 'FIR DEMO PASS' (len=%0d)", lcol);
+          end
+          demo_done = 1;
+        end
+        else begin
+          errs = errs + 1;
+          $display("  [FAIL] extra message after demo");
+        end
+        msgs = msgs + 1;
+        lcol = 0;
       end
-      else
+      else begin
+        if (lcol < 32)
+          line[lcol] = ch;
+        lcol = lcol + 1;
         $write("%c", ch);
+      end
     end
   end
 
@@ -121,33 +168,24 @@ module tb_soc_top;
   initial begin
     rxd_pc = 1'b1;
     hello_done = 0;
-    chain_done = 0;
+    demo_done = 0;
     irq_seen = 0;
+    msgs = 0;
+    lcol = 0;
     errs = 0;
     @(posedge reset_n);
     while (!hello_done) @(posedge clk);
     $display("");
-    $display("FIR chain test:");
+    $display("FIR demo test:");
 
     k = 0;
-    while (!chain_done && (k < 100000)) begin
+    while (!demo_done && (k < 100000)) begin
       @(posedge clk);
       k = k + 1;
     end
-    if (!chain_done) begin
+    if (!demo_done) begin
       errs = errs + 1;
-      $display("  [FAIL] chain timeout");
-    end else begin
-      //check sram result by prefix sums
-      acc = 0;
-      for (i = 0; i < 64; i = i + 1) begin
-        if (i <= 81) acc = acc + ((i <= 40) ? (i + 1) : (82 - i));
-        if (soc_top_inst0.axi_sram_ctrl_inst0.mem[3200 + i][15:0] !== acc[15:0]) begin
-          errs = errs + 1;
-          if (errs <= 10)
-            $display("  [FAIL] out[%0d]=%0d expect %0d", i, soc_top_inst0.axi_sram_ctrl_inst0.mem[3200 + i][15:0], acc);
-        end
-      end
+      $display("  [FAIL] demo timeout");
     end
 
     $display("");

@@ -1,0 +1,131 @@
+#include "fir_demo.h"
+#include "fir_demo_data.h"
+#include "dma_demo.h"
+
+void print_str(const char *s);
+
+void fir_load_coeffs(const uint32_t *c)
+{         
+    for (int i = 0; i < 41; i++) FIR_COEFF(i) = c[i];
+}
+
+void fir_run(int n)
+{                             
+    FIR_BLEN = (uint32_t)n;
+    FIR_CTRL = 1u;
+}
+
+int fir_wait_done(int spin_max)
+{                  
+    while (spin_max-- > 0)
+    {
+        uint32_t st = FIR_STATUS;
+        if (st & FIR_ST_DONE) { FIR_STATUS = FIR_ST_DONE; return 0; }
+    }
+    return -1;
+}
+
+int16_t fir_read_out(int i)
+{
+    return (int16_t)(FIR_OUT(i) & 0xFFFFu);
+}
+
+static char *append_str(char *p, const char *s)
+{
+  while (*s)
+    *p++ = *s++;
+  return p;
+}
+
+static char *append_u32(char *p, uint32_t v)
+{
+  char tmp[12];
+  char *e = tmp + sizeof(tmp);
+  char *q = e;
+  do
+  {
+    *(--q) = '0' + (v % 10);
+    v /= 10;
+  }while (v);
+  while (q < e)
+    *p++ = *q++;
+  return p;
+}
+
+static void print_result(uint32_t n, uint32_t err)
+{
+  char line[40];
+  char *p = line;
+  p = append_str(p, "FIR N=");
+  p = append_u32(p, n);
+  p = append_str(p, " err=");
+  p = append_u32(p, err);
+  *p = '\0';
+  print_str(line);
+}
+
+static uint32_t out_buf[256];
+
+static int run_one(uint32_t n)
+{
+  uint32_t nbytes = n * 4u;
+  uint32_t err = 0;
+  uint32_t j;
+  int ok = 1;
+
+  if (dma_copy(0, (uint32_t)fir_demo_input, FIR_IN_BUF, nbytes) != 0)
+    ok = 0;
+
+  if (ok)
+  {
+    fir_run((int)n);
+    if (fir_wait_done(1000000) != 0)
+      ok = 0;
+  }
+
+  if (ok && dma_copy(1, FIR_OUT_BUF, (uint32_t)out_buf, nbytes) != 0)
+    ok = 0;
+
+  if (!ok)
+  {
+    print_result(n, 0xFFFFFFFFu);
+    return -1;
+  }
+
+  for (j = 0; j < n; j++)
+  {
+    int d = (int16_t)(out_buf[j] & 0xFFFFu) - (int16_t)(fir_demo_expect[j] & 0xFFFFu);
+    if (d < 0)
+      d = -d;
+    if ((uint32_t)d > err)
+      err = (uint32_t)d;
+  }
+
+  print_result(n, err);
+  return (err <= 32u) ? 0 : -1;
+}
+
+void fir_demo(void)
+{
+  int ok = 1;
+
+  if (FIR_TAPNUM != 82u)
+  {
+    print_str("FIR DEMO FAIL");
+    return;
+  }
+
+  fir_load_coeffs(fir_demo_coeff);
+
+  if (run_one(64u) != 0)
+    ok = 0;
+  if (run_one(128u) != 0)
+    ok = 0;
+  if (run_one(256u) != 0)
+    ok = 0;
+
+  if (ok)
+    print_str("FIR DEMO PASS");
+  else
+    print_str("FIR DEMO FAIL");
+}

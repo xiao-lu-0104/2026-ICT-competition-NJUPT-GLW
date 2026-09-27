@@ -11,11 +11,11 @@ src/
   sim/          测试台 tb_*.v
     model/      总线从设备模型：axi_ram.v
     legacy/     早期模型与测试台：ahb_ram.v  tb_m0.v
-  firmware/     固件源码：startup.s  link.ld  main.c  bin2mem.py
+  firmware/     固件源码：startup.s  link.ld  main.c  bin2mem.py  fir_hw/  dma_hw/
   m0-Kernel/    ARM Cortex-M0 RTL，只读不修改
 doc/            计划与文档，本地保留，不入 Git
 project/        Vivado 工程，本地保留，不入 Git
-tools/          PDF 提取、会话转录小工具、Vivado 综合脚本
+tools/          PDF 提取、会话转录小工具、Vivado 综合脚本、FIR 金标准工具
 vendor/         ARM DesignStart 交付包，不入 Git
 ```
 
@@ -54,6 +54,7 @@ Vivado 图形界面：打开 project/ICT_proj/ICT_proj.xpr，Add Sources 加入�
 | tb_dma | dma6 model/axi_ram | DMA 搬运、链式、4KB 跨界、排队、非法参数报错 |
 | tb_fir | fir 全部 RTL | FIR 冲激响应 |
 | tb_fir_wrap | fir_wrap fir 全部 RTL | FIR 寄存器访问、系数装载、结果读出 |
+| tb_fir_vec | fir 全部 RTL vec_fir/*.hex | 带符号满量程向量回放，与金标准逐位一致 |
 | tb_m0_axi | M0 桥 model/axi_ram | 系统冒烟：Hello 与落盘校验 |
 | tb_m0_sram | M0 桥 axi_crossbar axi_sram_ctrl | 系统集成：Hello 与落盘校验 |
 | tb_soc_top | soc_top | 全链：Hello + FIR 数据流 + UART 回显 |
@@ -66,7 +67,7 @@ Vivado 图形界面：打开 project/ICT_proj/ICT_proj.xpr，Add Sources 加入�
 
 ```powershell
 cd src/firmware
-arm-none-eabi-gcc -mcpu=cortex-m0 -mthumb -Os -Wall -Wextra -ffreestanding -nostdlib -nostartfiles -T link.ld startup.s main.c -o fw.elf
+arm-none-eabi-gcc -mcpu=cortex-m0 -mthumb -Os -Wall -Wextra -ffreestanding -nostdlib -nostartfiles -T link.ld -Ifir_hw -Idma_hw '-Wl,--no-warn-rwx-segments' startup.s main.c fir_hw/fir_demo.c dma_hw/dma_demo.c -o fw.elf -lgcc
 arm-none-eabi-objcopy -O binary fw.elf fw.bin
 python bin2mem.py fw.bin fw.mem
 ```
