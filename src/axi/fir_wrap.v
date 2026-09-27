@@ -45,7 +45,7 @@ module fir_wrap #(
 
   localparam integer NCOEF = (P_TAPS + 1) / 2;
 
-  localparam [2:0] F_IDLE=3'd0, F_LOAD=3'd1, F_COMMIT=3'd2, F_RUN=3'd3;
+  localparam [2:0] F_IDLE=3'd0, F_LOAD=3'd1, F_COMMIT=3'd2, F_RUN=3'd3, F_RESET=3'd4;
 
   //regs and block buffers
   reg [15:0]coeff_stage [0:40];
@@ -61,6 +61,8 @@ module fir_wrap #(
   reg [5:0]coeff_idx;
   reg [8:0]feed_idx;
   reg [8:0]out_idx;
+  reg core_rst_r;
+  reg [1:0]rst_cnt;
 
   //slave write
   reg sw_active, sw_bad;
@@ -132,6 +134,8 @@ module fir_wrap #(
       coeff_idx <= 6'd0;
       feed_idx <= 9'd0;
       out_idx <= 9'd0;
+      core_rst_r <= 1'b0;
+      rst_cnt <= 2'd0;
       busy_r <= 1'b0;
       done_r <= 1'b0;
       done_pulse <= 1'b0;
@@ -150,8 +154,18 @@ module fir_wrap #(
             coeff_idx <= 6'd0;
             feed_idx <= 9'd0;
             out_idx <= 9'd0;
-            f_state <= F_LOAD;
+            core_rst_r <= 1'b1;
+            rst_cnt <= 2'd0;
+            f_state <= F_RESET;
           end
+        end
+      end else if (f_state == F_RESET) begin
+        //clear fir core history so blocks are independent
+        if (rst_cnt == 2'd2) begin
+          core_rst_r <= 1'b0;
+          f_state <= F_LOAD;
+        end else begin
+          rst_cnt <= rst_cnt + 2'd1;
         end
       end else if (f_state == F_LOAD) begin
         if (s_axis_reload_tready) begin
@@ -289,7 +303,7 @@ module fir_wrap #(
     .P_INPUT_SAMPLE_RATE_HZ(P_INPUT_SAMPLE_RATE_HZ)
   ) u_fir (
     .iw_clk(clk),
-    .iw_rst(~reset_n),
+    .iw_rst(~reset_n | core_rst_r),
     .s_axis_data_tvalid(s_axis_data_tvalid),
     .s_axis_data_tready(s_axis_data_tready),
     .s_axis_data_tdata(s_axis_data_tdata),
