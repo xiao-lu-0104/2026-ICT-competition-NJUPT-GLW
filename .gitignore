@@ -2,9 +2,12 @@
 src/m0-Kernel/*
 !src/m0-Kernel/README.md
 
-# ---- 个人工作区：默认不入库（例外：赛题原文 PDF、综合报告放行，供队友对照）----
+# ---- 个人工作区：默认不入库（例外：赛题原文 PDF、综合报告、技术报告放行，供队友对照）----
 doc/*
 !doc/synth_*.rpt
+!doc/报告/
+doc/报告/*
+!doc/报告/*.md
 !doc/赛题/
 doc/赛题/*
 !doc/赛题/3*.pdf
