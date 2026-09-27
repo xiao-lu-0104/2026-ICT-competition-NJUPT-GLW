@@ -2,8 +2,9 @@
 src/m0-Kernel/*
 !src/m0-Kernel/README.md
 
-# ---- 个人工作区（计划/会话/验收速查/聊天记录）：不入库 ----
-doc/
+# ---- 个人工作区：默认不入库（例外：赛题原文 PDF 放行，供队友对照）----
+doc/*
+!doc/3*.pdf
 
 # ---- 完整 ARM 交付包（vendor，版权限制，不进库）----
 vendor/

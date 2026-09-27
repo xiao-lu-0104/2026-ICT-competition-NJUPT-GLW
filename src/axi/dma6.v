@@ -1,0 +1,476 @@
+`timescale 1ns/1ps
+module dma6 #( parameter IDW = 1)(
+  input clk,
+  input reset_n,
+  input ext_trig,
+  output [5:0]irq,
+
+  input [IDW-1:0]s_awid,
+  input [31:0]s_awaddr,
+  input [7:0]s_awlen,
+  input [2:0]s_awsize,
+  input [1:0]s_awburst,
+  input s_awvalid,
+  output s_awready,
+  input [31:0]s_wdata,
+  input [3:0]s_wstrb,
+  input s_wlast,
+  input s_wvalid,
+  output s_wready,
+  output [IDW-1:0]s_bid,
+  output [1:0]s_bresp,
+  output s_bvalid,
+  input s_bready,
+
+  input [IDW-1:0]s_arid,
+  input [31:0]s_araddr,
+  input [7:0]s_arlen,
+  input [2:0]s_arsize,
+  input [1:0]s_arburst,
+  input s_arvalid,
+  output s_arready,
+  output [IDW-1:0]s_rid,
+  output [31:0]s_rdata,
+  output [1:0]s_rresp,
+  output s_rlast,
+  output s_rvalid,
+  input s_rready,
+
+  output [IDW-1:0]m_awid,
+  output [31:0]m_awaddr,
+  output [7:0]m_awlen,
+  output [2:0]m_awsize,
+  output [1:0]m_awburst,
+  output m_awvalid,
+  input m_awready,
+  output [31:0]m_wdata,
+  output [3:0]m_wstrb,
+  output m_wlast,
+  output m_wvalid,
+  input m_wready,
+  input [IDW-1:0]m_bid,
+  input [1:0]m_bresp,
+  input m_bvalid,
+  output m_bready,
+
+  output [IDW-1:0]m_arid,
+  output [31:0]m_araddr,
+  output [7:0]m_arlen,
+  output [2:0]m_arsize,
+  output [1:0]m_arburst,
+  output m_arvalid,
+  input m_arready,
+  input [IDW-1:0]m_rid,
+  input [31:0]m_rdata,
+  input [1:0]m_rresp,
+  input m_rlast,
+  input m_rvalid,
+  output m_rready
+);
+
+  localparam [31:0] VER=32'h0001_0006;
+  localparam [2:0] E_IDLE=3'd0, E_RD=3'd1, E_RD_W=3'd2, E_WR=3'd3, E_WR_B=3'd4, E_DONE=3'd5, E_ERR=3'd6;
+
+  //channel_registers(block A)
+  reg [31:0]ch_src [0:5];
+  reg [31:0]ch_dst [0:5];
+  reg [31:0]ch_len [0:5];
+  reg [31:0]ch_ctrl [0:5];
+  reg [31:0]ch_next [0:5];
+  reg [31:0]ch_trig [0:5];
+  reg [5:0]st_done, st_err, pending;
+  reg ext_d;
+
+  //engine(block B)
+  reg [2:0]e_state;
+  reg [2:0]e_ch;
+  reg [31:0]e_src, e_dst, e_cnt;         //e_cnt
+  reg [4:0]e_beats, e_rleft, e_wleft, e_bp;
+  reg [1:0]e_bcfg;
+  reg e_aw_done, e_rerr;
+  reg e_chain_en;
+  reg [2:0]e_chain_tgt;
+  reg [31:0]e_buf [0:16];                //chunk buffer
+  reg [2:0]rr_ptr;
+  reg [2:0]g_ch;
+  reg g_found;
+  reg grant_pulse, done_pulse, err_pulse;
+  reg [2:0]grant_ch_r, pulse_ch_r;
+  reg [5:0]st_busy;
+
+  //slave_write(block C)
+  reg sw_active, sw_bad;
+  reg [31:0]sw_addr;
+  reg b_valid;
+  reg [1:0]b_resp_r;
+
+  //slave_read(block D)
+  reg sr_active, sr_bad;
+  reg [31:0]sr_addr;
+  reg [7:0]sr_left;
+
+  reg [31:0]rd_mux;
+  reg [5:0]irq_r;
+
+  integer k, k2, k3;
+
+  wire [31:0]wmask = {{8{s_wstrb[3]}}, {8{s_wstrb[2]}}, {8{s_wstrb[1]}}, {8{s_wstrb[0]}}};
+  wire [31:0]wdatam = s_wdata & wmask;
+
+  wire sw_in_range = (sw_addr[31:12] == 20'h40001);
+  wire sw_global = sw_in_range && (sw_addr[11:8] == 4'h0);
+  wire sw_chan = sw_in_range && (sw_addr[11:8] == 4'h1) && (sw_addr[7:5] <= 3'd5);
+
+  wire bad_cfg = (ch_len[g_ch] == 32'd0) | (ch_len[g_ch][1:0] != 2'b00) |
+                 (ch_src[g_ch][1:0] != 2'b00) | (ch_dst[g_ch][1:0] != 2'b00) |
+                 (~ch_ctrl[g_ch][4]) | (~ch_ctrl[g_ch][5]);
+
+  always @(*) begin
+    g_found = 1'b0;
+    g_ch = 3'd0;
+    for (k = 0; k < 6; k = k + 1) begin
+      k2 = rr_ptr + k;
+      if (k2 > 5) k2 = k2 - 6;
+      if (!g_found && pending[k2]) begin
+        g_found = 1'b1;
+        g_ch = k2[2:0];
+      end
+    end
+  end
+
+  function [4:0] calc_b;
+    input [31:0]saddr, daddr, rem;
+    input [1:0]bcfg;
+    reg [10:0]b_s, b_d;
+    begin
+      case (bcfg)
+        2'd0: calc_b = 5'd1;
+        2'd1: calc_b = 5'd4;
+        2'd2: calc_b = 5'd8;
+        default: calc_b = 5'd16;
+      endcase
+      if (rem < {27'b0, calc_b}) calc_b = rem[4:0];
+      b_s = (32'h1000 - (saddr & 32'hFFF)) >> 2;
+      b_d = (32'h1000 - (daddr & 32'hFFF)) >> 2;
+      if (b_s < {6'b0, calc_b}) calc_b = b_s[4:0];
+      if (b_d < {6'b0, calc_b}) calc_b = b_d[4:0];
+      if (calc_b == 5'd0) calc_b = 5'd1;
+    end
+  endfunction
+
+  //master
+  wire [4:0]m_widx = e_beats - e_wleft;
+
+  assign m_arid = {IDW{1'b0}};
+  assign m_araddr = e_src;
+  assign m_arlen = {3'b000, (e_beats - 5'd1)};
+  assign m_arsize = 3'b010;
+  assign m_arburst = 2'b01;
+  assign m_arvalid = (e_state == E_RD);
+  assign m_rready = (e_state == E_RD_W);
+
+  assign m_awid = {IDW{1'b1}};
+  assign m_awaddr = e_dst;
+  assign m_awlen = {3'b000, (e_beats - 5'd1)};
+  assign m_awsize = 3'b010;
+  assign m_awburst = 2'b01;
+  assign m_awvalid = (e_state == E_WR) && !e_aw_done;
+  assign m_wvalid = (e_state == E_WR) && (e_wleft != 5'd0);
+  assign m_wdata = e_buf[m_widx];
+  assign m_wstrb = 4'hF;
+  assign m_wlast = (e_wleft == 5'd1);
+  assign m_bready = (e_state == E_WR_B);
+
+  //slave
+  assign s_awready = !sw_active;
+  assign s_wready = sw_active;
+  assign s_bid = {IDW{1'b0}};
+  assign s_bresp = b_resp_r;
+  assign s_bvalid = b_valid;
+
+  assign s_arready = !sr_active;
+  assign s_rid = {IDW{1'b0}};
+  assign s_rvalid = sr_active;
+  assign s_rdata = rd_mux;
+  assign s_rresp = sr_bad ? 2'b10 : 2'b00;
+  assign s_rlast = (sr_left == 8'd0);
+
+  //read mux
+  always @(*) begin
+    rd_mux = 32'h0;
+    if (sr_addr[31:12] == 20'h40001) begin
+      if (sr_addr[11:8] == 4'h0) begin
+        case (sr_addr[4:0])
+          5'h00: rd_mux = VER;
+          5'h04: rd_mux = {10'b0, st_err, 2'b0, st_done, 2'b0, st_busy};
+          default: rd_mux = 32'h0;
+        endcase
+      end else if (sr_addr[7:5] <= 3'd5) begin
+        case (sr_addr[4:0])
+          5'h00: rd_mux = ch_src[sr_addr[7:5]];
+          5'h04: rd_mux = ch_dst[sr_addr[7:5]];
+          5'h08: rd_mux = ch_len[sr_addr[7:5]];
+          5'h0C: rd_mux = ch_ctrl[sr_addr[7:5]];
+          5'h10: rd_mux = {29'b0, st_err[sr_addr[7:5]], st_busy[sr_addr[7:5]], st_done[sr_addr[7:5]]};
+          5'h14: rd_mux = ch_next[sr_addr[7:5]];
+          5'h18: rd_mux = ch_trig[sr_addr[7:5]];
+          default: rd_mux = 32'h0;
+        endcase
+      end
+    end
+  end
+
+  //irq
+  always @(*) begin
+    for (k3 = 0; k3 < 6; k3 = k3 + 1)
+      irq_r[k3] = (st_done[k3] | st_err[k3]) & ch_ctrl[k3][1];
+  end
+  assign irq = irq_r;
+
+  //blockA
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+      for (k = 0; k < 6; k = k + 1) begin
+        ch_src[k] <= 32'h0;
+        ch_dst[k] <= 32'h0;
+        ch_len[k] <= 32'h0;
+        ch_ctrl[k] <= 32'h0;
+        ch_next[k] <= 32'h0;
+        ch_trig[k] <= 32'h0;
+      end
+      st_done <= 6'h0;
+      st_err <= 6'h0;
+      pending <= 6'h0;
+      ext_d <= 1'b0;
+    end else begin
+      ext_d <= ext_trig;
+
+      if (grant_pulse) begin
+        pending[grant_ch_r] <= 1'b0;
+        st_done[grant_ch_r] <= 1'b0;
+        st_err[grant_ch_r] <= 1'b0;
+      end
+
+      if (done_pulse) begin
+        st_done[pulse_ch_r] <= 1'b1;
+        if (e_chain_en) pending[e_chain_tgt] <= 1'b1;
+      end
+
+      if (err_pulse) st_err[pulse_ch_r] <= 1'b1;
+
+      if (ext_trig && !ext_d) begin
+        for (k = 0; k < 6; k = k + 1)
+          if ((ch_trig[k][1:0] == 2'd2) && !st_busy[k])
+            pending[k] <= 1'b1;
+      end
+
+      if (sw_active && s_wvalid) begin
+        if (sw_global) begin
+        end else if (sw_chan) begin
+          case (sw_addr[4:0])
+            5'h00: ch_src[sw_addr[7:5]] <= (ch_src[sw_addr[7:5]] & ~wmask) | wdatam;
+            5'h04: ch_dst[sw_addr[7:5]] <= (ch_dst[sw_addr[7:5]] & ~wmask) | wdatam;
+            5'h08: ch_len[sw_addr[7:5]] <= (ch_len[sw_addr[7:5]] & ~wmask) | wdatam;
+            5'h0C: begin
+              ch_ctrl[sw_addr[7:5]] <= (ch_ctrl[sw_addr[7:5]] & ~wmask) | (wdatam & ~32'h1);
+              if (wmask[0] & s_wdata[0]) begin
+                if (!st_busy[sw_addr[7:5]]) pending[sw_addr[7:5]] <= 1'b1;   //software_start
+              end
+            end
+            5'h10: begin                                //W1C
+              if (wmask[0] & s_wdata[0]) st_done[sw_addr[7:5]] <= 1'b0;
+              if (wmask[2] & s_wdata[2]) st_err[sw_addr[7:5]] <= 1'b0;
+            end
+            5'h14: ch_next[sw_addr[7:5]] <= (ch_next[sw_addr[7:5]] & ~wmask) | wdatam;
+            5'h18: ch_trig[sw_addr[7:5]] <= (ch_trig[sw_addr[7:5]] & ~wmask) | wdatam;
+            default: ;
+          endcase
+        end
+      end
+    end
+  end
+
+  //blockB
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+      e_state <= E_IDLE;
+      e_ch <= 3'd0;
+      e_src <= 32'h0;
+      e_dst <= 32'h0;
+      e_cnt <= 32'h0;
+      e_beats <= 5'd1;
+      e_rleft <= 5'd0;
+      e_wleft <= 5'd0;
+      e_bp <= 5'd0;
+      e_bcfg <= 2'd0;
+      e_aw_done <= 1'b0;
+      e_rerr <= 1'b0;
+      e_chain_en <= 1'b0;
+      e_chain_tgt <= 3'd0;
+      rr_ptr <= 3'd0;
+      grant_pulse <= 1'b0;
+      done_pulse <= 1'b0;
+      err_pulse <= 1'b0;
+      grant_ch_r <= 3'd0;
+      pulse_ch_r <= 3'd0;
+      st_busy <= 6'h0;
+    end else begin
+      grant_pulse <= 1'b0;
+      done_pulse <= 1'b0;
+      err_pulse <= 1'b0;
+
+      case (e_state)
+        E_IDLE: begin
+          if (g_found) begin
+            rr_ptr <= g_ch + 3'd1;
+            grant_pulse <= 1'b1;
+            grant_ch_r <= g_ch;
+            if (bad_cfg) begin
+              err_pulse <= 1'b1;
+              pulse_ch_r <= g_ch;
+            end else begin
+              st_busy[g_ch] <= 1'b1;
+              e_ch <= g_ch;
+              e_src <= ch_src[g_ch];
+              e_dst <= ch_dst[g_ch];
+              e_cnt <= ch_len[g_ch] >> 2;
+              e_bcfg <= ch_ctrl[g_ch][3:2];
+              e_chain_en <= ch_next[g_ch][3];
+              e_chain_tgt <= ch_next[g_ch][2:0];
+              e_beats <= calc_b(ch_src[g_ch], ch_dst[g_ch], ch_len[g_ch] >> 2, ch_ctrl[g_ch][3:2]);
+              e_bp <= 5'd0;
+              e_aw_done <= 1'b0;
+              e_rerr <= 1'b0;
+              e_state <= E_RD;
+            end
+          end
+        end
+
+        E_RD: begin
+          if (m_arready) begin
+            e_rleft <= e_beats;
+            e_state <= E_RD_W;
+          end
+        end
+
+        E_RD_W: begin
+          if (m_rvalid) begin
+            e_buf[e_bp] <= m_rdata;
+            if (m_rresp != 2'b00) e_rerr <= 1'b1;
+            if (e_rleft == 5'd1) begin      //chunk done
+              if (e_rerr | (m_rresp != 2'b00)) begin
+                e_state <= E_ERR;           //drain the beat first
+              end else begin
+                e_wleft <= e_beats;
+                e_state <= E_WR;
+              end
+            end else begin
+              e_rleft <= e_rleft - 5'd1;
+              e_bp <= e_bp + 5'd1;
+            end
+          end
+        end
+
+        E_WR: begin
+          if (m_awvalid && m_awready) e_aw_done <= 1'b1;
+          if (m_wvalid && m_wready) e_wleft <= e_wleft - 5'd1;
+          if ((e_aw_done | (m_awvalid && m_awready)) &&
+              ((e_wleft == 5'd0) | (m_wvalid && m_wready && (e_wleft == 5'd1))))
+            e_state <= E_WR_B;
+        end
+
+        E_WR_B: begin
+          if (m_bvalid) begin
+            if (m_bresp != 2'b00) begin
+              e_state <= E_ERR;
+            end else if (e_cnt == {27'b0, e_beats}) begin   //last
+              e_state <= E_DONE;
+            end else begin                                  //next
+              e_cnt <= e_cnt - {27'b0, e_beats};
+              e_src <= e_src + {e_beats, 2'b00};
+              e_dst <= e_dst + {e_beats, 2'b00};
+              e_beats <= calc_b(e_src + {e_beats, 2'b00}, e_dst + {e_beats, 2'b00},
+                                e_cnt - {27'b0, e_beats}, e_bcfg);
+              e_bp <= 5'd0;
+              e_aw_done <= 1'b0;
+              e_rerr <= 1'b0;
+              e_state <= E_RD;
+            end
+          end
+        end
+
+        E_DONE: begin
+          st_busy[e_ch] <= 1'b0;
+          done_pulse <= 1'b1;
+          pulse_ch_r <= e_ch;
+          e_state <= E_IDLE;
+        end
+
+        E_ERR: begin
+          st_busy[e_ch] <= 1'b0;
+          err_pulse <= 1'b1;
+          pulse_ch_r <= e_ch;
+          e_state <= E_IDLE;
+        end
+
+        default: e_state <= E_IDLE;
+      endcase
+    end
+  end
+
+  //blockC
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+      sw_active <= 1'b0;
+      sw_addr <= 32'h0;
+      sw_bad <= 1'b0;
+      b_valid <= 1'b0;
+      b_resp_r <= 2'b00;
+    end else begin
+      if (b_valid && s_bready) b_valid <= 1'b0;
+      if (!sw_active) begin
+        if (s_awvalid) begin
+          sw_active <= 1'b1;
+          sw_addr <= s_awaddr;
+          sw_bad <= ~(s_awaddr[31:12] == 20'h40001);
+        end
+      end else if (s_wvalid) begin
+        sw_addr <= sw_addr + 32'd4;
+        if (s_wlast) begin
+          sw_active <= 1'b0;
+          b_valid <= 1'b1;
+          b_resp_r <= sw_bad ? 2'b10 : 2'b00;
+        end
+      end
+    end
+  end
+
+  //blockD
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+      sr_active <= 1'b0;
+      sr_addr <= 32'h0;
+      sr_left <= 8'h0;
+      sr_bad <= 1'b0;
+    end else begin
+      if (!sr_active) begin
+        if (s_arvalid) begin
+          sr_active <= 1'b1;
+          sr_addr <= s_araddr;
+          sr_left <= s_arlen;
+          sr_bad <= ~(s_araddr[31:12] == 20'h40001);
+        end
+      end else begin
+        if (s_rvalid && s_rready) begin
+          if (sr_left == 8'd0) begin
+            sr_active <= 1'b0;
+          end else begin
+            sr_left <= sr_left - 8'd1;
+            sr_addr <= sr_addr + 32'd4;
+          end
+        end
+      end
+    end
+  end
+
+endmodule
