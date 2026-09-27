@@ -68,6 +68,7 @@ module tb_m0_axi;
     .hburst(),
     .hprot(),
     .hmastlock(),
+    .irq(32'h0),
     .lockup(lockup)
   );
 

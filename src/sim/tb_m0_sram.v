@@ -81,6 +81,7 @@ module tb_m0_sram;
     .hwrite(hwrite),
     .hwdata(hwdata),
     .hmastlock(),
+    .irq(32'h0),
     .lockup(lockup)
   );
 

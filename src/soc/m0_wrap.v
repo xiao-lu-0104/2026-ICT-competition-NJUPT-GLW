@@ -14,6 +14,7 @@ module m0_wrap(
   output [31:0] hwdata,
   output hmastlock,
 
+  input [31:0] irq,
   output lockup
 );
 
@@ -59,7 +60,7 @@ CORTEXM0INTEGRATION CORTEXM0INTEGRATION_inst0(
 
     
     .NMI(1'b0),
-    .IRQ(32'h0),
+    .IRQ(irq),
     .TXEV(),
     .RXEV(1'b0),
     .LOCKUP(lockup),

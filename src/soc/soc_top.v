@@ -1,19 +1,13 @@
 `timescale 1ns/1ps
+module soc_top(
+  input clk,
+  input reset_n,
 
-module tb_m0_full;
+  input uart_rxd,
+  output uart_txd,
 
-  reg clk;
-  reg reset_n;
-  integer errs;
-
-  initial begin
-    clk = 0;
-    reset_n = 0;
-    #100;
-    reset_n = 1;
-  end
-
-  always #10 clk = ~clk;
+  output lockup
+);
 
   //ahb side
   wire [31:0]haddr;
@@ -24,7 +18,6 @@ module tb_m0_full;
   wire [31:0]hrdata;
   wire hready;
   wire hresp;
-  wire lockup;
 
   //bridge master
   wire awid;
@@ -123,9 +116,15 @@ module tb_m0_full;
   wire a_pready;
   wire a_pslverr;
 
-  reg rxd_pc;
-  wire txd_pc;
   wire fir_done_pulse;
+  wire [5:0]dma_irq;
+  wire uart_irq;
+  wire [31:0]irq_bus;
+
+  //interrupts
+  assign irq_bus[5:0] = dma_irq;
+  assign irq_bus[6] = uart_irq;
+  assign irq_bus[31:7] = 26'h0;
 
   m0_wrap m0_wrap_inst0 (
     .clk(clk),
@@ -141,6 +140,7 @@ module tb_m0_full;
     .hwrite(hwrite),
     .hwdata(hwdata),
     .hmastlock(),
+    .irq(irq_bus),
     .lockup(lockup)
   );
 
@@ -454,7 +454,7 @@ module tb_m0_full;
     .clk(clk),
     .reset_n(reset_n),
     .ext_trig(fir_done_pulse),
-    .irq(),
+    .irq(dma_irq),
     .s_awid(m2_awid),
     .s_awaddr(m2_awaddr),
     .s_awlen(m2_awlen),
@@ -575,185 +575,9 @@ module tb_m0_full;
     .prdata(a_prdata),
     .pready(a_pready),
     .pslverr(a_pslverr),
-    .rxd(rxd_pc),
-    .txd(txd_pc),
-    .irq()
+    .rxd(uart_rxd),
+    .txd(uart_txd),
+    .irq(uart_irq)
   );
-
-  reg [31:0]mon_addr;
-  reg mon_we;
-  reg [7:0]ch;
-  reg hello_done;
-  reg chain_done;
-  reg [7:0]rb;
-  integer i;
-  integer k;
-  integer acc;
-
-  //firmware preload
-  initial begin
-    $display("==== M0 FULL TB START ====");
-    #1;
-    //bram power-up value is 0 on xilinx fpga
-    for (i = 0; i < 16384; i = i + 1)
-      axi_sram_ctrl_inst0.mem[i] = 32'h0;
-    $readmemh("E:/ICT/src/firmware/fw.mem", axi_sram_ctrl_inst0.mem);
-    $display("mem[0]=%h (expect 00010000)  mem[1]=%h (expect 00000009)",
-             axi_sram_ctrl_inst0.mem[0], axi_sram_ctrl_inst0.mem[1]);
-  end
-
-  //pseudo printf monitor
-  always @(posedge clk) begin
-    if (mon_we && (mon_addr[31:12] == 20'h00002)) begin
-      ch = hwdata[8*mon_addr[1:0] +: 8];
-      if (ch == 8'h0) begin
-        repeat (32) @(posedge clk);
-        if (!hello_done) begin
-          if (axi_sram_ctrl_inst0.mem[2048] === 32'h6C6C6548 && axi_sram_ctrl_inst0.mem[2049] === 32'h0000006F) begin
-            $display("");
-            $display("HELLO OK: bridge + crossbar + sram_ctrl + true sram");
-          end
-          else begin
-            $display("");
-            $display("HELLO FAIL: mem[2048]=%h mem[2049]=%h",
-                     axi_sram_ctrl_inst0.mem[2048], axi_sram_ctrl_inst0.mem[2049]);
-            errs = errs + 1;
-          end
-          hello_done = 1;
-        end
-        else
-          chain_done = 1;
-      end
-      else
-        $write("%c", ch);
-    end
-  end
-
-  always @(posedge clk) begin
-    mon_addr <= haddr;
-    mon_we <= hready & htrans[1] & hwrite;
-  end
-
-  localparam TB_BIT = 8680;
-
-  task uart_send;
-    input [7:0]d;
-    integer i;
-    begin
-      rxd_pc = 1'b0;
-      #TB_BIT;
-      for (i = 0; i < 8; i = i + 1) begin
-        rxd_pc = d[i];
-        #TB_BIT;
-      end
-      rxd_pc = 1'b1;
-      #TB_BIT;
-    end
-  endtask
-
-  task uart_get;
-    output [7:0]d;
-    integer i;
-    begin
-      @(negedge txd_pc);
-      #(TB_BIT/2);
-      d = 8'h0;
-      for (i = 0; i < 8; i = i + 1) begin
-        #TB_BIT;
-        d[i] = txd_pc;
-      end
-      #TB_BIT;
-    end
-  endtask
-
-  initial begin
-    rxd_pc = 1'b1;
-    hello_done = 0;
-    chain_done = 0;
-    errs = 0;
-    @(posedge reset_n);
-    while (!hello_done) @(posedge clk);
-    $display("");
-    $display("FIR chain test:");
-
-    k = 0;
-    while (!chain_done && (k < 100000)) begin
-      @(posedge clk);
-      k = k + 1;
-    end
-    if (!chain_done) begin
-      errs = errs + 1;
-      $display("  [FAIL] chain timeout");
-    end else begin
-      //check sram result by prefix sums
-      acc = 0;
-      for (i = 0; i < 64; i = i + 1) begin
-        if (i <= 81) acc = acc + ((i <= 40) ? (i + 1) : (82 - i));
-        if (axi_sram_ctrl_inst0.mem[3200 + i][15:0] !== acc[15:0]) begin
-          errs = errs + 1;
-          if (errs <= 10)
-            $display("  [FAIL] out[%0d]=%0d expect %0d", i, axi_sram_ctrl_inst0.mem[3200 + i][15:0], acc);
-        end
-      end
-    end
-
-    $display("");
-    $display("UART echo test:");
-
-    //byte1
-    fork
-      uart_send(8'h41);
-      uart_get(rb);
-    join
-    if (rb !== 8'h41) begin
-      errs = errs + 1;
-      $display("  [FAIL] echo1=%h", rb);
-    end
-
-    //byte2
-    fork
-      uart_send(8'h55);
-      uart_get(rb);
-    join
-    if (rb !== 8'h55) begin
-      errs = errs + 1;
-      $display("  [FAIL] echo2=%h", rb);
-    end
-
-    //byte3
-    fork
-      uart_send(8'h5A);
-      uart_get(rb);
-    join
-    if (rb !== 8'h5A) begin
-      errs = errs + 1;
-      $display("  [FAIL] echo3=%h", rb);
-    end
-
-    if (errs == 0) begin
-      $display("");
-      $display("==== M0 FULL ALL PASS ====");
-    end else begin
-      $display("");
-      $display("==== M0 FULL FAIL: %0d ====", errs);
-    end
-    $finish;
-  end
-
-  //lockup trap
-  always @(posedge clk)
-    if (lockup) begin
-      $display("");
-      $display("==== M0 FULL LOCKUP ====");
-      $finish;
-    end
-
-  //watchdog
-  initial begin
-    #3_000_000;
-    $display("");
-    $display("==== M0 FULL TIMEOUT ====");
-    $finish;
-  end
 
 endmodule
