@@ -119,7 +119,6 @@ module axi_sram_ctrl #( parameter IDW = 1, parameter SIZE = 16384)(
         if (s_arvalid) begin
           sr_active <= 1'b1;
           sr_addr <= s_araddr;
-          rd_reg <= mem[s_araddr[15:2]];
           sr_left <= s_arlen;
           r_resp_r <= (s_araddr[31:16] != 16'h0000) ? 2'b10 : 2'b00;
           r_id_r <= s_arid;
@@ -130,12 +129,19 @@ module axi_sram_ctrl #( parameter IDW = 1, parameter SIZE = 16384)(
             sr_active <= 1'b0;
           end else begin
             sr_addr <= sr_nxt;
-            rd_reg <= mem[sr_nxt[15:2]];
             sr_left <= sr_left - 8'd1;
           end
         end
       end
     end
+  end
+
+  //read reg (no reset, bram friendly)
+  wire [13:0]rd_idx = sr_active ? sr_nxt[15:2] : s_araddr[15:2];
+  wire rd_load = sr_active ? (s_rvalid && s_rready && (sr_left != 8'd0)) : s_arvalid;
+
+  always @(posedge clk) begin
+    if (rd_load) rd_reg <= mem[rd_idx];
   end
 
 endmodule

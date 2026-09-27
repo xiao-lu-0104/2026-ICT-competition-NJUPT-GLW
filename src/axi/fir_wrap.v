@@ -117,9 +117,12 @@ module fir_wrap #(
       block_len <= 9'd0;
     end else begin
       if (wr_blen && !busy_r) block_len <= s_wdata[8:0];
-      if (wr_coeff) coeff_stage[sw_addr[7:2]] <= s_wdata[15:0];
-      if (wr_inbuf) in_buf[sw_addr[9:2]] <= s_wdata[15:0];
     end
+  end
+
+  always @(posedge clk) begin
+    if (wr_coeff) coeff_stage[sw_addr[7:2]] <= s_wdata[15:0];
+    if (wr_inbuf) in_buf[sw_addr[9:2]] <= s_wdata[15:0];
   end
 
   //block B: engine
@@ -160,7 +163,6 @@ module fir_wrap #(
       end else if (f_state == F_RUN) begin
         if (feed_fire) feed_idx <= feed_idx + 9'd1;
         if (out_fire) begin
-          out_buf[out_idx[7:0]] <= m_axis_data_tdata;
           if (out_idx == block_len - 9'd1) begin
             f_state <= F_IDLE;
             busy_r <= 1'b0;
@@ -172,6 +174,11 @@ module fir_wrap #(
         end
       end
     end
+  end
+
+  //out buf write (no reset, ram friendly)
+  always @(posedge clk) begin
+    if (out_fire) out_buf[out_idx[7:0]] <= m_axis_data_tdata;
   end
 
   //block C: slave write

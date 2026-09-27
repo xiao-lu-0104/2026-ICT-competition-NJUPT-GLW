@@ -15,7 +15,7 @@ src/
   m0-Kernel/    ARM Cortex-M0 RTL，只读不修改
 doc/            计划与文档，本地保留，不入 Git
 project/        Vivado 工程，本地保留，不入 Git
-tools/          PDF 提取、会话转录小工具
+tools/          PDF 提取、会话转录小工具、Vivado 综合脚本
 vendor/         ARM DesignStart 交付包，不入 Git
 ```
 
@@ -34,8 +34,9 @@ vendor/         ARM DesignStart 交付包，不入 Git
 
 ## 当前进度
 
-- 已完成：CPU 子系统、AHB-AXI 总线桥、AXI 互连、SRAM 控制器、6 通道 DMA、FIR 加速器、AXI-APB 总线桥、UART
-- 进行中：顶层 soc_top（含中断聚合）仿真验收通过；下一步 XDC 与综合预跑
+- 已完成：CPU 子系统、AHB-AXI 总线桥、AXI 互连、SRAM 控制器、6 通道 DMA、FIR 加速器、AXI-APB 总线桥、UART、顶层 soc_top 与中断聚合
+- 综合预跑通过：0 errors，LUT 6842、BRAM 16、DSP 25，50MHz 时序裕量 2.4ns
+- 进行中：自研 FIR C 驱动 fir_demo.c；XDC 待板到编写
 - 待开发：上板联调
 - 时间节点：板卡 10/5 到货，技术报告 10/19 前提交，初赛截止 10/20
 
@@ -56,6 +57,10 @@ Vivado 图形界面：打开 project/ICT_proj/ICT_proj.xpr，Add Sources 加入�
 | tb_m0_axi | M0 桥 model/axi_ram | 系统冒烟：Hello 与落盘校验 |
 | tb_m0_sram | M0 桥 axi_crossbar axi_sram_ctrl | 系统集成：Hello 与落盘校验 |
 | tb_soc_top | soc_top | 全链：Hello + FIR 数据流 + UART 回显 |
+
+## 综合
+
+命令行综合：vivado -mode batch -source tools/synth_soc_top.tcl，器件 xc7a100tfgg484-1，时钟约束 50MHz。资源与时序报告、工程检查点输出在 doc/ 下，本地保留不入库。
 
 ## 固件编译
 
