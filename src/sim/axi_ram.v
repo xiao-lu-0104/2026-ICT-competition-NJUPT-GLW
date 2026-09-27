@@ -47,10 +47,11 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
   reg [31:0]waddr;
   reg [1:0]wburst;
   reg bv;
+  reg [IDW-1:0]bid_r;
 
   assign s_awready = (wstate == 2'd0);
   assign s_wready = (wstate == 2'd1);
-  assign s_bid = {IDW{1'b0}};
+  assign s_bid = bid_r;
   assign s_bresp = 2'b00;
   assign s_bvalid = bv;
 
@@ -60,6 +61,7 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
       waddr <= 32'h0;
       wburst <= 2'b01;
       bv <= 1'b0;
+      bid_r <= {IDW{1'b0}};
     end else begin
       if (bv && s_bready) bv <= 1'b0;
       case (wstate)
@@ -67,6 +69,7 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
           if (s_awvalid) begin
             waddr <= s_awaddr;
             wburst <= s_awburst;
+            bid_r <= s_awid;
             wstate <= 2'd1;
           end
         end
@@ -96,9 +99,10 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
   reg [31:0]raddr;
   reg [7:0]rleft;
   reg [1:0]rburst;
+  reg [IDW-1:0]rid_r;
 
   assign s_arready = (rstate == 2'd0);
-  assign s_rid = {IDW{1'b0}};
+  assign s_rid = rid_r;
   assign s_rvalid = (rstate == 2'd1);
   assign s_rdata = mem[raddr[15:2]];
   assign s_rresp = 2'b00;
@@ -110,6 +114,7 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
       raddr <= 32'h0;
       rleft <= 8'h0;
       rburst <= 2'b01;
+      rid_r <= {IDW{1'b0}};
     end else begin
       case (rstate)
         2'd0: begin
@@ -117,6 +122,7 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
             raddr <= s_araddr;
             rleft <= s_arlen;
             rburst <= s_arburst;
+            rid_r <= s_arid;
             rstate <= 2'd1;
           end
         end

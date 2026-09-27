@@ -1,0 +1,305 @@
+`timescale 1ns/1ps
+module fir_wrap #(
+  parameter IDW = 1,
+  parameter P_TAPS = 82,
+  parameter P_INPUT_SAMPLE_RATE_HZ = 1_000_000,
+  parameter P_DATA_FRAC_BITS = 15,
+  parameter P_COEFF_FRAC_BITS = 15,
+  parameter P_OUTPUT_FRAC_BITS = 15
+)(
+  input clk,
+  input reset_n,
+  output o_done,
+
+  input [IDW-1:0]s_awid,
+  input [31:0]s_awaddr,
+  input [7:0]s_awlen,
+  input [2:0]s_awsize,
+  input [1:0]s_awburst,
+  input s_awvalid,
+  output s_awready,
+  input [31:0]s_wdata,
+  input [3:0]s_wstrb,
+  input s_wlast,
+  input s_wvalid,
+  output s_wready,
+  output [IDW-1:0]s_bid,
+  output [1:0]s_bresp,
+  output s_bvalid,
+  input s_bready,
+
+  input [IDW-1:0]s_arid,
+  input [31:0]s_araddr,
+  input [7:0]s_arlen,
+  input [2:0]s_arsize,
+  input [1:0]s_arburst,
+  input s_arvalid,
+  output s_arready,
+  output [IDW-1:0]s_rid,
+  output [31:0]s_rdata,
+  output [1:0]s_rresp,
+  output s_rlast,
+  output s_rvalid,
+  input s_rready
+);
+
+  localparam integer NCOEF = (P_TAPS + 1) / 2;
+
+  localparam [2:0] F_IDLE=3'd0, F_LOAD=3'd1, F_COMMIT=3'd2, F_RUN=3'd3;
+
+  //regs and block buffers
+  reg [15:0]coeff_stage [0:40];
+  reg [15:0]in_buf [0:255];
+  reg [15:0]out_buf [0:255];
+  reg [8:0]block_len;
+  reg busy_r;
+  reg done_r;
+  reg done_pulse;
+
+  //engine
+  reg [2:0]f_state;
+  reg [5:0]coeff_idx;
+  reg [8:0]feed_idx;
+  reg [8:0]out_idx;
+
+  //slave write
+  reg sw_active, sw_bad;
+  reg [31:0]sw_addr;
+  reg b_valid;
+  reg [1:0]b_resp_r;
+  reg [IDW-1:0]b_id_r;
+
+  //slave read
+  reg sr_active, sr_bad;
+  reg [31:0]sr_addr;
+  reg [7:0]sr_left;
+  reg [IDW-1:0]r_id_r;
+
+  reg [31:0]rd_mux;
+
+  wire [31:0]wmask = {{8{s_wstrb[3]}}, {8{s_wstrb[2]}}, {8{s_wstrb[1]}}, {8{s_wstrb[0]}}};
+
+  wire bus_wr = sw_active && s_wvalid;
+  wire wr_regs = bus_wr && (sw_addr[11:8] == 4'h0);
+  wire wr_ctrl = wr_regs && (sw_addr[5:2] == 4'd0);
+  wire wr_stat = wr_regs && (sw_addr[5:2] == 4'd1);
+  wire wr_blen = wr_regs && (sw_addr[5:2] == 4'd3);
+  wire wr_coeff = bus_wr && (sw_addr[11:8] == 4'h1) && (sw_addr[7:2] <= 6'd40);
+  wire wr_inbuf = bus_wr && (sw_addr[11:10] == 2'b01);
+  wire start_evt = wr_ctrl && wmask[0] && s_wdata[0];
+  wire clr_done_evt = wr_stat && wmask[1] && s_wdata[1];
+
+  //fir core stream ports
+  wire s_axis_data_tready;
+  wire [15:0]s_axis_data_tdata;
+  wire m_axis_data_tvalid;
+  wire [15:0]m_axis_data_tdata;
+  wire s_axis_reload_tready;
+  wire [15:0]s_axis_reload_tdata;
+  wire s_axis_config_tready;
+  wire s_axis_reload_tvalid = (f_state == F_LOAD);
+  wire s_axis_reload_tlast = (coeff_idx == NCOEF - 1);
+  wire s_axis_config_tvalid = (f_state == F_COMMIT);
+  wire [31:0]s_axis_config_tdata = 32'h0;
+  wire s_axis_config_tlast = 1'b1;
+  wire s_axis_data_tvalid = (f_state == F_RUN) && (feed_idx < block_len);
+  wire m_axis_data_tready = (f_state == F_RUN);
+
+  assign s_axis_reload_tdata = coeff_stage[coeff_idx[5:0]];
+  assign s_axis_data_tdata = in_buf[feed_idx[7:0]];
+
+  wire feed_fire = s_axis_data_tvalid && s_axis_data_tready;
+  wire out_fire = m_axis_data_tvalid && m_axis_data_tready;
+
+  //block A: bus writes
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+      block_len <= 9'd0;
+    end else begin
+      if (wr_blen && !busy_r) block_len <= s_wdata[8:0];
+      if (wr_coeff) coeff_stage[sw_addr[7:2]] <= s_wdata[15:0];
+      if (wr_inbuf) in_buf[sw_addr[9:2]] <= s_wdata[15:0];
+    end
+  end
+
+  //block B: engine
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+      f_state <= F_IDLE;
+      coeff_idx <= 6'd0;
+      feed_idx <= 9'd0;
+      out_idx <= 9'd0;
+      busy_r <= 1'b0;
+      done_r <= 1'b0;
+      done_pulse <= 1'b0;
+    end else begin
+      done_pulse <= 1'b0;
+      if (clr_done_evt) done_r <= 1'b0;
+
+      if (f_state == F_IDLE) begin
+        if (start_evt && !busy_r) begin
+          if (block_len == 9'd0) begin
+            done_r <= 1'b1;
+            done_pulse <= 1'b1;
+          end else begin
+            busy_r <= 1'b1;
+            done_r <= 1'b0;
+            coeff_idx <= 6'd0;
+            feed_idx <= 9'd0;
+            out_idx <= 9'd0;
+            f_state <= F_LOAD;
+          end
+        end
+      end else if (f_state == F_LOAD) begin
+        if (s_axis_reload_tready) begin
+          if (coeff_idx == NCOEF - 1) f_state <= F_COMMIT;
+          else coeff_idx <= coeff_idx + 6'd1;
+        end
+      end else if (f_state == F_COMMIT) begin
+        if (s_axis_config_tready) f_state <= F_RUN;
+      end else if (f_state == F_RUN) begin
+        if (feed_fire) feed_idx <= feed_idx + 9'd1;
+        if (out_fire) begin
+          out_buf[out_idx[7:0]] <= m_axis_data_tdata;
+          if (out_idx == block_len - 9'd1) begin
+            f_state <= F_IDLE;
+            busy_r <= 1'b0;
+            done_r <= 1'b1;
+            done_pulse <= 1'b1;
+          end else begin
+            out_idx <= out_idx + 9'd1;
+          end
+        end
+      end
+    end
+  end
+
+  //block C: slave write
+  assign s_awready = !sw_active;
+  assign s_wready = sw_active;
+  assign s_bid = b_id_r;
+  assign s_bresp = b_resp_r;
+  assign s_bvalid = b_valid;
+
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+      sw_active <= 1'b0;
+      sw_addr <= 32'h0;
+      sw_bad <= 1'b0;
+      b_valid <= 1'b0;
+      b_resp_r <= 2'b00;
+      b_id_r <= {IDW{1'b0}};
+    end else begin
+      if (b_valid && s_bready) b_valid <= 1'b0;
+      if (!sw_active) begin
+        if (s_awvalid) begin
+          sw_active <= 1'b1;
+          sw_addr <= s_awaddr;
+          sw_bad <= ~(s_awaddr[31:12] == 20'h40000) || (s_awaddr[11:0] > 12'hBFF);
+          b_id_r <= s_awid;
+        end
+      end else if (s_wvalid) begin
+        //writes applied in block A
+        sw_addr <= sw_addr + 32'd4;
+        if (s_wlast) begin
+          sw_active <= 1'b0;
+          b_valid <= 1'b1;
+          b_resp_r <= sw_bad ? 2'b10 : 2'b00;
+        end
+      end
+    end
+  end
+
+  //block D: slave read
+  assign s_arready = !sr_active;
+  assign s_rid = r_id_r;
+  assign s_rvalid = sr_active;
+  assign s_rdata = rd_mux;
+  assign s_rresp = sr_bad ? 2'b10 : 2'b00;
+  assign s_rlast = (sr_left == 8'd0);
+
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+      sr_active <= 1'b0;
+      sr_addr <= 32'h0;
+      sr_left <= 8'h0;
+      sr_bad <= 1'b0;
+      r_id_r <= {IDW{1'b0}};
+    end else begin
+      if (!sr_active) begin
+        if (s_arvalid) begin
+          sr_active <= 1'b1;
+          sr_addr <= s_araddr;
+          sr_left <= s_arlen;
+          sr_bad <= ~(s_araddr[31:12] == 20'h40000) || (s_araddr[11:0] > 12'hBFF);
+          r_id_r <= s_arid;
+        end
+      end else begin
+        if (s_rvalid && s_rready) begin
+          if (sr_left == 8'd0) begin
+            sr_active <= 1'b0;
+          end else begin
+            sr_left <= sr_left - 8'd1;
+            sr_addr <= sr_addr + 32'd4;
+          end
+        end
+      end
+    end
+  end
+
+  //read mux
+  always @(*) begin
+    rd_mux = 32'h0;
+    if (sr_addr[11:8] == 4'h0) begin
+      case (sr_addr[5:2])
+        4'd1: rd_mux = {30'b0, done_r, busy_r};
+        4'd2: rd_mux = P_TAPS;
+        4'd3: rd_mux = {23'b0, block_len};
+        default: rd_mux = 32'h0;
+      endcase
+    end else if (sr_addr[11:8] == 4'h1 && sr_addr[7:2] <= 6'd40) begin
+      rd_mux = {16'b0, coeff_stage[sr_addr[7:2]]};
+    end else if (sr_addr[11:10] == 2'b01) begin
+      rd_mux = {16'b0, in_buf[sr_addr[9:2]]};
+    end else if (sr_addr[11:10] == 2'b10) begin
+      rd_mux = {16'b0, out_buf[sr_addr[9:2]]};
+    end
+  end
+
+  assign o_done = done_pulse;
+
+  //fir core
+  filt_fir #(
+    .P_TAPS(P_TAPS),
+    .P_DATA_WIDTH(16),
+    .P_COEFF_WIDTH(16),
+    .P_OUTPUT_WIDTH(16),
+    .P_DATA_FRAC_BITS(P_DATA_FRAC_BITS),
+    .P_COEFF_FRAC_BITS(P_COEFF_FRAC_BITS),
+    .P_OUTPUT_FRAC_BITS(P_OUTPUT_FRAC_BITS),
+    .P_CLOCK_FREQUENCY_HZ(50_000_000),
+    .P_INPUT_SAMPLE_RATE_HZ(P_INPUT_SAMPLE_RATE_HZ)
+  ) u_fir (
+    .iw_clk(clk),
+    .iw_rst(~reset_n),
+    .s_axis_data_tvalid(s_axis_data_tvalid),
+    .s_axis_data_tready(s_axis_data_tready),
+    .s_axis_data_tdata(s_axis_data_tdata),
+    .m_axis_data_tvalid(m_axis_data_tvalid),
+    .m_axis_data_tready(m_axis_data_tready),
+    .m_axis_data_tdata(m_axis_data_tdata),
+    .s_axis_reload_tvalid(s_axis_reload_tvalid),
+    .s_axis_reload_tready(s_axis_reload_tready),
+    .s_axis_reload_tdata(s_axis_reload_tdata),
+    .s_axis_reload_tlast(s_axis_reload_tlast),
+    .s_axis_config_tvalid(s_axis_config_tvalid),
+    .s_axis_config_tready(s_axis_config_tready),
+    .s_axis_config_tdata(s_axis_config_tdata),
+    .s_axis_config_tlast(s_axis_config_tlast),
+    .event_s_reload_tlast_missing(),
+    .event_s_reload_tlast_unexpected(),
+    .event_s_config_tlast_missing(),
+    .event_config_invalid()
+  );
+
+endmodule
