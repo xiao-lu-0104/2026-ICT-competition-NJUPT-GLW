@@ -64,6 +64,7 @@ module fir_wrap #(
   reg core_rst_r;
   reg [1:0]rst_cnt;
   reg cont_mode_r;
+  reg pack_mode_r;
   reg init_done;
 
   //slave write
@@ -120,15 +121,26 @@ module fir_wrap #(
     if (!reset_n) begin
       block_len <= 9'd0;
       cont_mode_r <= 1'b0;
+      pack_mode_r <= 1'b0;
     end else begin
       if (wr_blen && !busy_r) block_len <= s_wdata[8:0];
-      if (wr_ctrl && wmask[0]) cont_mode_r <= s_wdata[1];
+      if (wr_ctrl && wmask[0]) begin
+        cont_mode_r <= s_wdata[1];
+        pack_mode_r <= s_wdata[2];
+      end
     end
   end
 
   always @(posedge clk) begin
     if (wr_coeff) coeff_stage[sw_addr[7:2]] <= s_wdata[15:0];
-    if (wr_inbuf) in_buf[sw_addr[9:2]] <= s_wdata[15:0];
+    if (wr_inbuf) begin
+      if (pack_mode_r) begin
+        in_buf[{sw_addr[9:2], 1'b0}] <= s_wdata[15:0];
+        in_buf[{sw_addr[9:2], 1'b1}] <= s_wdata[31:16];
+      end else begin
+        in_buf[sw_addr[9:2]] <= s_wdata[15:0];
+      end
+    end
   end
 
   //block B: engine
@@ -285,7 +297,7 @@ module fir_wrap #(
     rd_mux = 32'h0;
     if (sr_addr[11:8] == 4'h0) begin
       case (sr_addr[5:2])
-        4'd0: rd_mux = {30'b0, cont_mode_r, 1'b0};
+        4'd0: rd_mux = {29'b0, pack_mode_r, cont_mode_r, 1'b0};
         4'd1: rd_mux = {30'b0, done_r, busy_r};
         4'd2: rd_mux = P_TAPS;
         4'd3: rd_mux = {23'b0, block_len};
@@ -294,9 +306,11 @@ module fir_wrap #(
     end else if (sr_addr[11:8] == 4'h1 && sr_addr[7:2] <= 6'd40) begin
       rd_mux = {16'b0, coeff_stage[sr_addr[7:2]]};
     end else if (sr_addr[11:10] == 2'b01) begin
-      rd_mux = {16'b0, in_buf[sr_addr[9:2]]};
+      if (pack_mode_r) rd_mux = {in_buf[{sr_addr[9:2], 1'b1}], in_buf[{sr_addr[9:2], 1'b0}]};
+      else rd_mux = {16'b0, in_buf[sr_addr[9:2]]};
     end else if (sr_addr[11:10] == 2'b10) begin
-      rd_mux = {16'b0, out_buf[sr_addr[9:2]]};
+      if (pack_mode_r) rd_mux = {out_buf[{sr_addr[9:2], 1'b1}], out_buf[{sr_addr[9:2], 1'b0}]};
+      else rd_mux = {16'b0, out_buf[sr_addr[9:2]]};
     end
   end
 

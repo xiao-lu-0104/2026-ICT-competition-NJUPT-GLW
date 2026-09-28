@@ -96,6 +96,7 @@ module dma6 #( parameter IDW = 1)(
   reg [2:0]grant_ch_r, pulse_ch_r;
   reg [5:0]st_busy;
   reg fin_armed;
+  reg grant_bad;
 
   //read pump: fills the queue from src
   reg [2:0]rd_st;
@@ -452,6 +453,7 @@ module dma6 #( parameter IDW = 1)(
       pulse_ch_r <= 3'd0;
       st_busy <= 6'h0;
       fin_armed <= 1'b0;
+      grant_bad <= 1'b0;
     end else begin
       grant_pulse <= 1'b0;
       done_pulse <= 1'b0;
@@ -463,6 +465,7 @@ module dma6 #( parameter IDW = 1)(
             rr_ptr <= g_ch + 3'd1;
             grant_pulse <= 1'b1;
             grant_ch_r <= g_ch;
+            grant_bad <= bad_cfg;
             if (bad_cfg) begin
               err_pulse <= 1'b1;
               pulse_ch_r <= g_ch;
@@ -518,16 +521,16 @@ module dma6 #( parameter IDW = 1)(
       rp <= 6'd0;
     end else begin
       if (grant_pulse) begin
-        if (bad_cfg) begin
+        if (grant_bad) begin
           rd_st <= R_IDLE;
           rd_fin <= 1'b0;
         end else begin
           rd_st <= R_AR;
-          e_rsrc <= ch_src[g_ch];
-          e_rcnt <= ch_len[g_ch] >> 2;
-          e_rb <= calc_side(ch_src[g_ch], ch_len[g_ch] >> 2, ch_ctrl[g_ch][3:2]);
-          e_rleft <= calc_side(ch_src[g_ch], ch_len[g_ch] >> 2, ch_ctrl[g_ch][3:2]);
-          e_rbcfg <= ch_ctrl[g_ch][3:2];
+          e_rsrc <= ch_src[grant_ch_r];
+          e_rcnt <= ch_len[grant_ch_r] >> 2;
+          e_rb <= calc_side(ch_src[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2]);
+          e_rleft <= calc_side(ch_src[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2]);
+          e_rbcfg <= ch_ctrl[grant_ch_r][3:2];
           rd_fin <= 1'b0;
           rd_err_r <= 1'b0;
           rp <= 6'd0;
@@ -582,16 +585,16 @@ module dma6 #( parameter IDW = 1)(
       wp <= 6'd0;
     end else begin
       if (grant_pulse) begin
-        if (bad_cfg) begin
+        if (grant_bad) begin
           wr_st <= W_IDLE;
           wr_fin <= 1'b0;
         end else begin
           wr_st <= W_AW;
-          e_wdst <= ch_dst[g_ch];
-          e_wcnt <= ch_len[g_ch] >> 2;
-          e_wb <= calc_side(ch_dst[g_ch], ch_len[g_ch] >> 2, ch_ctrl[g_ch][3:2]);
-          e_wleft <= calc_side(ch_dst[g_ch], ch_len[g_ch] >> 2, ch_ctrl[g_ch][3:2]);
-          e_wbcfg <= ch_ctrl[g_ch][3:2];
+          e_wdst <= ch_dst[grant_ch_r];
+          e_wcnt <= ch_len[grant_ch_r] >> 2;
+          e_wb <= calc_side(ch_dst[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2]);
+          e_wleft <= calc_side(ch_dst[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2]);
+          e_wbcfg <= ch_ctrl[grant_ch_r][3:2];
           wr_fin <= 1'b0;
           wr_err_r <= 1'b0;
           wp <= 6'd0;

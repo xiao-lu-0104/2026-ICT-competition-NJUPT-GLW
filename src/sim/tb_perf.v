@@ -546,6 +546,7 @@ module tb_perf;
   integer i;
   reg [31:0]rd;
   integer t0, t1, t0s;
+  reg [31:0]pk [0:127];
 
   task clr_irq;
     begin
@@ -778,6 +779,90 @@ module tb_perf;
     clr_irq;
     check_sram_out(0, 82, 174);
     $display("[P3] 3 blocks, 768 samples in %0d cycles -> %0d.%02d samples/cycle",
+             t_fd - t0s, (768 * 100) / (t_fd - t0s) / 100, (768 * 100) / (t_fd - t0s) % 100);
+
+    //P4: packed streaming (PACK=1), 3 blocks x 256 samples as 128-word moves
+    reset_n = 0;
+    #100;
+    reset_n = 1;
+    #50;
+
+    load_coeff;
+    for (i = 0; i < 128; i = i + 1)
+      axi_wr(IN0 + i * 4, {vin[2 * i + 1], vin[2 * i]});
+    for (i = 0; i < 128; i = i + 1)
+      axi_wr(OUT0 + i * 4, 32'hDEAD0000 + i);   //marker: detect missed dma-out
+    axi_wr(FB, 32'h4);              //PACK=1, no start
+    clr_irq;
+
+    //ch1: out_buf -> sram, 128 words, ext trig
+    axi_wr(CH1 + 32'h00, FB + 32'h800);
+    axi_wr(CH1 + 32'h04, OUT0);
+    axi_wr(CH1 + 32'h08, 32'd512);
+    axi_wr(CH1 + 32'h18, 32'd2);
+    axi_wr(CH1 + 32'h0C, 32'h2 | 32'h8 | 32'h10 | 32'h20);
+
+    //ch0: sram -> in_buf, 128 words, ext trig for blocks 2..3
+    axi_wr(CH0 + 32'h00, IN0);
+    axi_wr(CH0 + 32'h04, FB + 32'h400);
+    axi_wr(CH0 + 32'h08, 32'd512);
+    axi_wr(CH0 + 32'h18, 32'd2);
+    axi_wr(CH0 + 32'h0C, 32'h2 | 32'h8 | 32'h10 | 32'h20);
+
+    //block 1: manual start of ch0
+    axi_wr(CH0 + 32'h0C, 32'h1 | 32'h2 | 32'h8 | 32'h10 | 32'h20);
+    wait (dma_irq[0]);
+    @(posedge clk);
+    @(posedge clk);
+    clr_irq;
+
+    axi_wr(FB + 32'h00C, 256);
+    axi_wr(FB, 32'h7);              //PACK|CONT|START
+    @(posedge clk);
+    @(posedge clk);
+    t0s = t_firw;
+    wait (fir_done);
+    @(posedge clk);
+    @(posedge clk);
+    t0 = t_fd;
+    $display("[P4] block1 fir done, block1 start cyc=%0d", t0s);
+
+    for (i = 2; i <= 3; i = i + 1) begin
+      wait (dma_irq[0]);
+      @(posedge clk);
+      @(posedge clk);
+      wait (dma_irq[1]);
+      @(posedge clk);
+      @(posedge clk);
+      clr_irq;
+      axi_wr(FB, 32'h7);
+      wait (fir_done);
+      @(posedge clk);
+      @(posedge clk);
+      $display("[P4] block%0d fir cycles=%0d (packed, dma overlap: %0d)",
+               i, t_fd - t0, (t_fd - t0) / (i - 1));
+    end
+
+    wait (dma_irq[1]);
+    @(posedge clk);
+    @(posedge clk);
+    clr_irq;
+
+    //unpack final block output and check steady samples 82..255
+    for (i = 0; i < 128; i = i + 1) begin
+      axi_rd(OUT0 + i * 4, rd);
+      pk[i] = rd;
+    end
+    for (i = 82; i < 256; i = i + 1) begin
+      if ((i % 2) == 0) rd = pk[i / 2][15:0];
+      else rd = pk[i / 2][31:16];
+      if (rd[15:0] !== vexp[i][15:0]) begin
+        errs = errs + 1;
+        if (errs <= 10)
+          $display("[MISMATCH] p4 out[%0d]=%0d exp=%0d", i, $signed(rd[15:0]), $signed(vexp[i]));
+      end
+    end
+    $display("[P4] 3 packed blocks, 768 samples in %0d cycles -> %0d.%02d samples/cycle",
              t_fd - t0s, (768 * 100) / (t_fd - t0s) / 100, (768 * 100) / (t_fd - t0s) % 100);
 
     if (errs == 0) $display("==== PERF ALL PASS ====");
