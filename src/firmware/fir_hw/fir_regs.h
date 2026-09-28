@@ -15,6 +15,13 @@
 #define FIR_ST_BUSY   (1u << 0)
 #define FIR_ST_DONE   (1u << 1)
 
+//CTRL bit0 = start (self clearing), bit1 = CONT
+//CONT chains blocks as one continuous stream: core keeps coefficients and
+//history across blocks; the very first block after reset still does a full
+//init. leave CONT=0 for independent blocks (fir_demo golden run)
+#define FIR_CTRL_START (1u << 0)
+#define FIR_CTRL_CONT  (1u << 1)
+
 #define FIR_IN_BUF   (FIR_BASE + 0x400u)
 #define FIR_OUT_BUF  (FIR_BASE + 0x800u)
 

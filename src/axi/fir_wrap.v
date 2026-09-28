@@ -63,6 +63,8 @@ module fir_wrap #(
   reg [8:0]out_idx;
   reg core_rst_r;
   reg [1:0]rst_cnt;
+  reg cont_mode_r;
+  reg init_done;
 
   //slave write
   reg sw_active, sw_bad;
@@ -117,8 +119,10 @@ module fir_wrap #(
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
       block_len <= 9'd0;
+      cont_mode_r <= 1'b0;
     end else begin
       if (wr_blen && !busy_r) block_len <= s_wdata[8:0];
+      if (wr_ctrl && wmask[0]) cont_mode_r <= s_wdata[1];
     end
   end
 
@@ -139,6 +143,7 @@ module fir_wrap #(
       busy_r <= 1'b0;
       done_r <= 1'b0;
       done_pulse <= 1'b0;
+      init_done <= 1'b0;
     end else begin
       done_pulse <= 1'b0;
       if (clr_done_evt) done_r <= 1'b0;
@@ -151,12 +156,16 @@ module fir_wrap #(
           end else begin
             busy_r <= 1'b1;
             done_r <= 1'b0;
-            coeff_idx <= 6'd0;
             feed_idx <= 9'd0;
             out_idx <= 9'd0;
-            core_rst_r <= 1'b1;
-            rst_cnt <= 2'd0;
-            f_state <= F_RESET;
+            if (cont_mode_r && init_done) begin
+              f_state <= F_RUN;          //fast path: keep core coefficients and history
+            end else begin
+              coeff_idx <= 6'd0;
+              core_rst_r <= 1'b1;
+              rst_cnt <= 2'd0;
+              f_state <= F_RESET;
+            end
           end
         end
       end else if (f_state == F_RESET) begin
@@ -173,7 +182,10 @@ module fir_wrap #(
           else coeff_idx <= coeff_idx + 6'd1;
         end
       end else if (f_state == F_COMMIT) begin
-        if (s_axis_config_tready) f_state <= F_RUN;
+        if (s_axis_config_tready) begin
+          f_state <= F_RUN;
+          init_done <= 1'b1;
+        end
       end else if (f_state == F_RUN) begin
         if (feed_fire) feed_idx <= feed_idx + 9'd1;
         if (out_fire) begin
@@ -273,6 +285,7 @@ module fir_wrap #(
     rd_mux = 32'h0;
     if (sr_addr[11:8] == 4'h0) begin
       case (sr_addr[5:2])
+        4'd0: rd_mux = {30'b0, cont_mode_r, 1'b0};
         4'd1: rd_mux = {30'b0, done_r, busy_r};
         4'd2: rd_mux = P_TAPS;
         4'd3: rd_mux = {23'b0, block_len};
