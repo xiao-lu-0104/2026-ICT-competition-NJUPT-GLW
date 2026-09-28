@@ -55,6 +55,7 @@ Vivado 图形界面：打开 project/ICT_proj/ICT_proj.xpr，Add Sources 加入�
 | tb_fir | fir 全部 RTL | FIR 冲激响应 |
 | tb_fir_wrap | fir_wrap fir 全部 RTL | FIR 寄存器访问、系数装载、结果读出 |
 | tb_fir_vec | fir 全部 RTL vec_fir/*.hex | 带符号满量程向量回放，与金标准逐位一致 |
+| tb_fir_vec_cps1 | fir 全部 RTL vec_fir/*.hex | 同向量在 cps=1（1 样本/周期）满吞吐配置下回放 |
 | tb_m0_axi | M0 桥 model/axi_ram | 系统冒烟：Hello 与落盘校验 |
 | tb_m0_sram | M0 桥 axi_crossbar axi_sram_ctrl | 系统集成：Hello 与落盘校验 |
 | tb_soc_top | soc_top | 全链：Hello + FIR 数据流 + UART 回显 |
