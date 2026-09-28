@@ -69,7 +69,9 @@ module dma6 #( parameter IDW = 1)(
 );
 
   localparam [31:0] VER=32'h0001_0006;
-  localparam [2:0] E_IDLE=3'd0, E_RD=3'd1, E_RD_W=3'd2, E_WR=3'd3, E_WR_B=3'd4, E_DONE=3'd5, E_ERR=3'd6;
+  localparam [1:0] C_IDLE=2'd0, C_RUN=2'd1;
+  localparam [2:0] R_IDLE=3'd0, R_AR=3'd1, R_DAT=3'd2;
+  localparam [2:0] W_IDLE=3'd0, W_AW=3'd1, W_DAT=3'd2, W_B=3'd3;
 
   //channel_registers(block A)
   reg [31:0]ch_src [0:5];
@@ -81,22 +83,37 @@ module dma6 #( parameter IDW = 1)(
   reg [5:0]st_done, st_err, pending;
   reg ext_d;
 
-  //engine(block B)
-  reg [2:0]e_state;
+  //engine coordinator
+  reg [1:0]co_st;
   reg [2:0]e_ch;
-  reg [31:0]e_src, e_dst, e_cnt;         //e_cnt
-  reg [4:0]e_beats, e_rleft, e_wleft, e_bp;
   reg [1:0]e_bcfg;
-  reg e_aw_done, e_rerr;
   reg e_chain_en;
   reg [2:0]e_chain_tgt;
-  reg [31:0]e_buf [0:16];                //chunk buffer
   reg [2:0]rr_ptr;
   reg [2:0]g_ch;
   reg g_found;
   reg grant_pulse, done_pulse, err_pulse;
   reg [2:0]grant_ch_r, pulse_ch_r;
   reg [5:0]st_busy;
+  reg fin_armed;
+
+  //read pump: fills the queue from src
+  reg [2:0]rd_st;
+  reg [31:0]e_rsrc, e_rcnt;
+  reg [4:0]e_rb, e_rleft;
+  reg [1:0]e_rbcfg;
+  reg rd_fin, rd_err_r;
+
+  //write pump: drains the queue to dst
+  reg [2:0]wr_st;
+  reg [31:0]e_wdst, e_wcnt;
+  reg [4:0]e_wb, e_wleft;
+  reg [1:0]e_wbcfg;
+  reg wr_fin, wr_err_r;
+
+  //data queue, 64 deep, one slot kept free
+  (* ram_style = "distributed" *) reg [31:0]e_buf [0:63];
+  reg [5:0]rp, wp;
 
   //slave_write(block C)
   reg sw_active, sw_bad;
@@ -138,48 +155,46 @@ module dma6 #( parameter IDW = 1)(
     end
   end
 
-  function [4:0] calc_b;
-    input [31:0]saddr, daddr, rem;
+  function [4:0] calc_side;
+    input [31:0]addr, rem;
     input [1:0]bcfg;
-    reg [10:0]b_s, b_d;
+    reg [10:0]b_l;
     begin
       case (bcfg)
-        2'd0: calc_b = 5'd1;
-        2'd1: calc_b = 5'd4;
-        2'd2: calc_b = 5'd8;
-        default: calc_b = 5'd16;
+        2'd0: calc_side = 5'd1;
+        2'd1: calc_side = 5'd4;
+        2'd2: calc_side = 5'd8;
+        default: calc_side = 5'd16;
       endcase
-      if (rem < {27'b0, calc_b}) calc_b = rem[4:0];
-      b_s = (32'h1000 - (saddr & 32'hFFF)) >> 2;
-      b_d = (32'h1000 - (daddr & 32'hFFF)) >> 2;
-      if (b_s < {6'b0, calc_b}) calc_b = b_s[4:0];
-      if (b_d < {6'b0, calc_b}) calc_b = b_d[4:0];
-      if (calc_b == 5'd0) calc_b = 5'd1;
+      if (rem < {27'b0, calc_side}) calc_side = rem[4:0];
+      b_l = (32'h1000 - (addr & 32'hFFF)) >> 2;
+      if (b_l < {6'b0, calc_side}) calc_side = b_l[4:0];
+      if (calc_side == 5'd0) calc_side = 5'd1;
     end
   endfunction
 
   //master
-  wire [4:0]m_widx = e_beats - e_wleft;
+  wire [5:0]lvl = rp - wp;               //queued words, 0..63
 
   assign m_arid = {IDW{1'b0}};
-  assign m_araddr = e_src;
-  assign m_arlen = {3'b000, (e_beats - 5'd1)};
+  assign m_araddr = e_rsrc;
+  assign m_arlen = {3'b000, (e_rb - 5'd1)};
   assign m_arsize = 3'b010;
   assign m_arburst = 2'b01;
-  assign m_arvalid = (e_state == E_RD);
-  assign m_rready = (e_state == E_RD_W);
+  assign m_arvalid = (rd_st == R_AR);
+  assign m_rready = (rd_st == R_DAT) && (lvl != 6'd63);
 
   assign m_awid = {IDW{1'b1}};
-  assign m_awaddr = e_dst;
-  assign m_awlen = {3'b000, (e_beats - 5'd1)};
+  assign m_awaddr = e_wdst;
+  assign m_awlen = {3'b000, (e_wb - 5'd1)};
   assign m_awsize = 3'b010;
   assign m_awburst = 2'b01;
-  assign m_awvalid = (e_state == E_WR) && !e_aw_done;
-  assign m_wvalid = (e_state == E_WR) && (e_wleft != 5'd0);
-  assign m_wdata = e_buf[m_widx];
+  assign m_awvalid = (wr_st == W_AW) && (lvl >= {1'b0, e_wb});
+  assign m_wvalid = (wr_st == W_DAT);
+  assign m_wdata = e_buf[wp[5:0]];
   assign m_wstrb = 4'hF;
   assign m_wlast = (e_wleft == 5'd1);
-  assign m_bready = (e_state == E_WR_B);
+  assign m_bready = (wr_st == W_B);
 
   //slave
   assign s_awready = !sw_active;
@@ -290,6 +305,8 @@ module dma6 #( parameter IDW = 1)(
     end
   end
 
+  /* old engine (single-buffer, read/write serial), replaced by the
+     pipelined engine below; kept commented for reference
   //blockB
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
@@ -415,6 +432,208 @@ module dma6 #( parameter IDW = 1)(
 
         default: e_state <= E_IDLE;
       endcase
+    end
+  end
+  */
+
+  //engine coordinator: one job at a time, pumps run in parallel
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+      co_st <= C_IDLE;
+      e_ch <= 3'd0;
+      e_bcfg <= 2'd0;
+      e_chain_en <= 1'b0;
+      e_chain_tgt <= 3'd0;
+      rr_ptr <= 3'd0;
+      grant_pulse <= 1'b0;
+      done_pulse <= 1'b0;
+      err_pulse <= 1'b0;
+      grant_ch_r <= 3'd0;
+      pulse_ch_r <= 3'd0;
+      st_busy <= 6'h0;
+      fin_armed <= 1'b0;
+    end else begin
+      grant_pulse <= 1'b0;
+      done_pulse <= 1'b0;
+      err_pulse <= 1'b0;
+
+      case (co_st)
+        C_IDLE: begin
+          if (g_found) begin
+            rr_ptr <= g_ch + 3'd1;
+            grant_pulse <= 1'b1;
+            grant_ch_r <= g_ch;
+            if (bad_cfg) begin
+              err_pulse <= 1'b1;
+              pulse_ch_r <= g_ch;
+            end else begin
+              st_busy[g_ch] <= 1'b1;
+              e_ch <= g_ch;
+              e_bcfg <= ch_ctrl[g_ch][3:2];
+              e_chain_en <= ch_next[g_ch][3];
+              e_chain_tgt <= ch_next[g_ch][2:0];
+              fin_armed <= 1'b0;
+              co_st <= C_RUN;
+            end
+          end
+        end
+
+        C_RUN: begin
+          if (!fin_armed) begin
+            if (!rd_fin && !wr_fin) fin_armed <= 1'b1;   //pumps took the grant
+          end else if (rd_fin && wr_fin) begin
+            st_busy[e_ch] <= 1'b0;
+            pulse_ch_r <= e_ch;
+            if (rd_err_r || wr_err_r) err_pulse <= 1'b1;
+            else done_pulse <= 1'b1;
+            co_st <= C_IDLE;
+          end
+        end
+
+        default: co_st <= C_IDLE;
+      endcase
+    end
+  end
+
+  wire rdot_err = rd_err_r || (m_rvalid && m_rready && (m_rresp != 2'b00));
+  wire wdot_err = wr_err_r || (m_bvalid && (m_bresp != 2'b00));
+  wire [31:0]rnxt_src = e_rsrc + {e_rb, 2'b00};
+  wire [31:0]rnxt_rem = e_rcnt - {27'b0, e_rb};
+  wire [4:0] rnxt_b = calc_side(rnxt_src, rnxt_rem, e_rbcfg);
+  wire [31:0]wnxt_dst = e_wdst + {e_wb, 2'b00};
+  wire [31:0]wnxt_rem = e_wcnt - {27'b0, e_wb};
+  wire [4:0] wnxt_b = calc_side(wnxt_dst, wnxt_rem, e_wbcfg);
+
+  //read pump: AR/R bursts into the queue, ahead of the write pump
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+      rd_st <= R_IDLE;
+      e_rsrc <= 32'h0;
+      e_rcnt <= 32'h0;
+      e_rb <= 5'd1;
+      e_rleft <= 5'd0;
+      e_rbcfg <= 2'd0;
+      rd_fin <= 1'b0;
+      rd_err_r <= 1'b0;
+      rp <= 6'd0;
+    end else begin
+      if (grant_pulse) begin
+        if (bad_cfg) begin
+          rd_st <= R_IDLE;
+          rd_fin <= 1'b0;
+        end else begin
+          rd_st <= R_AR;
+          e_rsrc <= ch_src[g_ch];
+          e_rcnt <= ch_len[g_ch] >> 2;
+          e_rb <= calc_side(ch_src[g_ch], ch_len[g_ch] >> 2, ch_ctrl[g_ch][3:2]);
+          e_rleft <= calc_side(ch_src[g_ch], ch_len[g_ch] >> 2, ch_ctrl[g_ch][3:2]);
+          e_rbcfg <= ch_ctrl[g_ch][3:2];
+          rd_fin <= 1'b0;
+          rd_err_r <= 1'b0;
+          rp <= 6'd0;
+        end
+      end else if (rd_st == R_AR) begin
+        if (wr_err_r) begin
+          rd_fin <= 1'b1;
+          rd_err_r <= 1'b1;
+          rd_st <= R_IDLE;
+        end else if (m_arready) begin
+          rd_st <= R_DAT;
+        end
+      end else if (rd_st == R_DAT) begin
+        if (m_rvalid && m_rready) begin
+          e_buf[rp[5:0]] <= m_rdata;
+          rp <= rp + 6'd1;
+          if (e_rleft == 5'd1) begin
+            if (e_rcnt == {27'b0, e_rb}) begin
+              rd_st <= R_IDLE;
+              rd_fin <= 1'b1;
+              if (rdot_err || wr_err_r) rd_err_r <= 1'b1;
+            end else if (rdot_err || wr_err_r) begin
+              rd_fin <= 1'b1;
+              rd_err_r <= 1'b1;
+              rd_st <= R_IDLE;
+            end else begin
+              e_rsrc <= rnxt_src;
+              e_rcnt <= rnxt_rem;
+              e_rb <= rnxt_b;
+              e_rleft <= rnxt_b;
+              rd_st <= R_AR;
+            end
+          end else begin
+            e_rleft <= e_rleft - 5'd1;
+          end
+        end
+      end
+    end
+  end
+
+  //write pump: AW/W bursts draining the queue, trails the read pump
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+      wr_st <= W_IDLE;
+      e_wdst <= 32'h0;
+      e_wcnt <= 32'h0;
+      e_wb <= 5'd1;
+      e_wleft <= 5'd0;
+      e_wbcfg <= 2'd0;
+      wr_fin <= 1'b0;
+      wr_err_r <= 1'b0;
+      wp <= 6'd0;
+    end else begin
+      if (grant_pulse) begin
+        if (bad_cfg) begin
+          wr_st <= W_IDLE;
+          wr_fin <= 1'b0;
+        end else begin
+          wr_st <= W_AW;
+          e_wdst <= ch_dst[g_ch];
+          e_wcnt <= ch_len[g_ch] >> 2;
+          e_wb <= calc_side(ch_dst[g_ch], ch_len[g_ch] >> 2, ch_ctrl[g_ch][3:2]);
+          e_wleft <= calc_side(ch_dst[g_ch], ch_len[g_ch] >> 2, ch_ctrl[g_ch][3:2]);
+          e_wbcfg <= ch_ctrl[g_ch][3:2];
+          wr_fin <= 1'b0;
+          wr_err_r <= 1'b0;
+          wp <= 6'd0;
+        end
+      end else if (wr_st == W_AW) begin
+        if (lvl >= {1'b0, e_wb}) begin
+          if (m_awready) begin
+            wr_st <= W_DAT;
+          end
+        end else if (rd_err_r) begin
+          wr_fin <= 1'b1;
+          wr_err_r <= 1'b1;
+          wr_st <= W_IDLE;
+        end
+      end else if (wr_st == W_DAT) begin
+        if (m_wvalid && m_wready) begin
+          wp <= wp + 6'd1;
+          if (e_wleft == 5'd1) begin
+            wr_st <= W_B;
+          end else begin
+            e_wleft <= e_wleft - 5'd1;
+          end
+        end
+      end else if (wr_st == W_B) begin
+        if (m_bvalid) begin
+          if (e_wcnt == {27'b0, e_wb}) begin
+            wr_fin <= 1'b1;
+            wr_st <= W_IDLE;
+            if (wdot_err || rd_err_r) wr_err_r <= 1'b1;
+          end else if (wdot_err || rd_err_r) begin
+            wr_fin <= 1'b1;
+            wr_err_r <= 1'b1;
+            wr_st <= W_IDLE;
+          end else begin
+            e_wcnt <= wnxt_rem;
+            e_wdst <= wnxt_dst;
+            e_wb <= wnxt_b;
+            e_wleft <= wnxt_b;
+            wr_st <= W_AW;
+          end
+        end
+      end
     end
   end
 
