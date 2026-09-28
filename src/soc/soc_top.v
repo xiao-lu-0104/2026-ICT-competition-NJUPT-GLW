@@ -409,7 +409,7 @@ module soc_top(
   fir_wrap #(
     .IDW(1),
     .P_TAPS(82),
-    .P_INPUT_SAMPLE_RATE_HZ(25_000_000),
+    .P_INPUT_SAMPLE_RATE_HZ(50_000_000),
     .P_DATA_FRAC_BITS(15),
     .P_COEFF_FRAC_BITS(15),
     .P_OUTPUT_FRAC_BITS(15)
