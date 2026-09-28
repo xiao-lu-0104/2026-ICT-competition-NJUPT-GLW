@@ -96,9 +96,9 @@ module fir_wrap #(
 
   //fir core stream ports
   wire s_axis_data_tready;
-  wire [15:0]s_axis_data_tdata;
+  wire [31:0]s_axis_data_tdata;
   wire m_axis_data_tvalid;
-  wire [15:0]m_axis_data_tdata;
+  wire [31:0]m_axis_data_tdata;
   wire s_axis_reload_tready;
   wire [15:0]s_axis_reload_tdata;
   wire s_axis_config_tready;
@@ -107,11 +107,14 @@ module fir_wrap #(
   wire s_axis_config_tvalid = (f_state == F_COMMIT);
   wire [31:0]s_axis_config_tdata = 32'h0;
   wire s_axis_config_tlast = 1'b1;
-  wire s_axis_data_tvalid = (f_state == F_RUN) && (feed_idx < block_len);
+  wire [8:0]feed_words = (block_len + 9'd1) >> 1;
+  wire [8:0]out_words = (block_len + 9'd1) >> 1;
+
+  wire s_axis_data_tvalid = (f_state == F_RUN) && (feed_idx < feed_words);
   wire m_axis_data_tready = (f_state == F_RUN);
 
   assign s_axis_reload_tdata = coeff_stage[coeff_idx[5:0]];
-  assign s_axis_data_tdata = in_buf[feed_idx[7:0]];
+  assign s_axis_data_tdata = {in_buf[{feed_idx[6:0], 1'b1}], in_buf[{feed_idx[6:0], 1'b0}]};
 
   wire feed_fire = s_axis_data_tvalid && s_axis_data_tready;
   wire out_fire = m_axis_data_tvalid && m_axis_data_tready;
@@ -201,7 +204,7 @@ module fir_wrap #(
       end else if (f_state == F_RUN) begin
         if (feed_fire) feed_idx <= feed_idx + 9'd1;
         if (out_fire) begin
-          if (out_idx == block_len - 9'd1) begin
+          if (out_idx == out_words - 9'd1) begin
             f_state <= F_IDLE;
             busy_r <= 1'b0;
             done_r <= 1'b1;
@@ -216,7 +219,10 @@ module fir_wrap #(
 
   //out buf write (no reset, ram friendly)
   always @(posedge clk) begin
-    if (out_fire) out_buf[out_idx[7:0]] <= m_axis_data_tdata;
+    if (out_fire) begin
+      out_buf[{out_idx[6:0], 1'b0}] <= m_axis_data_tdata[15:0];
+      out_buf[{out_idx[6:0], 1'b1}] <= m_axis_data_tdata[31:16];
+    end
   end
 
   //block C: slave write
@@ -319,6 +325,7 @@ module fir_wrap #(
   //fir core
   filt_fir #(
     .P_NUMERIC_MODE(0),
+    .P_SAMPLES_PER_CLK(2),
     .P_TAPS(P_TAPS),
     .P_DATA_WIDTH(16),
     .P_COEFF_WIDTH(16),

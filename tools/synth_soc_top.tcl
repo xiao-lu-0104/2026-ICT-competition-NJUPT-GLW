@@ -15,6 +15,7 @@ read_verilog [list \
   $root/src/axi/dma6.v \
   $root/src/fir/filt_fir.v \
   $root/src/fir/filt_fir_fixed_core.v \
+  $root/src/fir/filt_fir_fixed_core_dual.v \
   $root/src/fir/fir_dsp.v \
   $root/src/fir/fixed_round_shift_saturate.v \
   $root/src/fir/signed_saturate_resize.v \
