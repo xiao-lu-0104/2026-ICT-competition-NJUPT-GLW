@@ -47,10 +47,10 @@ module fir_wrap #(
 
   localparam [2:0] F_IDLE=3'd0, F_LOAD=3'd1, F_COMMIT=3'd2, F_RUN=3'd3, F_RESET=3'd4;
 
-  //regs and block buffers
+  //regs and block buffers (2 pages each: bus side picks page by addr bit12, core side by latched ctrl bits)
   reg [15:0]coeff_stage [0:40];
-  reg [15:0]in_buf [0:255];
-  reg [15:0]out_buf [0:255];
+  reg [15:0]in_buf [0:511];
+  reg [15:0]out_buf [0:511];
   reg [8:0]block_len;
   reg busy_r;
   reg done_r;
@@ -65,6 +65,10 @@ module fir_wrap #(
   reg [1:0]rst_cnt;
   reg cont_mode_r;
   reg pack_mode_r;
+  reg in_page_r;
+  reg out_page_r;
+  reg cur_in_page;
+  reg cur_out_page;
   reg init_done;
 
   //slave write
@@ -114,7 +118,7 @@ module fir_wrap #(
   wire m_axis_data_tready = (f_state == F_RUN);
 
   assign s_axis_reload_tdata = coeff_stage[coeff_idx[5:0]];
-  assign s_axis_data_tdata = {in_buf[{feed_idx[6:0], 1'b1}], in_buf[{feed_idx[6:0], 1'b0}]};
+  assign s_axis_data_tdata = {in_buf[{cur_in_page, feed_idx[6:0], 1'b1}], in_buf[{cur_in_page, feed_idx[6:0], 1'b0}]};
 
   wire feed_fire = s_axis_data_tvalid && s_axis_data_tready;
   wire out_fire = m_axis_data_tvalid && m_axis_data_tready;
@@ -125,11 +129,15 @@ module fir_wrap #(
       block_len <= 9'd0;
       cont_mode_r <= 1'b0;
       pack_mode_r <= 1'b0;
+      in_page_r <= 1'b0;
+      out_page_r <= 1'b0;
     end else begin
       if (wr_blen && !busy_r) block_len <= s_wdata[8:0];
       if (wr_ctrl && wmask[0]) begin
         cont_mode_r <= s_wdata[1];
         pack_mode_r <= s_wdata[2];
+        in_page_r <= s_wdata[3];
+        out_page_r <= s_wdata[4];
       end
     end
   end
@@ -138,10 +146,10 @@ module fir_wrap #(
     if (wr_coeff) coeff_stage[sw_addr[7:2]] <= s_wdata[15:0];
     if (wr_inbuf) begin
       if (pack_mode_r) begin
-        in_buf[{sw_addr[9:2], 1'b0}] <= s_wdata[15:0];
-        in_buf[{sw_addr[9:2], 1'b1}] <= s_wdata[31:16];
+        in_buf[{sw_addr[31:12] == 20'h40002, sw_addr[8:2], 1'b0}] <= s_wdata[15:0];
+        in_buf[{sw_addr[31:12] == 20'h40002, sw_addr[8:2], 1'b1}] <= s_wdata[31:16];
       end else begin
-        in_buf[sw_addr[9:2]] <= s_wdata[15:0];
+        in_buf[{sw_addr[31:12] == 20'h40002, sw_addr[9:2]}] <= s_wdata[15:0];
       end
     end
   end
@@ -159,12 +167,16 @@ module fir_wrap #(
       done_r <= 1'b0;
       done_pulse <= 1'b0;
       init_done <= 1'b0;
+      cur_in_page <= 1'b0;
+      cur_out_page <= 1'b0;
     end else begin
       done_pulse <= 1'b0;
       if (clr_done_evt) done_r <= 1'b0;
 
       if (f_state == F_IDLE) begin
         if (start_evt && !busy_r) begin
+          cur_in_page <= in_page_r;
+          cur_out_page <= out_page_r;
           if (block_len == 9'd0) begin
             done_r <= 1'b1;
             done_pulse <= 1'b1;
@@ -220,8 +232,8 @@ module fir_wrap #(
   //out buf write (no reset, ram friendly)
   always @(posedge clk) begin
     if (out_fire) begin
-      out_buf[{out_idx[6:0], 1'b0}] <= m_axis_data_tdata[15:0];
-      out_buf[{out_idx[6:0], 1'b1}] <= m_axis_data_tdata[31:16];
+      out_buf[{cur_out_page, out_idx[6:0], 1'b0}] <= m_axis_data_tdata[15:0];
+      out_buf[{cur_out_page, out_idx[6:0], 1'b1}] <= m_axis_data_tdata[31:16];
     end
   end
 
@@ -246,7 +258,8 @@ module fir_wrap #(
         if (s_awvalid) begin
           sw_active <= 1'b1;
           sw_addr <= s_awaddr;
-          sw_bad <= ~(s_awaddr[31:12] == 20'h40000) || (s_awaddr[11:0] > 12'hBFF);
+          sw_bad <= !(((s_awaddr[31:12] == 20'h40000) && (s_awaddr[11:0] <= 12'hBFF)) ||
+                      ((s_awaddr[31:12] == 20'h40002) && (s_awaddr[11:10] == 2'b01 || s_awaddr[11:10] == 2'b10)));
           b_id_r <= s_awid;
         end
       end else if (s_wvalid) begin
@@ -282,7 +295,8 @@ module fir_wrap #(
           sr_active <= 1'b1;
           sr_addr <= s_araddr;
           sr_left <= s_arlen;
-          sr_bad <= ~(s_araddr[31:12] == 20'h40000) || (s_araddr[11:0] > 12'hBFF);
+          sr_bad <= !(((s_araddr[31:12] == 20'h40000) && (s_araddr[11:0] <= 12'hBFF)) ||
+                      ((s_araddr[31:12] == 20'h40002) && (s_araddr[11:10] == 2'b01 || s_araddr[11:10] == 2'b10)));
           r_id_r <= s_arid;
         end
       end else begin
@@ -303,7 +317,7 @@ module fir_wrap #(
     rd_mux = 32'h0;
     if (sr_addr[11:8] == 4'h0) begin
       case (sr_addr[5:2])
-        4'd0: rd_mux = {29'b0, pack_mode_r, cont_mode_r, 1'b0};
+        4'd0: rd_mux = {27'b0, out_page_r, in_page_r, pack_mode_r, cont_mode_r, 1'b0};
         4'd1: rd_mux = {30'b0, done_r, busy_r};
         4'd2: rd_mux = P_TAPS;
         4'd3: rd_mux = {23'b0, block_len};
@@ -312,11 +326,11 @@ module fir_wrap #(
     end else if (sr_addr[11:8] == 4'h1 && sr_addr[7:2] <= 6'd40) begin
       rd_mux = {16'b0, coeff_stage[sr_addr[7:2]]};
     end else if (sr_addr[11:10] == 2'b01) begin
-      if (pack_mode_r) rd_mux = {in_buf[{sr_addr[9:2], 1'b1}], in_buf[{sr_addr[9:2], 1'b0}]};
-      else rd_mux = {16'b0, in_buf[sr_addr[9:2]]};
+      if (pack_mode_r) rd_mux = {in_buf[{sr_addr[31:12] == 20'h40002, sr_addr[8:2], 1'b1}], in_buf[{sr_addr[31:12] == 20'h40002, sr_addr[8:2], 1'b0}]};
+      else rd_mux = {16'b0, in_buf[{sr_addr[31:12] == 20'h40002, sr_addr[9:2]}]};
     end else if (sr_addr[11:10] == 2'b10) begin
-      if (pack_mode_r) rd_mux = {out_buf[{sr_addr[9:2], 1'b1}], out_buf[{sr_addr[9:2], 1'b0}]};
-      else rd_mux = {16'b0, out_buf[sr_addr[9:2]]};
+      if (pack_mode_r) rd_mux = {out_buf[{sr_addr[31:12] == 20'h40002, sr_addr[8:2], 1'b1}], out_buf[{sr_addr[31:12] == 20'h40002, sr_addr[8:2], 1'b0}]};
+      else rd_mux = {16'b0, out_buf[{sr_addr[31:12] == 20'h40002, sr_addr[9:2]}]};
     end
   end
 

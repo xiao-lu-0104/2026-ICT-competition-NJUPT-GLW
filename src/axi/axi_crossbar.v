@@ -195,7 +195,8 @@ module axi_crossbar #( parameter IDW = 1)(
     input [31:0]a;
     begin
       if (a[31:16] == 16'h0000) dec = 2'd0;  //sram
-      else if (a[31:12] == 20'h40000) dec = 2'd1;  //fir
+      else if (a[31:12] == 20'h40000) dec = 2'd1;  //fir page0 window
+      else if (a[31:12] == 20'h40002) dec = 2'd1;  //fir page1 window
       else if (a[31:12] == 20'h40001) dec = 2'd2;  //dma
       else dec = 2'd3;  //apb/default
     end

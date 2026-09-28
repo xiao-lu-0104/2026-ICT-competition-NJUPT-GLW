@@ -101,15 +101,17 @@ module dma6 #( parameter IDW = 1)(
   //read pump: fills the queue from src
   reg [2:0]rd_st;
   reg [31:0]e_rsrc, e_rcnt;
-  reg [4:0]e_rb, e_rleft;
+  reg [8:0]e_rb, e_rleft;
   reg [1:0]e_rbcfg;
+  reg e_rlong;
   reg rd_fin, rd_err_r;
 
   //write pump: drains the queue to dst
   reg [2:0]wr_st;
   reg [31:0]e_wdst, e_wcnt;
-  reg [4:0]e_wb, e_wleft;
+  reg [8:0]e_wb, e_wleft;
   reg [1:0]e_wbcfg;
+  reg e_wlong;
   reg wr_fin, wr_err_r;
 
   //data queue, 64 deep, one slot kept free
@@ -156,30 +158,36 @@ module dma6 #( parameter IDW = 1)(
     end
   end
 
-  function [4:0] calc_side;
+  //burst sizing: bcfg 0/1/2/3 -> 1/4/8/16 words; long -> up to 256 beats, still clipped by rem and the 4KB boundary
+  function [8:0] calc_side;
     input [31:0]addr, rem;
     input [1:0]bcfg;
+    input lng;
+    reg [8:0]side;
     reg [10:0]b_l;
     begin
-      case (bcfg)
-        2'd0: calc_side = 5'd1;
-        2'd1: calc_side = 5'd4;
-        2'd2: calc_side = 5'd8;
-        default: calc_side = 5'd16;
+      if (lng) side = 9'd256;
+      else case (bcfg)
+        2'd0: side = 9'd1;
+        2'd1: side = 9'd4;
+        2'd2: side = 9'd8;
+        default: side = 9'd16;
       endcase
-      if (rem < {27'b0, calc_side}) calc_side = rem[4:0];
+      if (rem < {23'b0, side}) side = rem[8:0];
       b_l = (32'h1000 - (addr & 32'hFFF)) >> 2;
-      if (b_l < {6'b0, calc_side}) calc_side = b_l[4:0];
-      if (calc_side == 5'd0) calc_side = 5'd1;
+      if (b_l < {2'b0, side}) side = b_l[8:0];
+      if (side == 9'd0) side = 9'd1;
+      calc_side = side;
     end
   endfunction
 
   //master
   wire [5:0]lvl = rp - wp;               //queued words, 0..63
+  wire [8:0]w_need = (e_wb > 9'd16) ? 9'd16 : e_wb;  //pre-fill before AW; long bursts stream while the queue refills
 
   assign m_arid = {IDW{1'b0}};
   assign m_araddr = e_rsrc;
-  assign m_arlen = {3'b000, (e_rb - 5'd1)};
+  assign m_arlen = (e_rb - 9'd1);
   assign m_arsize = 3'b010;
   assign m_arburst = 2'b01;
   assign m_arvalid = (rd_st == R_AR);
@@ -187,14 +195,14 @@ module dma6 #( parameter IDW = 1)(
 
   assign m_awid = {IDW{1'b1}};
   assign m_awaddr = e_wdst;
-  assign m_awlen = {3'b000, (e_wb - 5'd1)};
+  assign m_awlen = (e_wb - 9'd1);
   assign m_awsize = 3'b010;
   assign m_awburst = 2'b01;
-  assign m_awvalid = (wr_st == W_AW) && (lvl >= {1'b0, e_wb});
-  assign m_wvalid = (wr_st == W_DAT);
+  assign m_awvalid = (wr_st == W_AW) && ({3'b0, lvl} >= w_need);
+  assign m_wvalid = (wr_st == W_DAT) && (lvl != 6'd0);
   assign m_wdata = e_buf[wp[5:0]];
   assign m_wstrb = 4'hF;
-  assign m_wlast = (e_wleft == 5'd1);
+  assign m_wlast = (e_wleft == 9'd1);
   assign m_bready = (wr_st == W_B);
 
   //slave
@@ -501,11 +509,11 @@ module dma6 #( parameter IDW = 1)(
   wire rdot_err = rd_err_r || (m_rvalid && m_rready && (m_rresp != 2'b00));
   wire wdot_err = wr_err_r || (m_bvalid && (m_bresp != 2'b00));
   wire [31:0]rnxt_src = e_rsrc + {e_rb, 2'b00};
-  wire [31:0]rnxt_rem = e_rcnt - {27'b0, e_rb};
-  wire [4:0] rnxt_b = calc_side(rnxt_src, rnxt_rem, e_rbcfg);
+  wire [31:0]rnxt_rem = e_rcnt - {23'b0, e_rb};
+  wire [8:0] rnxt_b = calc_side(rnxt_src, rnxt_rem, e_rbcfg, e_rlong);
   wire [31:0]wnxt_dst = e_wdst + {e_wb, 2'b00};
-  wire [31:0]wnxt_rem = e_wcnt - {27'b0, e_wb};
-  wire [4:0] wnxt_b = calc_side(wnxt_dst, wnxt_rem, e_wbcfg);
+  wire [31:0]wnxt_rem = e_wcnt - {23'b0, e_wb};
+  wire [8:0] wnxt_b = calc_side(wnxt_dst, wnxt_rem, e_wbcfg, e_wlong);
 
   //read pump: AR/R bursts into the queue, ahead of the write pump
   always @(posedge clk or negedge reset_n) begin
@@ -513,9 +521,10 @@ module dma6 #( parameter IDW = 1)(
       rd_st <= R_IDLE;
       e_rsrc <= 32'h0;
       e_rcnt <= 32'h0;
-      e_rb <= 5'd1;
-      e_rleft <= 5'd0;
+      e_rb <= 9'd1;
+      e_rleft <= 9'd0;
       e_rbcfg <= 2'd0;
+      e_rlong <= 1'b0;
       rd_fin <= 1'b0;
       rd_err_r <= 1'b0;
       rp <= 6'd0;
@@ -528,9 +537,10 @@ module dma6 #( parameter IDW = 1)(
           rd_st <= R_AR;
           e_rsrc <= ch_src[grant_ch_r];
           e_rcnt <= ch_len[grant_ch_r] >> 2;
-          e_rb <= calc_side(ch_src[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2]);
-          e_rleft <= calc_side(ch_src[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2]);
+          e_rb <= calc_side(ch_src[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
+          e_rleft <= calc_side(ch_src[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
           e_rbcfg <= ch_ctrl[grant_ch_r][3:2];
+          e_rlong <= ch_ctrl[grant_ch_r][6];
           rd_fin <= 1'b0;
           rd_err_r <= 1'b0;
           rp <= 6'd0;
@@ -547,8 +557,8 @@ module dma6 #( parameter IDW = 1)(
         if (m_rvalid && m_rready) begin
           e_buf[rp[5:0]] <= m_rdata;
           rp <= rp + 6'd1;
-          if (e_rleft == 5'd1) begin
-            if (e_rcnt == {27'b0, e_rb}) begin
+          if (e_rleft == 9'd1) begin
+            if (e_rcnt == {23'b0, e_rb}) begin
               rd_st <= R_IDLE;
               rd_fin <= 1'b1;
               if (rdot_err || wr_err_r) rd_err_r <= 1'b1;
@@ -564,7 +574,7 @@ module dma6 #( parameter IDW = 1)(
               rd_st <= R_AR;
             end
           end else begin
-            e_rleft <= e_rleft - 5'd1;
+            e_rleft <= e_rleft - 9'd1;
           end
         end
       end
@@ -577,9 +587,10 @@ module dma6 #( parameter IDW = 1)(
       wr_st <= W_IDLE;
       e_wdst <= 32'h0;
       e_wcnt <= 32'h0;
-      e_wb <= 5'd1;
-      e_wleft <= 5'd0;
+      e_wb <= 9'd1;
+      e_wleft <= 9'd0;
       e_wbcfg <= 2'd0;
+      e_wlong <= 1'b0;
       wr_fin <= 1'b0;
       wr_err_r <= 1'b0;
       wp <= 6'd0;
@@ -592,15 +603,16 @@ module dma6 #( parameter IDW = 1)(
           wr_st <= W_AW;
           e_wdst <= ch_dst[grant_ch_r];
           e_wcnt <= ch_len[grant_ch_r] >> 2;
-          e_wb <= calc_side(ch_dst[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2]);
-          e_wleft <= calc_side(ch_dst[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2]);
+          e_wb <= calc_side(ch_dst[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
+          e_wleft <= calc_side(ch_dst[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
           e_wbcfg <= ch_ctrl[grant_ch_r][3:2];
+          e_wlong <= ch_ctrl[grant_ch_r][6];
           wr_fin <= 1'b0;
           wr_err_r <= 1'b0;
           wp <= 6'd0;
         end
       end else if (wr_st == W_AW) begin
-        if (lvl >= {1'b0, e_wb}) begin
+        if ({3'b0, lvl} >= w_need) begin
           if (m_awready) begin
             wr_st <= W_DAT;
           end
@@ -612,15 +624,15 @@ module dma6 #( parameter IDW = 1)(
       end else if (wr_st == W_DAT) begin
         if (m_wvalid && m_wready) begin
           wp <= wp + 6'd1;
-          if (e_wleft == 5'd1) begin
+          if (e_wleft == 9'd1) begin
             wr_st <= W_B;
           end else begin
-            e_wleft <= e_wleft - 5'd1;
+            e_wleft <= e_wleft - 9'd1;
           end
         end
       end else if (wr_st == W_B) begin
         if (m_bvalid) begin
-          if (e_wcnt == {27'b0, e_wb}) begin
+          if (e_wcnt == {23'b0, e_wb}) begin
             wr_fin <= 1'b1;
             wr_st <= W_IDLE;
             if (wdot_err || rd_err_r) wr_err_r <= 1'b1;

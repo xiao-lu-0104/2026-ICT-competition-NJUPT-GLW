@@ -12,6 +12,8 @@ module tb_perf;
   localparam [31:0]DMAB = 32'h4000_1000;   //dma base
   localparam [31:0]CH0  = DMAB + 32'h100;
   localparam [31:0]CH1  = DMAB + 32'h120;
+  localparam [31:0]CH2  = DMAB + 32'h140;
+  localparam [31:0]CH3  = DMAB + 32'h160;
   localparam [31:0]IN0  = 32'h0000_8000;   //sram input area (256 words)
   localparam [31:0]OUT0 = 32'h0000_9000;   //sram output area (256 words)
 
@@ -463,8 +465,9 @@ module tb_perf;
   integer cyc;
   integer t_chw;    //W beat to dma ch ctrl with start bit
   integer t_firw;   //W beat to fir CTRL with start bit
-  integer t_i0, t_i1; //dma irq[0]/irq[1] rising edge
+  integer t_i0, t_i1, t_i2; //dma irq[0]/irq[1]/irq[2] rising edge
   integer t_fd;     //fir done pulse
+  integer tFprv;
   reg [5:0]irq_d;
 
   initial begin
@@ -473,6 +476,7 @@ module tb_perf;
     t_firw = 0;
     t_i0 = 0;
     t_i1 = 0;
+    t_i2 = 0;
     t_fd = 0;
     irq_d = 6'h0;
   end
@@ -484,6 +488,7 @@ module tb_perf;
     if (c_wvalid && c_wready && (c_awaddr == FB) && c_wdata[0]) t_firw = cyc;
     if (dma_irq[0] && !irq_d[0]) t_i0 = cyc;
     if (dma_irq[1] && !irq_d[1]) t_i1 = cyc;
+    if (dma_irq[2] && !irq_d[2]) t_i2 = cyc;
     if (fir_done) t_fd = cyc;
   end
 
@@ -546,12 +551,24 @@ module tb_perf;
   integer i;
   reg [31:0]rd;
   integer t0, t1, t0s;
+  integer tF1, tF6, t_end;
+  integer kk;
+  reg [31:0]cbase, inadr, outadr;
   reg [31:0]pk [0:127];
 
   task clr_irq;
     begin
       axi_wr(CH0 + 32'h10, 32'h5);
       axi_wr(CH1 + 32'h10, 32'h5);
+    end
+  endtask
+
+  task clr_irq4;
+    begin
+      axi_wr(CH0 + 32'h10, 32'h5);
+      axi_wr(CH1 + 32'h10, 32'h5);
+      axi_wr(CH2 + 32'h10, 32'h5);
+      axi_wr(CH3 + 32'h10, 32'h5);
     end
   endtask
 
@@ -623,6 +640,146 @@ module tb_perf;
             $display("[MISMATCH] out[%0d]=%0d exp=%0d", i, $signed(rd[15:0]), $signed(vexp[i]));
         end
       end
+    end
+  endtask
+
+  task check_packed;
+    input [31:0]base;
+    input integer first;
+    input integer n;
+    begin
+      for (i = 0; i < 128; i = i + 1)
+        axi_rd(base + i * 4, pk[i]);
+      for (i = first; i < first + n; i = i + 1) begin
+        if ((i % 2) == 0) rd = pk[i / 2][15:0];
+        else rd = pk[i / 2][31:16];
+        if (rd[15:0] !== vexp[i][15:0]) begin
+          errs = errs + 1;
+          if (errs <= 10)
+            $display("[MISMATCH] p5 out[%0d]=%0d exp=%0d", i, $signed(rd[15:0]), $signed(vexp[i]));
+        end
+      end
+    end
+  endtask
+
+  //P5: ping-pong overlap benchmark. block k uses buffer page (k-1)%2.
+  //schedule: after F(k-1) start ch_in(k) on CH0/CH2 and ch_out(k-1) on CH1/CH3 (both queued on dma);
+  //          wait a(k) then start FIR(k) on page (k-1)%2, which overlaps ch_out(k-1) still in flight.
+  task p5_run;
+    input lng;
+    begin
+      reset_n = 0;
+      #100;
+      reset_n = 1;
+      #50;
+      //page independence quick check (non-packed, in_buf has a bus write port): patterns must not alias
+      axi_wr(FB + 32'h400, 32'h1111_2222);
+      axi_wr(FB + 32'h2400, 32'h3333_4444);
+      axi_rd(FB + 32'h400, rd);
+      if (rd[15:0] !== 16'h2222) begin errs = errs + 1; $display("[MISMATCH] pg in0 rd=%h", rd); end
+      axi_rd(FB + 32'h2400, rd);
+      if (rd[15:0] !== 16'h4444) begin errs = errs + 1; $display("[MISMATCH] pg in1 rd=%h", rd); end
+      load_coeff;
+      for (i = 0; i < 255; i = i + 1)
+        axi_wr(IN0 + i * 4, {vin[(2 * i + 1) % 256], vin[(2 * i) % 256]});
+      for (i = 0; i < 128; i = i + 1) begin
+        axi_wr(OUT0 + i * 4, 32'hDEAD_0000 + i);
+        axi_wr(OUT0 + 32'h400 + i * 4, 32'hBEEF_0000 + i);
+      end
+      clr_irq4;
+      cbase = lng ? 32'h0000_007F : 32'h0000_003F;
+
+      //block 1: ch_in(1) on CH0 page0, full manual config + start
+      axi_wr(CH0 + 32'h00, IN0);
+      axi_wr(CH0 + 32'h04, FB + 32'h400);
+      axi_wr(CH0 + 32'h08, 32'd1020);
+      axi_wr(CH0 + 32'h0C, cbase);
+      wait (dma_irq[0]);
+      @(posedge clk);
+      @(posedge clk);
+      axi_wr(CH0 + 32'h10, 32'h5);
+      axi_wr(FB + 32'h00C, 510);
+      axi_wr(FB, 32'h7);
+      t0s = t_firw;
+      wait (fir_done);
+      @(posedge clk);
+      @(posedge clk);
+      tF1 = t_fd;
+      tFprv = tF1;
+
+      //pre-configure ch_in(2) and ch_out(1): the loop then only needs start writes on the hot path
+      axi_wr(CH2 + 32'h00, IN0);
+      axi_wr(CH2 + 32'h04, FB + 32'h2400);
+      axi_wr(CH2 + 32'h08, 32'd1020);
+      axi_wr(CH1 + 32'h00, FB + 32'h800);
+      axi_wr(CH1 + 32'h04, OUT0);
+      axi_wr(CH1 + 32'h08, 32'd1020);
+
+      for (kk = 2; kk <= 6; kk = kk + 1) begin
+        //hot path 1: start in(kk) immediately, its config was written last round
+        if ((kk % 2) == 0) axi_wr(CH2 + 32'h0C, cbase);
+        else axi_wr(CH0 + 32'h0C, cbase);
+        //pre-configure in(kk+1) for the next round (its channel is idle now)
+        if (kk + 1 <= 6) begin
+          if (((kk + 1) % 2) == 0) begin
+            axi_wr(CH2 + 32'h00, IN0);
+            axi_wr(CH2 + 32'h04, FB + 32'h400 + (((kk) % 2) ? 32'h2000 : 32'h0));
+            axi_wr(CH2 + 32'h08, 32'd1020);
+          end else begin
+            axi_wr(CH0 + 32'h00, IN0);
+            axi_wr(CH0 + 32'h04, FB + 32'h400 + (((kk) % 2) ? 32'h2000 : 32'h0));
+            axi_wr(CH0 + 32'h08, 32'd1020);
+          end
+        end
+        //wait ch_in(kk), then fire the FIR immediately
+        if ((kk % 2) == 0) wait (dma_irq[2]);
+        else wait (dma_irq[0]);
+        @(posedge clk);
+        @(posedge clk);
+        axi_wr(FB, 32'h7 | (((kk - 1) % 2) ? 32'h18 : 32'h0));
+        //everything below rides in the FIR shadow; out(kk-1) starts only after in(kk) finished,
+        //which keeps the dma task order strictly [in(kk), out(kk-1), in(kk+1), out(kk), ...]
+        if ((kk % 2) == 0) axi_wr(CH2 + 32'h10, 32'h5);
+        else axi_wr(CH0 + 32'h10, 32'h5);
+        if (((kk - 1) % 2) == 1) axi_wr(CH1 + 32'h0C, cbase);
+        else axi_wr(CH3 + 32'h0C, cbase);
+        if (kk <= 6) begin
+          if ((kk % 2) == 1) begin
+            axi_wr(CH1 + 32'h00, FB + 32'h800 + (((kk - 1) % 2) ? 32'h2000 : 32'h0));
+            axi_wr(CH1 + 32'h04, OUT0 + (((kk - 1) % 2) ? 32'h400 : 32'h0));
+            axi_wr(CH1 + 32'h08, 32'd1020);
+          end else begin
+            axi_wr(CH3 + 32'h00, FB + 32'h800 + (((kk - 1) % 2) ? 32'h2000 : 32'h0));
+            axi_wr(CH3 + 32'h04, OUT0 + (((kk - 1) % 2) ? 32'h400 : 32'h0));
+            axi_wr(CH3 + 32'h08, 32'd1020);
+          end
+        end
+        wait (fir_done);
+        @(posedge clk);
+        @(posedge clk);
+        if (kk == 6) tF6 = t_fd;
+        $display("[P5dbg] kk=%0d dF=%0d dFIR=%0d dA=%0d", kk,
+                 t_fd - tFprv, t_firw - tFprv, (((kk % 2) == 0) ? t_i2 : t_i0) - tFprv);
+        tFprv = t_fd;
+      end
+
+      //final ch_out(6) on CH3: config was written in the last loop round
+      axi_wr(CH1 + 32'h10, 32'h5);
+      axi_wr(CH3 + 32'h10, 32'h5);
+      axi_wr(CH3 + 32'h0C, cbase);
+      wait (dma_irq[3]);
+      @(posedge clk);
+      @(posedge clk);
+      t_end = cyc;
+      clr_irq4;
+
+      //block5 result in OUT0 (page0 read path), block6 in OUT0+0x400 (page1 read path)
+      check_packed(OUT0, 82, 174);
+      check_packed(OUT0 + 32'h400, 82, 174);
+
+      $display("[P5] long=%0d: steady=%0d cyc/blk -> %0d.%02d samples/cycle | %0d smp window %0d cyc -> %0d.%02d",
+               lng, (tF6 - tF1) / 5, (255000 / (tF6 - tF1)) / 100, (255000 / (tF6 - tF1)) % 100,
+               3060, t_end - t0s, (306000 / (t_end - t0s)) / 100, (306000 / (t_end - t0s)) % 100);
     end
   endtask
 
@@ -864,6 +1021,10 @@ module tb_perf;
     end
     $display("[P4] 3 packed blocks, 768 samples in %0d cycles -> %0d.%02d samples/cycle",
              t_fd - t0s, (768 * 100) / (t_fd - t0s) / 100, (768 * 100) / (t_fd - t0s) % 100);
+
+    //P5: ping-pong overlap benchmark: burst16 control run, then long-burst run
+    p5_run(1'b0);
+    p5_run(1'b1);
 
     if (errs == 0) $display("==== PERF ALL PASS ====");
     else $display("==== PERF FAIL: %0d ====", errs);
