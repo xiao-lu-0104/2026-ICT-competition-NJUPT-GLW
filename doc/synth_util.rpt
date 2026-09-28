@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
 ------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2022.2 (win64) Build 3671981 Fri Oct 14 05:00:03 MDT 2022
-| Date         : Mon Sep 28 21:26:32 2026
+| Date         : Mon Sep 28 22:03:52 2026
 | Host         : LAPTOP-MM1041TQ running 64-bit major release  (build 9200)
 | Command      : report_utilization -file E:/ICT/doc/synth_util.rpt
 | Design       : soc_top
@@ -31,15 +31,15 @@ Table of Contents
 +----------------------------+------+-------+------------+-----------+-------+
 |          Site Type         | Used | Fixed | Prohibited | Available | Util% |
 +----------------------------+------+-------+------------+-----------+-------+
-| Slice LUTs*                | 7385 |     0 |          0 |     63400 | 11.65 |
-|   LUT as Logic             | 6583 |     0 |          0 |     63400 | 10.38 |
+| Slice LUTs*                | 8073 |     0 |          0 |     63400 | 12.73 |
+|   LUT as Logic             | 7271 |     0 |          0 |     63400 | 11.47 |
 |   LUT as Memory            |  802 |     0 |          0 |     19000 |  4.22 |
 |     LUT as Distributed RAM |  800 |     0 |            |           |       |
 |     LUT as Shift Register  |    2 |     0 |            |           |       |
-| Slice Registers            | 4611 |     0 |          0 |    126800 |  3.64 |
-|   Register as Flip Flop    | 4611 |     0 |          0 |    126800 |  3.64 |
+| Slice Registers            | 6168 |     0 |          0 |    126800 |  4.86 |
+|   Register as Flip Flop    | 6168 |     0 |          0 |    126800 |  4.86 |
 |   Register as Latch        |    0 |     0 |          0 |    126800 |  0.00 |
-| F7 Muxes                   |  100 |     0 |          0 |     31700 |  0.32 |
+| F7 Muxes                   |   36 |     0 |          0 |     31700 |  0.11 |
 | F8 Muxes                   |    1 |     0 |          0 |     15850 | <0.01 |
 +----------------------------+------+-------+------------+-----------+-------+
 * Warning! The Final LUT count, after physical optimizations and full implementation, is typically lower. Run opt_design after synthesis, if not already completed, for a more realistic count.
@@ -59,9 +59,9 @@ Warning! LUT value is adjusted to account for LUT combining.
 | 0     |            _ |       Reset |            - |
 | 0     |          Yes |           - |            - |
 | 81    |          Yes |           - |          Set |
-| 1963  |          Yes |           - |        Reset |
+| 2016  |          Yes |           - |        Reset |
 | 80    |          Yes |         Set |            - |
-| 2487  |          Yes |       Reset |            - |
+| 3991  |          Yes |       Reset |            - |
 +-------+--------------+-------------+--------------+
 
 
@@ -155,22 +155,22 @@ Warning! LUT value is adjusted to account for LUT combining.
 +----------+------+---------------------+
 | Ref Name | Used | Functional Category |
 +----------+------+---------------------+
-| LUT6     | 3306 |                 LUT |
-| FDRE     | 2487 |        Flop & Latch |
-| FDCE     | 1963 |        Flop & Latch |
-| LUT2     | 1282 |                 LUT |
-| LUT5     | 1267 |                 LUT |
+| FDRE     | 3991 |        Flop & Latch |
+| LUT6     | 3906 |                 LUT |
+| FDCE     | 2016 |        Flop & Latch |
+| LUT2     | 1325 |                 LUT |
+| LUT5     | 1258 |                 LUT |
 | RAMD32   |  738 |  Distributed Memory |
-| LUT4     |  680 |                 LUT |
-| LUT3     |  452 |                 LUT |
+| LUT4     |  656 |                 LUT |
+| LUT3     |  529 |                 LUT |
 | RAMD64E  |  308 |  Distributed Memory |
+| CARRY4   |  249 |          CarryLogic |
 | RAMS32   |  246 |  Distributed Memory |
-| CARRY4   |  226 |          CarryLogic |
-| LUT1     |  174 |                 LUT |
-| MUXF7    |  100 |               MuxFx |
+| LUT1     |  220 |                 LUT |
 | FDPE     |   81 |        Flop & Latch |
 | FDSE     |   80 |        Flop & Latch |
 | DSP48E1  |   45 |    Block Arithmetic |
+| MUXF7    |   36 |               MuxFx |
 | RAMB36E1 |   16 |        Block Memory |
 | IBUF     |    3 |                  IO |
 | SRL16E   |    2 |  Distributed Memory |
