@@ -249,9 +249,9 @@ module tb_fir_pack;
       end
     end
 
-    //cross-check: packed output readback equals raw byte pattern held by dut
+    //cross-check: packed output readback equals raw word pattern held by dut
     for (i = 0; i < 128; i = i + 1) begin
-      if (rb_pack[i][15:0] !== dut.out_buf[2 * i]) begin
+      if (rb_pack[i] !== dut.out_buf[i]) begin
         errs = errs + 1;
         if (errs <= 20)
           $display("[FAIL] pack/unpack mismatch at %0d", i);

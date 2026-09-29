@@ -47,10 +47,11 @@ module fir_wrap #(
 
   localparam [2:0] F_IDLE=3'd0, F_LOAD=3'd1, F_COMMIT=3'd2, F_RUN=3'd3, F_RESET=3'd4;
 
-  //regs and block buffers (2 pages each: bus side picks page by addr bit12, core side by latched ctrl bits)
+  //regs and block buffers (2 pages each, 32-bit word view: word = {sample 2j+1, sample 2j};
+  //PACK: one bus word per buffer word. non-PACK: sample j -> word j>>1, half j[0].)
   reg [15:0]coeff_stage [0:40];
-  reg [15:0]in_buf [0:511];
-  reg [15:0]out_buf [0:511];
+  (* ram_style = "distributed" *) reg [31:0]in_buf [0:511];
+  (* ram_style = "distributed" *) reg [31:0]out_buf [0:511];
   reg [8:0]block_len;
   reg busy_r;
   reg done_r;
@@ -95,6 +96,8 @@ module fir_wrap #(
   wire wr_blen = wr_regs && (sw_addr[5:2] == 4'd3);
   wire wr_coeff = bus_wr && (sw_addr[11:8] == 4'h1) && (sw_addr[7:2] <= 6'd40);
   wire wr_inbuf = bus_wr && (sw_addr[11:10] == 2'b01);
+  wire wr_pg = (sw_addr[31:12] == 20'h40002);
+  wire [7:0]wr_widx = pack_mode_r ? sw_addr[9:2] : sw_addr[9:3];
   wire start_evt = wr_ctrl && wmask[0] && s_wdata[0];
   wire clr_done_evt = wr_stat && wmask[1] && s_wdata[1];
 
@@ -118,7 +121,7 @@ module fir_wrap #(
   wire m_axis_data_tready = (f_state == F_RUN);
 
   assign s_axis_reload_tdata = coeff_stage[coeff_idx[5:0]];
-  assign s_axis_data_tdata = {in_buf[{cur_in_page, feed_idx[6:0], 1'b1}], in_buf[{cur_in_page, feed_idx[6:0], 1'b0}]};
+  assign s_axis_data_tdata = in_buf[{cur_in_page, feed_idx[7:0]}];   //word = {x[2t+1], x[2t]}
 
   wire feed_fire = s_axis_data_tvalid && s_axis_data_tready;
   wire out_fire = m_axis_data_tvalid && m_axis_data_tready;
@@ -145,12 +148,11 @@ module fir_wrap #(
   always @(posedge clk) begin
     if (wr_coeff) coeff_stage[sw_addr[7:2]] <= s_wdata[15:0];
     if (wr_inbuf) begin
-      if (pack_mode_r) begin
-        in_buf[{sw_addr[31:12] == 20'h40002, sw_addr[8:2], 1'b0}] <= s_wdata[15:0];
-        in_buf[{sw_addr[31:12] == 20'h40002, sw_addr[8:2], 1'b1}] <= s_wdata[31:16];
-      end else begin
-        in_buf[{sw_addr[31:12] == 20'h40002, sw_addr[9:2]}] <= s_wdata[15:0];
-      end
+      //single write port with per-half enables (LUTRAM friendly)
+      if (pack_mode_r || (sw_addr[2] == 1'b0))
+        in_buf[{wr_pg, wr_widx}][15:0] <= s_wdata[15:0];
+      if (pack_mode_r || (sw_addr[2] == 1'b1))
+        in_buf[{wr_pg, wr_widx}][31:16] <= pack_mode_r ? s_wdata[31:16] : s_wdata[15:0];
     end
   end
 
@@ -229,12 +231,9 @@ module fir_wrap #(
     end
   end
 
-  //out buf write (no reset, ram friendly)
+  //out buf write (no reset, ram friendly): one full 32-bit word per cycle
   always @(posedge clk) begin
-    if (out_fire) begin
-      out_buf[{cur_out_page, out_idx[6:0], 1'b0}] <= m_axis_data_tdata[15:0];
-      out_buf[{cur_out_page, out_idx[6:0], 1'b1}] <= m_axis_data_tdata[31:16];
-    end
+    if (out_fire) out_buf[{cur_out_page, out_idx[7:0]}] <= m_axis_data_tdata;
   end
 
   //block C: slave write
@@ -312,7 +311,12 @@ module fir_wrap #(
     end
   end
 
-  //read mux
+  //read mux: one read port per array, half selection done after the read
+  wire rd_pg = (sr_addr[31:12] == 20'h40002);
+  wire [7:0]rd_widx = pack_mode_r ? sr_addr[9:2] : sr_addr[9:3];
+  wire [31:0]rd_in_wrd = in_buf [{rd_pg, rd_widx}];
+  wire [31:0]rd_out_wrd = out_buf[{rd_pg, rd_widx}];
+
   always @(*) begin
     rd_mux = 32'h0;
     if (sr_addr[11:8] == 4'h0) begin
@@ -326,11 +330,11 @@ module fir_wrap #(
     end else if (sr_addr[11:8] == 4'h1 && sr_addr[7:2] <= 6'd40) begin
       rd_mux = {16'b0, coeff_stage[sr_addr[7:2]]};
     end else if (sr_addr[11:10] == 2'b01) begin
-      if (pack_mode_r) rd_mux = {in_buf[{sr_addr[31:12] == 20'h40002, sr_addr[8:2], 1'b1}], in_buf[{sr_addr[31:12] == 20'h40002, sr_addr[8:2], 1'b0}]};
-      else rd_mux = {16'b0, in_buf[{sr_addr[31:12] == 20'h40002, sr_addr[9:2]}]};
+      if (pack_mode_r) rd_mux = rd_in_wrd;
+      else rd_mux = {16'b0, sr_addr[2] ? rd_in_wrd[31:16] : rd_in_wrd[15:0]};
     end else if (sr_addr[11:10] == 2'b10) begin
-      if (pack_mode_r) rd_mux = {out_buf[{sr_addr[31:12] == 20'h40002, sr_addr[8:2], 1'b1}], out_buf[{sr_addr[31:12] == 20'h40002, sr_addr[8:2], 1'b0}]};
-      else rd_mux = {16'b0, out_buf[{sr_addr[31:12] == 20'h40002, sr_addr[9:2]}]};
+      if (pack_mode_r) rd_mux = rd_out_wrd;
+      else rd_mux = {16'b0, sr_addr[2] ? rd_out_wrd[31:16] : rd_out_wrd[15:0]};
     end
   end
 

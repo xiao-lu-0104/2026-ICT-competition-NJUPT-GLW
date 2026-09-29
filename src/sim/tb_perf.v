@@ -679,6 +679,15 @@ module tb_perf;
       if (rd[15:0] !== 16'h2222) begin errs = errs + 1; $display("[MISMATCH] pg in0 rd=%h", rd); end
       axi_rd(FB + 32'h2400, rd);
       if (rd[15:0] !== 16'h4444) begin errs = errs + 1; $display("[MISMATCH] pg in1 rd=%h", rd); end
+      //word-fold probe: PACK word0 (addr +0x0) and word128 (addr +0x200) must not alias
+      axi_wr(FB, 32'h4);
+      axi_wr(FB + 32'h400, 32'h1111_0001);
+      axi_wr(FB + 32'h600, 32'h2222_0002);
+      axi_rd(FB + 32'h400, rd);
+      if (rd !== 32'h1111_0001) begin errs = errs + 1; $display("[MISMATCH] fold W0 rd=%h", rd); end
+      axi_rd(FB + 32'h600, rd);
+      if (rd !== 32'h2222_0002) begin errs = errs + 1; $display("[MISMATCH] fold W128 rd=%h", rd); end
+      axi_wr(FB, 32'h0);
       load_coeff;
       for (i = 0; i < 255; i = i + 1)
         axi_wr(IN0 + i * 4, {vin[(2 * i + 1) % 256], vin[(2 * i) % 256]});
