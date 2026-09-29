@@ -5,6 +5,7 @@ src/m0-Kernel/*
 # ---- 个人工作区：默认不入库（例外：赛题原文 PDF、综合报告、技术报告放行，供队友对照）----
 doc/*
 !doc/synth_*.rpt
+!doc/impl_*.rpt
 !doc/报告/
 doc/报告/*
 !doc/报告/*.md
