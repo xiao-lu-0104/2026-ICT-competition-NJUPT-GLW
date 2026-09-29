@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
 ------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2022.2 (win64) Build 3671981 Fri Oct 14 05:00:03 MDT 2022
-| Date         : Tue Sep 29 12:35:18 2026
+| Date         : Tue Sep 29 14:33:59 2026
 | Host         : LAPTOP-MM1041TQ running 64-bit major release  (build 9200)
 | Command      : report_utilization -file E:/ICT/doc/synth_util.rpt
 | Design       : soc_top
@@ -36,8 +36,8 @@ Table of Contents
 |   LUT as Memory            | 1436 |     0 |          0 |     19000 |  7.56 |
 |     LUT as Distributed RAM | 1436 |     0 |            |           |       |
 |     LUT as Shift Register  |    0 |     0 |            |           |       |
-| Slice Registers            | 7735 |     0 |          0 |    126800 |  6.10 |
-|   Register as Flip Flop    | 7735 |     0 |          0 |    126800 |  6.10 |
+| Slice Registers            | 7736 |     0 |          0 |    126800 |  6.10 |
+|   Register as Flip Flop    | 7736 |     0 |          0 |    126800 |  6.10 |
 |   Register as Latch        |    0 |     0 |          0 |    126800 |  0.00 |
 | F7 Muxes                   |  578 |     0 |          0 |     31700 |  1.82 |
 | F8 Muxes                   |    1 |     0 |          0 |     15850 | <0.01 |
@@ -59,7 +59,7 @@ Warning! LUT value is adjusted to account for LUT combining.
 | 0     |            _ |       Reset |            - |
 | 0     |          Yes |           - |            - |
 | 86    |          Yes |           - |          Set |
-| 2150  |          Yes |           - |        Reset |
+| 2151  |          Yes |           - |        Reset |
 | 80    |          Yes |         Set |            - |
 | 5419  |          Yes |       Reset |            - |
 +-------+--------------+-------------+--------------+
@@ -156,13 +156,13 @@ Warning! LUT value is adjusted to account for LUT combining.
 | Ref Name | Used | Functional Category |
 +----------+------+---------------------+
 | FDRE     | 5419 |        Flop & Latch |
-| LUT6     | 4132 |                 LUT |
-| FDCE     | 2150 |        Flop & Latch |
-| LUT4     | 1478 |                 LUT |
-| LUT5     | 1449 |                 LUT |
+| LUT6     | 4134 |                 LUT |
+| FDCE     | 2151 |        Flop & Latch |
+| LUT4     | 1477 |                 LUT |
+| LUT5     | 1454 |                 LUT |
 | RAMD64E  | 1420 |  Distributed Memory |
-| LUT2     |  895 |                 LUT |
-| LUT3     |  701 |                 LUT |
+| LUT2     |  894 |                 LUT |
+| LUT3     |  696 |                 LUT |
 | MUXF7    |  578 |               MuxFx |
 | CARRY4   |  350 |          CarryLogic |
 | LUT1     |  262 |                 LUT |
