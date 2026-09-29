@@ -130,7 +130,7 @@ module tb_soc_top;
             $display("  [OK] STREAM cyc=%0d", e_val);
         end
         else if (msgs == 6) begin
-          //STREAM err=0 (必须为 0)
+          //STREAM err=0 must be 0
           e_found = 0;
           e_val = 0;
           for (j = 0; j < lcol; j = j + 1) begin

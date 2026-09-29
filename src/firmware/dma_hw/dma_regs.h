@@ -16,7 +16,7 @@
 #define DMA_NEXT(p)   (*(volatile uint32_t*)((p) + 0x14u))
 #define DMA_TRIG(p)   (*(volatile uint32_t*)((p) + 0x18u))
 
-/* CTRL 位域 */
+/* CTRL bits */
 #define DMA_CTRL_START   (1u << 0)
 #define DMA_CTRL_IEN     (1u << 1)
 #define DMA_CTRL_BURST4  (1u << 2)
@@ -24,9 +24,9 @@
 #define DMA_CTRL_BURST16 (3u << 2)
 #define DMA_CTRL_SINC    (1u << 4)
 #define DMA_CTRL_DINC    (1u << 5)
-#define DMA_CTRL_LONG    (1u << 6)   /* 长笔 burst：单笔最多 256 拍，4KB 边界自动截断 */
+#define DMA_CTRL_LONG    (1u << 6)   /* long burst: up to 256 beats, clipped at 4KB */
 
-/* STATUS 位域 */
+/* STATUS bits */
 #define DMA_ST_DONE  (1u << 0)
 #define DMA_ST_BUSY  (1u << 1)
 #define DMA_ST_ERR   (1u << 2)

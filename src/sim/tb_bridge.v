@@ -143,11 +143,11 @@ module tb_bridge;
       htrans = 2'b10;
       hsize = sz;
       hwrite = 1'b1;
-      @(posedge clk);                    //address accepted (idle: hreadyout=1)
+      @(posedge clk); //address accepted (idle: hreadyout=1)
       @(negedge clk);
       htrans = 2'b00;
-      hwdata = d;                        //data phase
-      wait (hreadyout);                  //completion cycle
+      hwdata = d; //data phase
+      wait (hreadyout); //completion cycle
       if (hresp !== 1'b0) begin
         errs = errs + 1;
         $display("  [FAIL] write hresp=%b", hresp);
@@ -171,10 +171,10 @@ module tb_bridge;
       htrans = 2'b10;
       hsize = sz;
       hwrite = 1'b0;
-      @(posedge clk);                    //address accepted
+      @(posedge clk); //address accepted
       @(negedge clk);
-      htrans = 2'b00;                    //single beat: back to IDLE now
-      wait (hreadyout);                  //completion cycle
+      htrans = 2'b00; //single beat: back to IDLE now
+      wait (hreadyout); //completion cycle
       d = hrdata;
       if (hresp !== 1'b0) begin
         errs = errs + 1;
@@ -195,7 +195,7 @@ module tb_bridge;
     hwdata = 0;
     errs = 0;
     #150;
-    axi_ram_inst0.mem[64] = 32'hCAFEBABE;      //0x100 preload
+    axi_ram_inst0.mem[64] = 32'hCAFEBABE; //0x100 preload
 
     $display("==== BRIDGE TB START ====");
 

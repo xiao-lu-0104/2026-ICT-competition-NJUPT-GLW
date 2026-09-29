@@ -8,14 +8,14 @@
 //P3: three block streaming loop with CONT=1 fast path (zero overlap baseline)
 module tb_perf;
 
-  localparam [31:0]FB   = 32'h4000_0000;   //fir base
-  localparam [31:0]DMAB = 32'h4000_1000;   //dma base
+  localparam [31:0]FB   = 32'h4000_0000; //fir base
+  localparam [31:0]DMAB = 32'h4000_1000; //dma base
   localparam [31:0]CH0  = DMAB + 32'h100;
   localparam [31:0]CH1  = DMAB + 32'h120;
   localparam [31:0]CH2  = DMAB + 32'h140;
   localparam [31:0]CH3  = DMAB + 32'h160;
-  localparam [31:0]IN0  = 32'h0000_8000;   //sram input area (256 words)
-  localparam [31:0]OUT0 = 32'h0000_9000;   //sram output area (256 words)
+  localparam [31:0]IN0  = 32'h0000_8000; //sram input area (256 words)
+  localparam [31:0]OUT0 = 32'h0000_9000; //sram output area (256 words)
 
   reg clk;
   reg reset_n;
@@ -463,10 +463,10 @@ module tb_perf;
 
   //cycle stamps
   integer cyc;
-  integer t_chw;    //W beat to dma ch ctrl with start bit
-  integer t_firw;   //W beat to fir CTRL with start bit
+  integer t_chw; //W beat to dma ch ctrl with start bit
+  integer t_firw; //W beat to fir CTRL with start bit
   integer t_i0, t_i1, t_i2; //dma irq[0]/irq[1]/irq[2] rising edge
-  integer t_fd;     //fir done pulse
+  integer t_fd; //fir done pulse
   integer tFprv;
   reg [5:0]irq_d;
 
@@ -662,9 +662,8 @@ module tb_perf;
     end
   endtask
 
-  //P5: ping-pong overlap benchmark. block k uses buffer page (k-1)%2.
-  //schedule: after F(k-1) start ch_in(k) on CH0/CH2 and ch_out(k-1) on CH1/CH3 (both queued on dma);
-  //          wait a(k) then start FIR(k) on page (k-1)%2, which overlaps ch_out(k-1) still in flight.
+  //P5: ping-pong overlap benchmark (block k on buffer page (k-1)%2)
+  //schedule: ch_in(k) and ch_out(k-1) queued on dma; after a(k), start FIR(k) which overlaps ch_out(k-1)
   task p5_run;
     input lng;
     begin
@@ -829,9 +828,9 @@ module tb_perf;
       axi_wr(i * 4, 32'hA000_0000 + i);
 
     clr_irq;
-    p1_run(2'd1, 32'h4000);   //burst4
-    p1_run(2'd2, 32'h5000);   //burst8
-    p1_run(2'd3, 32'h6000);   //burst16
+    p1_run(2'd1, 32'h4000); //burst4
+    p1_run(2'd2, 32'h5000); //burst8
+    p1_run(2'd3, 32'h6000); //burst16
     check_words(32'h4000, 4, 32'hA000_0000);
     check_words(32'h5000, 4, 32'hA000_0000);
     check_words(32'h6000, 4, 32'hA000_0000);
@@ -969,8 +968,8 @@ module tb_perf;
     for (i = 0; i < 128; i = i + 1)
       axi_wr(IN0 + i * 4, {vin[2 * i + 1], vin[2 * i]});
     for (i = 0; i < 128; i = i + 1)
-      axi_wr(OUT0 + i * 4, 32'hDEAD0000 + i);   //marker: detect missed dma-out
-    axi_wr(FB, 32'h4);              //PACK=1, no start
+      axi_wr(OUT0 + i * 4, 32'hDEAD0000 + i); //marker: detect missed dma-out
+    axi_wr(FB, 32'h4); //PACK=1, no start
     clr_irq;
 
     //ch1: out_buf -> sram, 128 words, ext trig
@@ -995,7 +994,7 @@ module tb_perf;
     clr_irq;
 
     axi_wr(FB + 32'h00C, 256);
-    axi_wr(FB, 32'h7);              //PACK|CONT|START
+    axi_wr(FB, 32'h7); //PACK|CONT|START
     @(posedge clk);
     @(posedge clk);
     t0s = t_firw;

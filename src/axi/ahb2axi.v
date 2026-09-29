@@ -20,15 +20,15 @@ module ahb2axi #( parameter IDW = 1)(
   output [1:0]awburst,
   output awvalid,
 
-  input  wready,
+  input wready,
   output [31:0]wdata,
   output [3:0]wstrb,
   output wlast,
   output wvalid,
 
-  input  [IDW-1:0]bid,              
-  input  [1:0]bresp,
-  input  bvalid,
+  input [IDW-1:0]bid,
+  input [1:0]bresp,
+  input bvalid,
   output bready,
 
   output [IDW-1:0]arid,
@@ -37,24 +37,24 @@ module ahb2axi #( parameter IDW = 1)(
   output [2:0]arsize,
   output [1:0]arburst,
   output arvalid,
-  input  arready,
+  input arready,
 
-  input  [IDW-1:0]rid,              
-  input  [31:0]rdata,
-  input  [1:0]rresp,
-  input  rlast,             
-  input  rvalid,
+  input [IDW-1:0]rid,
+  input [31:0]rdata,
+  input [1:0]rresp,
+  input rlast,
+  input rvalid,
   output rready
-);  
+);
 
   localparam [2:0] R_IDLE=3'd0, R_AR=3'd1, R_DATA=3'd2, R_OK=3'd3, R_ERR1=3'd4, R_ERR2=3'd5;
   localparam [2:0] W_IDLE=3'd0, W_DATA=3'd1, W_RESP=3'd2, W_OK=3'd3, W_ERR1=3'd4, W_ERR2=3'd5;
 
   //read
   reg [2:0]r_state;
-  reg [31:0]r_addr;                         
+  reg [31:0]r_addr;
   reg [2:0]r_size;
-  reg [31:0]r_data_q;                      
+  reg [31:0]r_data_q;
 
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
@@ -65,23 +65,23 @@ module ahb2axi #( parameter IDW = 1)(
     end else begin
       case (r_state)
         R_IDLE: begin
-          if (hreadyout && htrans[1] && !hwrite) begin   
+          if (hreadyout && htrans[1] && !hwrite) begin
             r_addr <= haddr;
             r_size <= hsize;
-            r_state <= R_AR;                            
+            r_state <= R_AR;
           end
         end
         R_AR: begin
           if (arready)
-            r_state <= R_DATA;                
+            r_state <= R_DATA;
         end
         R_DATA: begin
-          if (rvalid) begin                             
+          if (rvalid) begin
             r_data_q <= rdata;
             if (rresp == 2'b00)
-              r_state <= R_OK;         
+              r_state <= R_OK;
             else
-              r_state <= R_ERR1;       
+              r_state <= R_ERR1;
           end
         end
         R_OK: begin
@@ -93,7 +93,7 @@ module ahb2axi #( parameter IDW = 1)(
             r_state <= R_IDLE;
         end
         R_ERR1:
-          r_state <= R_ERR2;                       //err1
+          r_state <= R_ERR2; //err1
         R_ERR2: begin
           if (htrans[1] && !hwrite) begin
             r_addr <= haddr;
@@ -112,8 +112,8 @@ module ahb2axi #( parameter IDW = 1)(
   reg [2:0]w_state;
   reg [31:0]w_addr;
   reg [2:0]w_size;
-  reg aw_q;                          
-  reg w_q;                          
+  reg aw_q;
+  reg w_q;
 
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
@@ -125,24 +125,24 @@ module ahb2axi #( parameter IDW = 1)(
     end else begin
       case (w_state)
         W_IDLE: begin
-          aw_q <= 1'b0;                    
+          aw_q <= 1'b0;
           w_q <= 1'b0;
-          if (hreadyout && htrans[1] && hwrite) begin    
+          if (hreadyout && htrans[1] && hwrite) begin
             w_addr <= haddr;
             w_size <= hsize;
-            w_state <= W_DATA;              
+            w_state <= W_DATA;
           end
         end
         W_DATA: begin
-          if (awvalid && awready) 
-            aw_q <= 1'b1;        
-          if (wvalid  && wready)
-            w_q  <= 1'b1;        
-          if ((aw_q | (awvalid && awready)) && (w_q | (wvalid  && wready)))
+          if (awvalid && awready)
+            aw_q <= 1'b1;
+          if (wvalid && wready)
+            w_q <= 1'b1;
+          if ((aw_q | (awvalid && awready)) && (w_q | (wvalid && wready)))
             w_state <= W_RESP;
         end
         W_RESP: begin
-          if (bvalid) begin                
+          if (bvalid) begin
             if (bresp == 2'b00)
               w_state <= W_OK;
             else
@@ -160,7 +160,7 @@ module ahb2axi #( parameter IDW = 1)(
             w_state <= W_IDLE;
         end
         W_ERR1:
-          w_state <= W_ERR2;           //err1
+          w_state <= W_ERR2; //err1
         W_ERR2: begin
           if (htrans[1] && hwrite) begin
             w_addr <= haddr;
@@ -181,10 +181,10 @@ module ahb2axi #( parameter IDW = 1)(
   assign arvalid = (r_state == R_AR);
   assign arid = {IDW{1'b0}};
   assign araddr = r_addr;
-  assign arlen = 8'h00;                   
+  assign arlen = 8'h00;
   assign arsize = r_size;
-  assign arburst = 2'b01;                   
-  assign rready = (r_state == R_DATA);     
+  assign arburst = 2'b01;
+  assign rready = (r_state == R_DATA);
 
     //write
   assign awvalid = (w_state == W_DATA) && !aw_q;
@@ -194,7 +194,7 @@ module ahb2axi #( parameter IDW = 1)(
   assign awsize = w_size;
   assign awburst = 2'b01;
   assign wvalid = (w_state == W_DATA) && !w_q;
-  assign wdata = hwdata;                  
+  assign wdata = hwdata;
   assign wlast = 1'b1;
   assign bready = (w_state == W_RESP);
 
@@ -203,16 +203,16 @@ module ahb2axi #( parameter IDW = 1)(
   always @(*) begin
     case (w_size)
       3'b000:
-        wstrb_c = 4'b0001 << w_addr[1:0];        //byte
+        wstrb_c = 4'b0001 << w_addr[1:0]; //byte
       3'b001:
         wstrb_c = w_addr[1] ? 4'b1100 : 4'b0011; //half_word
       default:
-        wstrb_c = 4'b1111;                       //word
+        wstrb_c = 4'b1111; //word
     endcase
   end
   assign wstrb = wstrb_c;
 
-  assign hrdata = r_data_q;              
+  assign hrdata = r_data_q;
   assign hreadyout = (w_state != W_IDLE) ? (w_state == W_OK || w_state == W_ERR2) :
                      (r_state != R_IDLE) ? (r_state == R_OK || r_state == R_ERR2) : 1'b1;
   assign hresp = (w_state == W_ERR1 || w_state == W_ERR2 || r_state == R_ERR1 || r_state == R_ERR2);

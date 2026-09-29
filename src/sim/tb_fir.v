@@ -3,7 +3,7 @@
 module tb_fir;
 
   localparam integer P_TAPS = 82;
-  localparam integer NCOEF = (P_TAPS + 1) / 2;    //41 unique coeffs
+  localparam integer NCOEF = (P_TAPS + 1) / 2; //41 unique coeffs
   localparam integer NSAMP = 200;
 
   reg clk;

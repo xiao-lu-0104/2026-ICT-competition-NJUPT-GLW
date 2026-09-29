@@ -98,7 +98,7 @@ module dma6 #( parameter IDW = 1)(
   reg fin_armed;
   reg grant_bad;
 
-  //read pump: fills the queue from src
+  //read pump
   reg [2:0]rd_st;
   reg [31:0]e_rsrc, e_rcnt;
   reg [8:0]e_rb, e_rleft;
@@ -106,7 +106,7 @@ module dma6 #( parameter IDW = 1)(
   reg e_rlong;
   reg rd_fin, rd_err_r;
 
-  //write pump: drains the queue to dst
+  //write pump
   reg [2:0]wr_st;
   reg [31:0]e_wdst, e_wcnt;
   reg [8:0]e_wb, e_wleft;
@@ -158,7 +158,7 @@ module dma6 #( parameter IDW = 1)(
     end
   end
 
-  //burst sizing: bcfg 0/1/2/3 -> 1/4/8/16 words; long -> up to 256 beats, still clipped by rem and the 4KB boundary
+  //burst sizing: 1/4/8/16 words, long up to 256 beats
   function [8:0] calc_side;
     input [31:0]addr, rem;
     input [1:0]bcfg;
@@ -182,8 +182,8 @@ module dma6 #( parameter IDW = 1)(
   endfunction
 
   //master
-  wire [5:0]lvl = rp - wp;               //queued words, 0..63
-  wire [8:0]w_need = (e_wb > 9'd16) ? 9'd16 : e_wb;  //pre-fill before AW; long bursts stream while the queue refills
+  wire [5:0]lvl = rp - wp; //queued words
+  wire [8:0]w_need = (e_wb > 9'd16) ? 9'd16 : e_wb; //pre-fill before AW
 
   assign m_arid = {IDW{1'b0}};
   assign m_araddr = e_rsrc;
@@ -298,10 +298,10 @@ module dma6 #( parameter IDW = 1)(
             5'h0C: begin
               ch_ctrl[sw_addr[7:5]] <= (ch_ctrl[sw_addr[7:5]] & ~wmask) | (wdatam & ~32'h1);
               if (wmask[0] & s_wdata[0]) begin
-                if (!st_busy[sw_addr[7:5]]) pending[sw_addr[7:5]] <= 1'b1;   //software_start
+                if (!st_busy[sw_addr[7:5]]) pending[sw_addr[7:5]] <= 1'b1; //software_start
               end
             end
-            5'h10: begin                                //W1C
+            5'h10: begin //W1C
               if (wmask[0] & s_wdata[0]) st_done[sw_addr[7:5]] <= 1'b0;
               if (wmask[2] & s_wdata[2]) st_err[sw_addr[7:5]] <= 1'b0;
             end
@@ -314,138 +314,7 @@ module dma6 #( parameter IDW = 1)(
     end
   end
 
-  /* old engine (single-buffer, read/write serial), replaced by the
-     pipelined engine below; kept commented for reference
-  //blockB
-  always @(posedge clk or negedge reset_n) begin
-    if (!reset_n) begin
-      e_state <= E_IDLE;
-      e_ch <= 3'd0;
-      e_src <= 32'h0;
-      e_dst <= 32'h0;
-      e_cnt <= 32'h0;
-      e_beats <= 5'd1;
-      e_rleft <= 5'd0;
-      e_wleft <= 5'd0;
-      e_bp <= 5'd0;
-      e_bcfg <= 2'd0;
-      e_aw_done <= 1'b0;
-      e_rerr <= 1'b0;
-      e_chain_en <= 1'b0;
-      e_chain_tgt <= 3'd0;
-      rr_ptr <= 3'd0;
-      grant_pulse <= 1'b0;
-      done_pulse <= 1'b0;
-      err_pulse <= 1'b0;
-      grant_ch_r <= 3'd0;
-      pulse_ch_r <= 3'd0;
-      st_busy <= 6'h0;
-    end else begin
-      grant_pulse <= 1'b0;
-      done_pulse <= 1'b0;
-      err_pulse <= 1'b0;
-
-      case (e_state)
-        E_IDLE: begin
-          if (g_found) begin
-            rr_ptr <= g_ch + 3'd1;
-            grant_pulse <= 1'b1;
-            grant_ch_r <= g_ch;
-            if (bad_cfg) begin
-              err_pulse <= 1'b1;
-              pulse_ch_r <= g_ch;
-            end else begin
-              st_busy[g_ch] <= 1'b1;
-              e_ch <= g_ch;
-              e_src <= ch_src[g_ch];
-              e_dst <= ch_dst[g_ch];
-              e_cnt <= ch_len[g_ch] >> 2;
-              e_bcfg <= ch_ctrl[g_ch][3:2];
-              e_chain_en <= ch_next[g_ch][3];
-              e_chain_tgt <= ch_next[g_ch][2:0];
-              e_beats <= calc_b(ch_src[g_ch], ch_dst[g_ch], ch_len[g_ch] >> 2, ch_ctrl[g_ch][3:2]);
-              e_bp <= 5'd0;
-              e_aw_done <= 1'b0;
-              e_rerr <= 1'b0;
-              e_state <= E_RD;
-            end
-          end
-        end
-
-        E_RD: begin
-          if (m_arready) begin
-            e_rleft <= e_beats;
-            e_state <= E_RD_W;
-          end
-        end
-
-        E_RD_W: begin
-          if (m_rvalid) begin
-            e_buf[e_bp] <= m_rdata;
-            if (m_rresp != 2'b00) e_rerr <= 1'b1;
-            if (e_rleft == 5'd1) begin      //chunk done
-              if (e_rerr | (m_rresp != 2'b00)) begin
-                e_state <= E_ERR;           //drain the beat first
-              end else begin
-                e_wleft <= e_beats;
-                e_state <= E_WR;
-              end
-            end else begin
-              e_rleft <= e_rleft - 5'd1;
-              e_bp <= e_bp + 5'd1;
-            end
-          end
-        end
-
-        E_WR: begin
-          if (m_awvalid && m_awready) e_aw_done <= 1'b1;
-          if (m_wvalid && m_wready) e_wleft <= e_wleft - 5'd1;
-          if ((e_aw_done | (m_awvalid && m_awready)) &&
-              ((e_wleft == 5'd0) | (m_wvalid && m_wready && (e_wleft == 5'd1))))
-            e_state <= E_WR_B;
-        end
-
-        E_WR_B: begin
-          if (m_bvalid) begin
-            if (m_bresp != 2'b00) begin
-              e_state <= E_ERR;
-            end else if (e_cnt == {27'b0, e_beats}) begin   //last
-              e_state <= E_DONE;
-            end else begin                                  //next
-              e_cnt <= e_cnt - {27'b0, e_beats};
-              e_src <= e_src + {e_beats, 2'b00};
-              e_dst <= e_dst + {e_beats, 2'b00};
-              e_beats <= calc_b(e_src + {e_beats, 2'b00}, e_dst + {e_beats, 2'b00},
-                                e_cnt - {27'b0, e_beats}, e_bcfg);
-              e_bp <= 5'd0;
-              e_aw_done <= 1'b0;
-              e_rerr <= 1'b0;
-              e_state <= E_RD;
-            end
-          end
-        end
-
-        E_DONE: begin
-          st_busy[e_ch] <= 1'b0;
-          done_pulse <= 1'b1;
-          pulse_ch_r <= e_ch;
-          e_state <= E_IDLE;
-        end
-
-        E_ERR: begin
-          st_busy[e_ch] <= 1'b0;
-          err_pulse <= 1'b1;
-          pulse_ch_r <= e_ch;
-          e_state <= E_IDLE;
-        end
-
-        default: e_state <= E_IDLE;
-      endcase
-    end
-  end
-  */
-
-  //engine coordinator: one job at a time, pumps run in parallel
+  //engine coordinator
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
       co_st <= C_IDLE;
@@ -491,7 +360,7 @@ module dma6 #( parameter IDW = 1)(
 
         C_RUN: begin
           if (!fin_armed) begin
-            if (!rd_fin && !wr_fin) fin_armed <= 1'b1;   //pumps took the grant
+            if (!rd_fin && !wr_fin) fin_armed <= 1'b1; //pumps took the grant
           end else if (rd_fin && wr_fin) begin
             st_busy[e_ch] <= 1'b0;
             pulse_ch_r <= e_ch;
@@ -515,7 +384,7 @@ module dma6 #( parameter IDW = 1)(
   wire [31:0]wnxt_rem = e_wcnt - {23'b0, e_wb};
   wire [8:0] wnxt_b = calc_side(wnxt_dst, wnxt_rem, e_wbcfg, e_wlong);
 
-  //read pump: AR/R bursts into the queue, ahead of the write pump
+  //read pump
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
       rd_st <= R_IDLE;
@@ -581,7 +450,7 @@ module dma6 #( parameter IDW = 1)(
     end
   end
 
-  //write pump: AW/W bursts draining the queue, trails the read pump
+  //write pump
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
       wr_st <= W_IDLE;

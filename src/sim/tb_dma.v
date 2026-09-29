@@ -181,7 +181,7 @@ module tb_dma;
   localparam [31:0] C3=32'h4000_1160;
   localparam [31:0] C4=32'h4000_1180;
   localparam [31:0] C5=32'h4000_11A0;
-  localparam [31:0] CTRL_RUN=32'h0000_003B;             //start|inten|burst=8|inc|inc
+  localparam [31:0] CTRL_RUN=32'h0000_003B; //start|inten|burst=8|inc|inc
 
   //cpu-side AXI master (assumes slave always responds promptly)
   task axi_wr;
@@ -200,14 +200,14 @@ module tb_dma;
       c_wstrb = 4'hF;
       c_wlast = 1'b1;
       c_bready = 1;
-      @(posedge clk);                    //AW handshake
+      @(posedge clk); //AW handshake
       @(negedge clk);
       c_awvalid = 0;
-      @(posedge clk);                    //W handshake
+      @(posedge clk); //W handshake
       @(negedge clk);
       c_wvalid = 0;
       while (!c_bvalid) @(posedge clk);
-      @(posedge clk);                    //B handshake
+      @(posedge clk); //B handshake
       @(negedge clk);
       c_bready = 0;
     end
@@ -224,12 +224,12 @@ module tb_dma;
       c_arsize = 3'b010;
       c_arburst = 2'b01;
       c_rready = 1;
-      @(posedge clk);                    //AR handshake
+      @(posedge clk); //AR handshake
       @(negedge clk);
       c_arvalid = 0;
       while (!c_rvalid) @(posedge clk);
       d = c_rdata;
-      @(posedge clk);                    //R handshake
+      @(posedge clk); //R handshake
       @(negedge clk);
       c_rready = 0;
     end
@@ -291,7 +291,7 @@ module tb_dma;
     ext_trig = 0;
     errs = 0;
     #150;
-    for (i = 0; i < 16384; i = i + 1) axi_ram_inst0.mem[i] = 32'h1234_0000 + i;   //pattern
+    for (i = 0; i < 16384; i = i + 1) axi_ram_inst0.mem[i] = 32'h1234_0000 + i; //pattern
 
     $display("==== DMA6 TB START ====");
 
@@ -305,7 +305,7 @@ module tb_dma;
     $display("[TEST2] basic copy ch0: 0x400->0x800, 64 words");
     axi_wr(C0 + 32'h00, 32'h0000_0400);
     axi_wr(C0 + 32'h04, 32'h0000_0800);
-    axi_wr(C0 + 32'h08, 32'h0000_0100);          //256 bytes
+    axi_wr(C0 + 32'h08, 32'h0000_0100); //256 bytes
     axi_wr(C0 + 32'h0C, CTRL_RUN);
     wait_done(0, 200);
     axi_rd(C0 + 32'h10, stv);
@@ -318,7 +318,7 @@ module tb_dma;
       $display("  [FAIL] ch0 irq not high");
     end
     chk_copy(32'h0000_0400, 32'h0000_0800, 64);
-    axi_wr(C0 + 32'h10, 32'h1);                  //W1C
+    axi_wr(C0 + 32'h10, 32'h1); //W1C
     axi_rd(C0 + 32'h10, stv);
     if (stv !== 32'h0) begin
       errs = errs + 1;
@@ -332,13 +332,13 @@ module tb_dma;
     $display("[TEST3] chain: ch0(0x400->0x1000) -> ch1(0x1000->0x1400)");
     axi_wr(C0 + 32'h00, 32'h0000_0400);
     axi_wr(C0 + 32'h04, 32'h0000_1000);
-    axi_wr(C0 + 32'h08, 32'h0000_0040);          //64 bytes
-    axi_wr(C0 + 32'h14, 32'h0000_0009);          //NEXT_CH: en=1, tgt=1
+    axi_wr(C0 + 32'h08, 32'h0000_0040); //64 bytes
+    axi_wr(C0 + 32'h14, 32'h0000_0009); //NEXT_CH: en=1, tgt=1
     axi_wr(C1 + 32'h00, 32'h0000_1000);
     axi_wr(C1 + 32'h04, 32'h0000_1400);
     axi_wr(C1 + 32'h08, 32'h0000_0040);
-    axi_wr(C1 + 32'h0C, 32'h0000_003A);          //configure ch1 WITHOUT start bit
-    axi_wr(C0 + 32'h0C, CTRL_RUN);               //start ch0 (ch1 chain-triggered)
+    axi_wr(C1 + 32'h0C, 32'h0000_003A); //configure ch1 WITHOUT start bit
+    axi_wr(C0 + 32'h0C, CTRL_RUN); //start ch0 (ch1 chain-triggered)
     wait_done(0, 400);
     wait_done(1, 400);
     axi_rd(C1 + 32'h10, stv);
@@ -363,7 +363,7 @@ module tb_dma;
     $display("[TEST4] 4KB crossing: ch2 0x0FF0->0x2000, 32 words");
     axi_wr(C2 + 32'h00, 32'h0000_0FF0);
     axi_wr(C2 + 32'h04, 32'h0000_2000);
-    axi_wr(C2 + 32'h08, 32'h0000_0080);          //128 bytes
+    axi_wr(C2 + 32'h08, 32'h0000_0080); //128 bytes
     axi_wr(C2 + 32'h0C, CTRL_RUN);
     wait_done(2, 200);
     axi_rd(C2 + 32'h10, stv);
@@ -424,7 +424,7 @@ module tb_dma;
 
   //watchdog
   initial begin
-    #300_000;                             //300us
+    #300_000; //300us
     $display("==== WATCHDOG TIMEOUT ====");
     $finish;
   end

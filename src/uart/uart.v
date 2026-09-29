@@ -28,7 +28,7 @@ module uart #( parameter CLK_FRE = 50_000_000, parameter BAUDRATE = 115200)(
   wire stat_rd = psel && penable && !pwrite && (paddr[3:2] == 2'd1);
   wire div_wr = psel && penable && pwrite && (paddr[3:2] == 2'd2);
 
-  //baudrate divider: default 115200; firmware can write clk/baud (e.g. 50 for 1Mbps @50MHz)
+  //baudrate divider (default 115200)
   reg [15:0]div_r;
 
   //16-entry tx/rx fifos
@@ -41,7 +41,7 @@ module uart #( parameter CLK_FRE = 50_000_000, parameter BAUDRATE = 115200)(
   reg [4:0]rx_n;
   reg rx_ovr;
 
-  //single-cycle command pulses (APB masters may hold penable for several cycles)
+  //single-cycle command pulses
   reg tx_start_d, rx_rd_d, div_wr_d;
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
@@ -104,7 +104,7 @@ module uart #( parameter CLK_FRE = 50_000_000, parameter BAUDRATE = 115200)(
     end
   end
 
-  //tx fifo pointers/count/overflow + divider register
+  //tx fifo + divider register
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
       tx_wp <= 4'h0;
@@ -180,7 +180,7 @@ module uart #( parameter CLK_FRE = 50_000_000, parameter BAUDRATE = 115200)(
         end
         RX_STOP: begin
           if (rx_cnt == 16'h0)
-            rx_state <= RX_IDLE;      //rx_push (above) registers the byte into the fifo
+            rx_state <= RX_IDLE; //rx_push
           else
             rx_cnt <= rx_cnt - 16'd1;
         end
@@ -189,7 +189,7 @@ module uart #( parameter CLK_FRE = 50_000_000, parameter BAUDRATE = 115200)(
     end
   end
 
-  //rx fifo pointers/count/overflow
+  //rx fifo
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
       rx_wp <= 4'h0;

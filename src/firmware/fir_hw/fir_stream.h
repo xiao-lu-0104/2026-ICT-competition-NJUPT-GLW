@@ -1,8 +1,8 @@
 #ifndef FIR_STREAM_H
 #define FIR_STREAM_H
 
-/* 系统级流式调度演示：双页乒乓 + CONT 连续流 + 长笔 DMA。
-   结果通过 print_str（magic 地址）输出三行：
+/* streaming demo: dual-page ping-pong + CONT + long-burst DMA.
+   results are printed as three lines through print_str:
      STREAM cyc=... perblk=...
      STREAM err=...
      STREAM PASS / STREAM FAIL */

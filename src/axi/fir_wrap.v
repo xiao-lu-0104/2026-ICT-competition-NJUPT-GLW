@@ -47,8 +47,7 @@ module fir_wrap #(
 
   localparam [2:0] F_IDLE=3'd0, F_LOAD=3'd1, F_COMMIT=3'd2, F_RUN=3'd3, F_RESET=3'd4;
 
-  //regs and block buffers (2 pages each, 32-bit word view: word = {sample 2j+1, sample 2j};
-  //PACK: one bus word per buffer word. non-PACK: sample j -> word j>>1, half j[0].)
+  //2-page buffers; word = {sample 2j+1, sample 2j}
   reg [15:0]coeff_stage [0:40];
   (* ram_style = "distributed" *) reg [31:0]in_buf [0:511];
   (* ram_style = "distributed" *) reg [31:0]out_buf [0:511];
@@ -71,7 +70,7 @@ module fir_wrap #(
   reg cur_in_page;
   reg cur_out_page;
   reg init_done;
-  reg start_d;      //start delay: engine latches page/mode after the CTRL reg update settles
+  reg start_d; //1-cycle delayed start (page/mode latch)
 
   //slave write
   reg sw_active, sw_bad;
@@ -122,7 +121,7 @@ module fir_wrap #(
   wire m_axis_data_tready = (f_state == F_RUN);
 
   assign s_axis_reload_tdata = coeff_stage[coeff_idx[5:0]];
-  assign s_axis_data_tdata = in_buf[{cur_in_page, feed_idx[7:0]}];   //word = {x[2t+1], x[2t]}
+  assign s_axis_data_tdata = in_buf[{cur_in_page, feed_idx[7:0]}];
 
   wire feed_fire = s_axis_data_tvalid && s_axis_data_tready;
   wire out_fire = m_axis_data_tvalid && m_axis_data_tready;
@@ -151,7 +150,7 @@ module fir_wrap #(
   always @(posedge clk) begin
     if (wr_coeff) coeff_stage[sw_addr[7:2]] <= s_wdata[15:0];
     if (wr_inbuf) begin
-      //single write port with per-half enables (LUTRAM friendly)
+      //single write port, per-half enables
       if (pack_mode_r || (sw_addr[2] == 1'b0))
         in_buf[{wr_pg, wr_widx}][15:0] <= s_wdata[15:0];
       if (pack_mode_r || (sw_addr[2] == 1'b1))
@@ -191,7 +190,7 @@ module fir_wrap #(
             feed_idx <= 9'd0;
             out_idx <= 9'd0;
             if (cont_mode_r && init_done) begin
-              f_state <= F_RUN;          //fast path: keep core coefficients and history
+              f_state <= F_RUN; //fast path: keep core coefficients and history
             end else begin
               coeff_idx <= 6'd0;
               core_rst_r <= 1'b1;
@@ -201,7 +200,7 @@ module fir_wrap #(
           end
         end
       end else if (f_state == F_RESET) begin
-        //clear fir core history so blocks are independent
+        //clear core history
         if (rst_cnt == 2'd2) begin
           core_rst_r <= 1'b0;
           f_state <= F_LOAD;
@@ -234,7 +233,7 @@ module fir_wrap #(
     end
   end
 
-  //out buf write (no reset, ram friendly): one full 32-bit word per cycle
+  //out buf write (no reset, ram friendly)
   always @(posedge clk) begin
     if (out_fire) out_buf[{cur_out_page, out_idx[7:0]}] <= m_axis_data_tdata;
   end
@@ -314,7 +313,7 @@ module fir_wrap #(
     end
   end
 
-  //read mux: one read port per array, half selection done after the read
+  //read mux (one port per array)
   wire rd_pg = (sr_addr[31:12] == 20'h40002);
   wire [7:0]rd_widx = pack_mode_r ? sr_addr[9:2] : sr_addr[9:3];
   wire [31:0]rd_in_wrd = in_buf [{rd_pg, rd_widx}];

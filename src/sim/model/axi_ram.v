@@ -43,7 +43,7 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
   end
 
   //write: AW latch -> beats (WSTRB) -> B
-  reg [1:0]wstate;                       //0=idle 1=data 2=resp
+  reg [1:0]wstate; //0=idle 1=data 2=resp
   reg [31:0]waddr;
   reg [1:0]wburst;
   reg bv;
@@ -79,7 +79,7 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
             if (s_wstrb[1]) mem[waddr[15:2]][15:8] <= s_wdata[15:8];
             if (s_wstrb[2]) mem[waddr[15:2]][23:16] <= s_wdata[23:16];
             if (s_wstrb[3]) mem[waddr[15:2]][31:24] <= s_wdata[31:24];
-            if (wburst == 2'b01) waddr <= waddr + 32'd4;     //INCR
+            if (wburst == 2'b01) waddr <= waddr + 32'd4; //INCR
             if (s_wlast) begin
               wstate <= 2'd2;
               bv <= 1'b1;
@@ -95,7 +95,7 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
   end
 
   //read: AR latch -> R beats
-  reg [1:0]rstate;                       //0=idle 1=beats
+  reg [1:0]rstate; //0=idle 1=beats
   reg [31:0]raddr;
   reg [7:0]rleft;
   reg [1:0]rburst;
@@ -132,7 +132,7 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
               rstate <= 2'd0;
             end else begin
               rleft <= rleft - 8'd1;
-              if (rburst == 2'b01) raddr <= raddr + 32'd4;   //INCR
+              if (rburst == 2'b01) raddr <= raddr + 32'd4; //INCR
             end
           end
         end

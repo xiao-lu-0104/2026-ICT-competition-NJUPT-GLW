@@ -46,7 +46,7 @@ CORTEXM0INTEGRATION CORTEXM0INTEGRATION_inst0(
     .CODEHINTDE(),
     .SPECHTRANS(),
 
-    
+
     .SWDITMS(1'b0),
     .TDI(1'b0),
     .SWDO(),
@@ -58,7 +58,7 @@ CORTEXM0INTEGRATION CORTEXM0INTEGRATION_inst0(
     .EDBGRQ(1'b0),
     .HALTED(),
 
-    
+
     .NMI(1'b0),
     .IRQ(irq),
     .TXEV(),
@@ -68,9 +68,9 @@ CORTEXM0INTEGRATION CORTEXM0INTEGRATION_inst0(
     .STCALIB(26'h0),
     .STCLKEN(1'b1),
     .IRQLATENCY(8'h0),
-    .ECOREVNUM(28'h0),  
+    .ECOREVNUM(28'h0),
 
-    
+
     .GATEHCLK(),
     .SLEEPING(),
     .SLEEPDEEP(),
@@ -83,7 +83,7 @@ CORTEXM0INTEGRATION CORTEXM0INTEGRATION_inst0(
     .CDBGPWRUPREQ(),
     .CDBGPWRUPACK(1'b0),
 
-    
+
     .SE(1'b0),
     .RSTBYPASS(1'b0)
 );

@@ -171,7 +171,7 @@ module tb_m0_axi;
       ch = hwdata[8 * mon_addr[1:0] +: 8];
       if (ch == 8'h00) begin
         $display("");
-        repeat (8) @(posedge clk);      //wait last store's AXI write
+        repeat (8) @(posedge clk); //wait last store's AXI write
         if (axi_ram_inst0.mem[2048] === 32'h6C6C6548 && axi_ram_inst0.mem[2049] === 32'h0000006F)
           $display("RAM@0x2000 PASS: bytes stored through bridge into AXI RAM");
         else

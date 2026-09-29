@@ -27,7 +27,7 @@ module tb_uart;
 
   assign rxd = loop_en ? txd : rxd_drv;
 
-  integer tb_bit;   //bit period in ns (8680 @115200, 1000 @1Mbps)
+  integer tb_bit; //bit period in ns (8680 @115200, 1000 @1Mbps)
 
   uart #(
     .CLK_FRE(50000000),
@@ -80,7 +80,7 @@ module tb_uart;
       @(negedge clk);
       penable = 1'b1;
       @(posedge clk);
-      d = prdata;          //sample in the access cycle, before the fifo pop takes effect
+      d = prdata; //sample in the access cycle, before the fifo pop takes effect
       @(negedge clk);
       penable = 1'b0;
       psel = 1'b0;

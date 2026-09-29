@@ -5,7 +5,7 @@
 void print_str(const char *s);
 
 void fir_load_coeffs(const uint32_t *c)
-{         
+{
     for (int i = 0; i < 41; i++) FIR_COEFF(i) = c[i];
 }
 
@@ -15,13 +15,13 @@ const uint32_t *fir_demo_coeff_get(void)
 }
 
 void fir_run(int n)
-{                             
+{
     FIR_BLEN = (uint32_t)n;
     FIR_CTRL = 1u;
 }
 
 int fir_wait_done(int spin_max)
-{                  
+{
     while (spin_max-- > 0)
     {
         uint32_t st = FIR_STATUS;
