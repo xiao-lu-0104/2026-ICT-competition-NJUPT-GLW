@@ -1,4 +1,4 @@
-#soc_top synthesis pre-run on xc7a100tfgg484-1
+#soc_top synthesis pre-run on xc7a100tfgg676-2 (WuKong core board, Artix-7 XC7A100T-2FGG676I)
 set root [file normalize [file join [file dirname [info script]] ..]]
 
 read_verilog [list \
@@ -23,7 +23,7 @@ read_verilog [list \
   $root/src/fir/fixed_to_float_pipeline.v \
 ]
 
-synth_design -top soc_top -part xc7a100tfgg484-1
+synth_design -top soc_top -part xc7a100tfgg676-2
 
 #assumed 50MHz board clock, real pins come after the board arrives
 create_clock -period 20.000 -name clk [get_ports clk]
