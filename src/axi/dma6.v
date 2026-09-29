@@ -424,7 +424,6 @@ module dma6 #( parameter IDW = 1)(
         end
       end else if (rd_st == R_DAT) begin
         if (m_rvalid && m_rready) begin
-          e_buf[rp[5:0]] <= m_rdata;
           rp <= rp + 6'd1;
           if (e_rleft == 9'd1) begin
             if (e_rcnt == {23'b0, e_rb}) begin
@@ -448,6 +447,12 @@ module dma6 #( parameter IDW = 1)(
         end
       end
     end
+  end
+
+  //queue write (no reset, ram friendly)
+  always @(posedge clk) begin
+    if (m_rvalid && m_rready)
+      e_buf[rp[5:0]] <= m_rdata;
   end
 
   //write pump

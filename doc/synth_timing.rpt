@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
 ------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2022.2 (win64) Build 3671981 Fri Oct 14 05:00:03 MDT 2022
-| Date         : Tue Sep 29 15:31:35 2026
+| Date         : Tue Sep 29 16:07:03 2026
 | Host         : LAPTOP-MM1041TQ running 64-bit major release  (build 9200)
 | Command      : report_timing_summary -file E:/ICT/doc/synth_timing.rpt
 | Design       : soc_top
@@ -136,7 +136,7 @@ Table of Contents
 
     WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
     -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-      5.596        0.000                      0                37017        0.035        0.000                      0                37017        8.870        0.000                       0                  9295  
+      5.596        0.000                      0                33227        0.035        0.000                      0                33227        8.870        0.000                       0                  7273  
 
 
 All user specified timing constraints are met.
@@ -159,7 +159,7 @@ clk    {0.000 10.000}     20.000          50.000
 
 Clock             WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
 -----             -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-clk                 5.596        0.000                      0                37017        0.035        0.000                      0                37017        8.870        0.000                       0                  9295  
+clk                 5.596        0.000                      0                33227        0.035        0.000                      0                33227        8.870        0.000                       0                  7273  
 
 
 ------------------------------------------------------------------------------------------------
@@ -226,7 +226,7 @@ Slack (MET) :             5.596ns  (required time - arrival time)
                          IBUF (Prop_ibuf_I_O)         0.872     0.872 r  clk_IBUF_inst/O
                          net (fo=1, unplaced)         0.647     1.519    clk_IBUF
                          BUFG (Prop_bufg_I_O)         0.081     1.600 r  clk_IBUF_BUFG_inst/O
-                         net (fo=9294, unplaced)      0.584     2.184    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk_IBUF_BUFG
+                         net (fo=7272, unplaced)      0.584     2.184    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk_IBUF_BUFG
                          FDRE                                         r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/M6kax6_reg/C
   -------------------------------------------------------------------    -------------------
                          FDRE (Prop_fdre_C_Q)         0.397     2.581 f  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/M6kax6_reg/Q
@@ -278,7 +278,7 @@ Slack (MET) :             5.596ns  (required time - arrival time)
                          IBUF (Prop_ibuf_I_O)         0.741    20.741 r  clk_IBUF_inst/O
                          net (fo=1, unplaced)         0.615    21.356    clk_IBUF
                          BUFG (Prop_bufg_I_O)         0.077    21.433 r  clk_IBUF_BUFG_inst/O
-                         net (fo=9294, unplaced)      0.439    21.872    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk_IBUF_BUFG
+                         net (fo=7272, unplaced)      0.439    21.872    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk_IBUF_BUFG
                          FDRE                                         r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_reg/C
                          clock pessimism              0.167    22.039    
                          clock uncertainty           -0.035    22.004    
@@ -318,7 +318,7 @@ Slack (MET) :             0.035ns  (arrival time - required time)
                          IBUF (Prop_ibuf_I_O)         0.169     0.169 r  clk_IBUF_inst/O
                          net (fo=1, unplaced)         0.321     0.490    clk_IBUF
                          BUFG (Prop_bufg_I_O)         0.026     0.516 r  clk_IBUF_BUFG_inst/O
-                         net (fo=9294, unplaced)      0.114     0.630    uart_inst0/clk_IBUF_BUFG
+                         net (fo=7272, unplaced)      0.114     0.630    uart_inst0/clk_IBUF_BUFG
                          FDCE                                         r  uart_inst0/rx_sh_reg[0]/C
   -------------------------------------------------------------------    -------------------
                          FDCE (Prop_fdce_C_Q)         0.147     0.777 r  uart_inst0/rx_sh_reg[0]/Q
@@ -332,7 +332,7 @@ Slack (MET) :             0.035ns  (arrival time - required time)
                          IBUF (Prop_ibuf_I_O)         0.357     0.357 r  clk_IBUF_inst/O
                          net (fo=1, unplaced)         0.338     0.695    clk_IBUF
                          BUFG (Prop_bufg_I_O)         0.029     0.724 r  clk_IBUF_BUFG_inst/O
-                         net (fo=9294, unplaced)      0.259     0.983    uart_inst0/rx_mem_reg_0_15_0_5/WCLK
+                         net (fo=7272, unplaced)      0.259     0.983    uart_inst0/rx_mem_reg_0_15_0_5/WCLK
                          RAMD32                                       r  uart_inst0/rx_mem_reg_0_15_0_5/RAMA/CLK
                          clock pessimism             -0.209     0.775    
                          RAMD32 (Hold_ramd32_CLK_I)
@@ -356,8 +356,8 @@ Sources:            { clk }
 
 Check Type        Corner  Lib Pin      Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location  Pin
 Min Period        n/a     DSP48E1/CLK  n/a            2.852         20.000      17.148               fir_wrap_inst0/u_fir/g_core_dual.u_fixed_core/g_lane[0].u_madd_a/g_dsp.u_dsp/CLK
-Low Pulse Width   Slow    RAMD64E/CLK  n/a            1.130         10.000      8.870                fir_wrap_inst0/coeff_stage_reg_r1_0_63_0_2/RAMA/CLK
-High Pulse Width  Slow    RAMD64E/CLK  n/a            1.130         10.000      8.870                fir_wrap_inst0/coeff_stage_reg_r1_0_63_0_2/RAMA/CLK
+Low Pulse Width   Slow    RAMD64E/CLK  n/a            1.130         10.000      8.870                dma6_inst0/e_buf_reg_0_63_0_2/RAMA/CLK
+High Pulse Width  Slow    RAMD64E/CLK  n/a            1.130         10.000      8.870                dma6_inst0/e_buf_reg_0_63_0_2/RAMA/CLK
 
 
 
