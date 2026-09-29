@@ -71,6 +71,7 @@ module fir_wrap #(
   reg cur_in_page;
   reg cur_out_page;
   reg init_done;
+  reg start_d;      //start delay: engine latches page/mode after the CTRL reg update settles
 
   //slave write
   reg sw_active, sw_bad;
@@ -134,7 +135,9 @@ module fir_wrap #(
       pack_mode_r <= 1'b0;
       in_page_r <= 1'b0;
       out_page_r <= 1'b0;
+      start_d <= 1'b0;
     end else begin
+      start_d <= start_evt;
       if (wr_blen && !busy_r) block_len <= s_wdata[8:0];
       if (wr_ctrl && wmask[0]) begin
         cont_mode_r <= s_wdata[1];
@@ -176,7 +179,7 @@ module fir_wrap #(
       if (clr_done_evt) done_r <= 1'b0;
 
       if (f_state == F_IDLE) begin
-        if (start_evt && !busy_r) begin
+        if (start_d && !busy_r) begin
           cur_in_page <= in_page_r;
           cur_out_page <= out_page_r;
           if (block_len == 9'd0) begin

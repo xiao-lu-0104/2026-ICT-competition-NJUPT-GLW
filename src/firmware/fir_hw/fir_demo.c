@@ -9,6 +9,11 @@ void fir_load_coeffs(const uint32_t *c)
     for (int i = 0; i < 41; i++) FIR_COEFF(i) = c[i];
 }
 
+const uint32_t *fir_demo_coeff_get(void)
+{
+    return fir_demo_coeff;
+}
+
 void fir_run(int n)
 {                             
     FIR_BLEN = (uint32_t)n;

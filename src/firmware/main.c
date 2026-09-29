@@ -1,4 +1,5 @@
 #include "fir_hw/fir_demo.h"
+#include "fir_hw/fir_stream.h"
 
 void print_str(const char *s)
 {
@@ -32,6 +33,7 @@ int main(void)
   addr[i] = '\0';
 
   fir_demo();
+  fir_stream_demo();
 
   while(1)
   {

@@ -5,6 +5,7 @@
 #include "fir_regs.h"
 
 void fir_load_coeffs(const uint32_t *c);
+const uint32_t *fir_demo_coeff_get(void);
 void fir_run(int n);
 int fir_wait_done(int spin_max);
 int16_t fir_read_out(int i);

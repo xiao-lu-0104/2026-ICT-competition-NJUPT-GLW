@@ -24,6 +24,7 @@
 #define DMA_CTRL_BURST16 (3u << 2)
 #define DMA_CTRL_SINC    (1u << 4)
 #define DMA_CTRL_DINC    (1u << 5)
+#define DMA_CTRL_LONG    (1u << 6)   /* 长笔 burst：单笔最多 256 拍，4KB 边界自动截断 */
 
 /* STATUS 位域 */
 #define DMA_ST_DONE  (1u << 0)

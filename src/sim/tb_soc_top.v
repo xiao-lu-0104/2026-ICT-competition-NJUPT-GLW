@@ -106,6 +106,60 @@ module tb_soc_top;
             errs = errs + 1;
             $display("  [FAIL] last line is not 'FIR DEMO PASS' (len=%0d)", lcol);
           end
+        end
+        else if (msgs == 5) begin
+          //STREAM cyc=NNN perblk=NN
+          e_found = 0;
+          e_val = 0;
+          for (j = 0; j < lcol; j = j + 1) begin
+            if ((j + 3 < lcol) && (line[j] == 8'h63) && (line[j+1] == 8'h79) &&
+                (line[j+2] == 8'h63) && (line[j+3] == 8'h3D)) begin
+              e_found = 1;
+              jj = j + 4;
+              while ((jj < lcol) && (line[jj] >= 8'h30) && (line[jj] <= 8'h39)) begin
+                e_val = e_val * 10 + (line[jj] - 8'h30);
+                jj = jj + 1;
+              end
+            end
+          end
+          if (!e_found || (e_val == 0) || (e_val > 30000000)) begin
+            errs = errs + 1;
+            $display("  [FAIL] stream cyc line bad (val=%0d)", e_val);
+          end
+          else
+            $display("  [OK] STREAM cyc=%0d", e_val);
+        end
+        else if (msgs == 6) begin
+          //STREAM err=0 (必须为 0)
+          e_found = 0;
+          e_val = 0;
+          for (j = 0; j < lcol; j = j + 1) begin
+            if ((j + 3 < lcol) && (line[j] == 8'h65) && (line[j+1] == 8'h72) &&
+                (line[j+2] == 8'h72) && (line[j+3] == 8'h3D)) begin
+              e_found = 1;
+              jj = j + 4;
+              while ((jj < lcol) && (line[jj] >= 8'h30) && (line[jj] <= 8'h39)) begin
+                e_val = e_val * 10 + (line[jj] - 8'h30);
+                jj = jj + 1;
+              end
+            end
+          end
+          if (!e_found || (e_val != 0)) begin
+            errs = errs + 1;
+            $display("  [FAIL] STREAM err=%0d (expect 0)", e_val);
+          end
+          else
+            $display("  [OK] STREAM err=0");
+        end
+        else if (msgs == 7) begin
+          if ((lcol >= 12) &&
+              ({line[0],line[1],line[2],line[3],line[4],line[5],line[6],
+                line[7],line[8],line[9],line[10]} === "STREAM PASS"))
+            $display("  [OK] STREAM PASS");
+          else begin
+            errs = errs + 1;
+            $display("  [FAIL] last line is not 'STREAM PASS' (len=%0d)", lcol);
+          end
           demo_done = 1;
         end
         else begin
@@ -179,7 +233,7 @@ module tb_soc_top;
     $display("FIR demo test:");
 
     k = 0;
-    while (!demo_done && (k < 100000)) begin
+    while (!demo_done && (k < 1000000)) begin
       @(posedge clk);
       k = k + 1;
     end
@@ -237,17 +291,17 @@ module tb_soc_top;
     $finish;
   end
 
-  //lockup trap
+  //lockup trap: catches 1 and x (undriven core)
   always @(posedge clk)
-    if (lockup) begin
+    if (reset_n && (lockup !== 1'b0)) begin
       $display("");
-      $display("==== SOC TOP LOCKUP ====");
+      $display("==== SOC TOP LOCKUP (val=%b) at %0t ====", lockup, $time);
       $finish;
     end
 
   //watchdog
   initial begin
-    #3_000_000;
+    #20_000_000;
     $display("");
     $display("==== SOC TOP TIMEOUT ====");
     $finish;

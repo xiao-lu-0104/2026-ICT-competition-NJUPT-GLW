@@ -25,8 +25,14 @@
 #define FIR_CTRL_START (1u << 0)
 #define FIR_CTRL_CONT  (1u << 1)
 #define FIR_CTRL_PACK  (1u << 2)
+//CTRL bit3 = in_page, bit4 = out_page: per-block buffer page select (ping-pong)。
+//page0 = 0x4000_0000 窗口；page1 = 0x4000_2000 窗口（in 偏移 +0x400, out 偏移 +0x800）
+#define FIR_CTRL_IN_PG1  (1u << 3)
+#define FIR_CTRL_OUT_PG1 (1u << 4)
 
 #define FIR_IN_BUF   (FIR_BASE + 0x400u)
 #define FIR_OUT_BUF  (FIR_BASE + 0x800u)
+#define FIR_IN_BUF_PG1  (FIR_BASE + 0x2400u)
+#define FIR_OUT_BUF_PG1 (FIR_BASE + 0x2800u)
 
 #endif
