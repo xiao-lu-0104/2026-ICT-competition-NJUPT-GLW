@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
 ------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2022.2 (win64) Build 3671981 Fri Oct 14 05:00:03 MDT 2022
-| Date         : Tue Sep 29 12:23:44 2026
+| Date         : Tue Sep 29 15:11:44 2026
 | Host         : LAPTOP-MM1041TQ running 64-bit major release  (build 9200)
 | Command      : report_timing_summary -file E:/ICT/doc/impl_timing.rpt
 | Design       : soc_top
@@ -136,7 +136,7 @@ Table of Contents
 
     WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
     -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-      0.354        0.000                      0                36783        0.060        0.000                      0                36783        7.840        0.000                       0                  9222  
+      0.321        0.000                      0                37017        0.037        0.000                      0                37017        7.841        0.000                       0                  9295  
 
 
 All user specified timing constraints are met.
@@ -149,7 +149,7 @@ All user specified timing constraints are met.
 
 Clock  Waveform(ns)       Period(ns)      Frequency(MHz)
 -----  ------------       ----------      --------------
-clk    {0.000 9.090}      18.181          55.002          
+clk    {0.000 9.091}      18.182          54.999          
 
 
 ------------------------------------------------------------------------------------------------
@@ -159,7 +159,7 @@ clk    {0.000 9.090}      18.181          55.002
 
 Clock             WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
 -----             -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-clk                 0.354        0.000                      0                36783        0.060        0.000                      0                36783        7.840        0.000                       0                  9222  
+clk                 0.321        0.000                      0                37017        0.037        0.000                      0                37017        7.841        0.000                       0                  9295  
 
 
 ------------------------------------------------------------------------------------------------
@@ -190,27 +190,27 @@ Path Group    From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing 
 From Clock:  clk
   To Clock:  clk
 
-Setup :            0  Failing Endpoints,  Worst Slack        0.354ns,  Total Violation        0.000ns
-Hold  :            0  Failing Endpoints,  Worst Slack        0.060ns,  Total Violation        0.000ns
-PW    :            0  Failing Endpoints,  Worst Slack        7.840ns,  Total Violation        0.000ns
+Setup :            0  Failing Endpoints,  Worst Slack        0.321ns,  Total Violation        0.000ns
+Hold  :            0  Failing Endpoints,  Worst Slack        0.037ns,  Total Violation        0.000ns
+PW    :            0  Failing Endpoints,  Worst Slack        7.841ns,  Total Violation        0.000ns
 ---------------------------------------------------------------------------------------------------
 
 
 Max Delay Paths
 --------------------------------------------------------------------------------------
-Slack (MET) :             0.354ns  (required time - arrival time)
-  Source:                 m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/M6kax6_reg/C
-                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@9.090ns period=18.181ns})
+Slack (MET) :             0.321ns  (required time - arrival time)
+  Source:                 m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Dzvpw6_reg/C
+                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@9.091ns period=18.182ns})
   Destination:            m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ydopw6_reg/D
-                            (rising edge-triggered cell FDCE clocked by clk  {rise@0.000ns fall@9.090ns period=18.181ns})
+                            (rising edge-triggered cell FDCE clocked by clk  {rise@0.000ns fall@9.091ns period=18.182ns})
   Path Group:             clk
   Path Type:              Setup (Max at Slow Process Corner)
-  Requirement:            18.181ns  (clk rise@18.181ns - clk rise@0.000ns)
-  Data Path Delay:        17.767ns  (logic 8.777ns (49.400%)  route 8.990ns (50.600%))
+  Requirement:            18.182ns  (clk rise@18.182ns - clk rise@0.000ns)
+  Data Path Delay:        17.813ns  (logic 9.075ns (50.946%)  route 8.738ns (49.054%))
   Logic Levels:           18  (CARRY4=2 DSP48E1=2 LUT2=2 LUT4=2 LUT5=2 LUT6=8)
-  Clock Path Skew:        -0.054ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    4.692ns = ( 22.873 - 18.181 ) 
-    Source Clock Delay      (SCD):    5.085ns
+  Clock Path Skew:        -0.045ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    4.696ns = ( 22.878 - 18.182 ) 
+    Source Clock Delay      (SCD):    5.080ns
     Clock Pessimism Removal (CPR):    0.339ns
   Clock Uncertainty:      0.035ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE
     Total System Jitter     (TSJ):    0.071ns
@@ -226,70 +226,70 @@ Slack (MET) :             0.354ns  (required time - arrival time)
     Y11                  IBUF (Prop_ibuf_I_O)         1.033     1.033 r  clk_IBUF_inst/O
                          net (fo=1, routed)           2.324     3.356    clk_IBUF
     BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.096     3.452 r  clk_IBUF_BUFG_inst/O
-                         net (fo=9221, routed)        1.632     5.085    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk_IBUF_BUFG
-    SLICE_X40Y86         FDRE                                         r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/M6kax6_reg/C
+                         net (fo=9294, routed)        1.627     5.080    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk_IBUF_BUFG
+    SLICE_X30Y80         FDRE                                         r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Dzvpw6_reg/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X40Y86         FDRE (Prop_fdre_C_Q)         0.456     5.541 f  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/M6kax6_reg/Q
-                         net (fo=172, routed)         1.036     6.577    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/M6kax6
-    SLICE_X39Y85         LUT4 (Prop_lut4_I0_O)        0.124     6.701 f  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_i_44/O
-                         net (fo=13, routed)          1.031     7.732    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_i_44_n_0
-    SLICE_X42Y83         LUT5 (Prop_lut5_I3_O)        0.124     7.856 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_i_69/O
-                         net (fo=1, routed)           0.680     8.536    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_i_69_n_0
-    SLICE_X42Y83         LUT6 (Prop_lut6_I5_O)        0.124     8.660 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_i_34/O
-                         net (fo=6, routed)           0.992     9.652    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_i_34_n_0
-    SLICE_X55Y82         LUT2 (Prop_lut2_I1_O)        0.124     9.776 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_i_15/O
-                         net (fo=2, routed)           0.537    10.312    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Mifpw6[4]
-    DSP48_X1Y33          DSP48E1 (Prop_dsp48e1_A[4]_PCOUT[47])
-                                                      4.036    14.348 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0/PCOUT[47]
-                         net (fo=1, routed)           0.002    14.350    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_n_106
-    DSP48_X1Y34          DSP48E1 (Prop_dsp48e1_PCIN[47]_P[0])
-                                                      1.518    15.868 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__1/P[0]
-                         net (fo=2, routed)           0.832    16.700    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__1_n_105
-    SLICE_X56Y83         LUT2 (Prop_lut2_I0_O)        0.124    16.824 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_i_9/O
-                         net (fo=1, routed)           0.000    16.824    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_i_9_n_0
-    SLICE_X56Y83         CARRY4 (Prop_carry4_S[1]_CO[3])
-                                                      0.533    17.357 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_reg_i_6/CO[3]
-                         net (fo=1, routed)           0.000    17.357    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_reg_i_6_n_0
-    SLICE_X56Y84         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.315    17.672 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ozopw6_reg_i_15/O[3]
-                         net (fo=1, routed)           0.490    18.163    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__3[23]
-    SLICE_X50Y83         LUT6 (Prop_lut6_I2_O)        0.307    18.470 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/P34qw6_i_7/O
-                         net (fo=1, routed)           0.570    19.039    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/P34qw6_i_7_n_0
-    SLICE_X54Y82         LUT6 (Prop_lut6_I2_O)        0.124    19.163 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/P34qw6_i_4/O
-                         net (fo=2, routed)           0.472    19.636    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/P34qw6_i_4_n_0
-    SLICE_X50Y82         LUT4 (Prop_lut4_I0_O)        0.124    19.760 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_50/O
-                         net (fo=1, routed)           0.282    20.042    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_50_n_0
-    SLICE_X50Y82         LUT5 (Prop_lut5_I4_O)        0.124    20.166 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_43/O
-                         net (fo=1, routed)           0.436    20.602    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_43_n_0
-    SLICE_X50Y82         LUT6 (Prop_lut6_I0_O)        0.124    20.726 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_34/O
-                         net (fo=1, routed)           0.430    21.156    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_34_n_0
-    SLICE_X49Y83         LUT6 (Prop_lut6_I5_O)        0.124    21.280 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_28/O
-                         net (fo=2, routed)           0.304    21.584    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_28_n_0
-    SLICE_X49Y82         LUT6 (Prop_lut6_I2_O)        0.124    21.708 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_16/O
-                         net (fo=3, routed)           0.451    22.159    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_16_n_0
-    SLICE_X51Y81         LUT6 (Prop_lut6_I0_O)        0.124    22.283 f  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ydopw6_i_4/O
-                         net (fo=2, routed)           0.445    22.728    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ydopw6_i_4_n_0
-    SLICE_X51Y81         LUT6 (Prop_lut6_I3_O)        0.124    22.852 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ydopw6_i_1/O
-                         net (fo=1, routed)           0.000    22.852    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Buohu6
-    SLICE_X51Y81         FDCE                                         r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ydopw6_reg/D
+    SLICE_X30Y80         FDRE (Prop_fdre_C_Q)         0.518     5.598 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Dzvpw6_reg/Q
+                         net (fo=172, routed)         0.823     6.421    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Dzvpw6
+    SLICE_X31Y79         LUT4 (Prop_lut4_I0_O)        0.124     6.545 f  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6_i_102/O
+                         net (fo=21, routed)          0.710     7.255    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6_i_102_n_0
+    SLICE_X28Y80         LUT5 (Prop_lut5_I1_O)        0.124     7.379 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_i_49/O
+                         net (fo=1, routed)           0.985     8.364    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_i_49_n_0
+    SLICE_X15Y78         LUT6 (Prop_lut6_I5_O)        0.124     8.488 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_i_24/O
+                         net (fo=6, routed)           0.643     9.131    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_i_24_n_0
+    SLICE_X13Y78         LUT2 (Prop_lut2_I1_O)        0.152     9.283 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_i_5/O
+                         net (fo=17, routed)          0.486     9.769    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Mifpw6[14]
+    DSP48_X0Y31          DSP48E1 (Prop_dsp48e1_A[14]_PCOUT[47])
+                                                      4.244    14.013 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0/PCOUT[47]
+                         net (fo=1, routed)           0.002    14.015    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__0_n_106
+    DSP48_X0Y32          DSP48E1 (Prop_dsp48e1_PCIN[47]_P[0])
+                                                      1.518    15.533 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__1/P[0]
+                         net (fo=2, routed)           0.943    16.476    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__1_n_105
+    SLICE_X12Y75         LUT2 (Prop_lut2_I0_O)        0.124    16.600 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_i_9/O
+                         net (fo=1, routed)           0.000    16.600    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_i_9_n_0
+    SLICE_X12Y75         CARRY4 (Prop_carry4_S[1]_CO[3])
+                                                      0.533    17.133 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_reg_i_6/CO[3]
+                         net (fo=1, routed)           0.000    17.133    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_reg_i_6_n_0
+    SLICE_X12Y76         CARRY4 (Prop_carry4_CI_O[3])
+                                                      0.315    17.448 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ozopw6_reg_i_15/O[3]
+                         net (fo=1, routed)           0.598    18.046    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw6__3[23]
+    SLICE_X14Y74         LUT6 (Prop_lut6_I2_O)        0.307    18.353 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/P34qw6_i_7/O
+                         net (fo=1, routed)           0.161    18.514    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/P34qw6_i_7_n_0
+    SLICE_X14Y74         LUT6 (Prop_lut6_I2_O)        0.124    18.638 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/P34qw6_i_4/O
+                         net (fo=2, routed)           0.307    18.945    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/P34qw6_i_4_n_0
+    SLICE_X12Y74         LUT4 (Prop_lut4_I0_O)        0.124    19.069 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_50/O
+                         net (fo=1, routed)           0.420    19.489    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_50_n_0
+    SLICE_X15Y74         LUT5 (Prop_lut5_I4_O)        0.124    19.613 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_43/O
+                         net (fo=1, routed)           0.715    20.328    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_43_n_0
+    SLICE_X31Y74         LUT6 (Prop_lut6_I0_O)        0.124    20.452 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_34/O
+                         net (fo=1, routed)           0.407    20.859    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_34_n_0
+    SLICE_X31Y74         LUT6 (Prop_lut6_I5_O)        0.124    20.983 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_28/O
+                         net (fo=2, routed)           0.323    21.307    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_28_n_0
+    SLICE_X31Y75         LUT6 (Prop_lut6_I2_O)        0.124    21.431 f  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_16/O
+                         net (fo=3, routed)           0.619    22.050    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_16_n_0
+    SLICE_X32Y73         LUT6 (Prop_lut6_I1_O)        0.124    22.174 f  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ydopw6_i_3/O
+                         net (fo=2, routed)           0.595    22.769    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ydopw6_i_3_n_0
+    SLICE_X31Y73         LUT6 (Prop_lut6_I1_O)        0.124    22.893 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ydopw6_i_1/O
+                         net (fo=1, routed)           0.000    22.893    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Buohu6
+    SLICE_X31Y73         FDCE                                         r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ydopw6_reg/D
   -------------------------------------------------------------------    -------------------
 
-                         (clock clk rise edge)       18.181    18.181 r  
-    Y11                                               0.000    18.181 r  clk (IN)
-                         net (fo=0)                   0.000    18.181    clk
-    Y11                  IBUF (Prop_ibuf_I_O)         0.899    19.080 r  clk_IBUF_inst/O
-                         net (fo=1, routed)           2.204    21.284    clk_IBUF
-    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.091    21.375 r  clk_IBUF_BUFG_inst/O
-                         net (fo=9221, routed)        1.498    22.873    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk_IBUF_BUFG
-    SLICE_X51Y81         FDCE                                         r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ydopw6_reg/C
-                         clock pessimism              0.339    23.212    
-                         clock uncertainty           -0.035    23.176    
-    SLICE_X51Y81         FDCE (Setup_fdce_C_D)        0.029    23.205    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ydopw6_reg
+                         (clock clk rise edge)       18.182    18.182 r  
+    Y11                                               0.000    18.182 r  clk (IN)
+                         net (fo=0)                   0.000    18.182    clk
+    Y11                  IBUF (Prop_ibuf_I_O)         0.899    19.081 r  clk_IBUF_inst/O
+                         net (fo=1, routed)           2.204    21.285    clk_IBUF
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.091    21.376 r  clk_IBUF_BUFG_inst/O
+                         net (fo=9294, routed)        1.502    22.878    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk_IBUF_BUFG
+    SLICE_X31Y73         FDCE                                         r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ydopw6_reg/C
+                         clock pessimism              0.339    23.217    
+                         clock uncertainty           -0.035    23.181    
+    SLICE_X31Y73         FDCE (Setup_fdce_C_D)        0.032    23.213    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ydopw6_reg
   -------------------------------------------------------------------
-                         required time                         23.205    
-                         arrival time                         -22.852    
+                         required time                         23.213    
+                         arrival time                         -22.893    
   -------------------------------------------------------------------
-                         slack                                  0.354    
+                         slack                                  0.321    
 
 
 
@@ -297,20 +297,20 @@ Slack (MET) :             0.354ns  (required time - arrival time)
 
 Min Delay Paths
 --------------------------------------------------------------------------------------
-Slack (MET) :             0.060ns  (arrival time - required time)
-  Source:                 m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Kqhbx6_reg/C
-                            (rising edge-triggered cell FDCE clocked by clk  {rise@0.000ns fall@9.090ns period=18.181ns})
-  Destination:            m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Z9opw6_reg/D
-                            (rising edge-triggered cell FDCE clocked by clk  {rise@0.000ns fall@9.090ns period=18.181ns})
+Slack (MET) :             0.037ns  (arrival time - required time)
+  Source:                 uart_inst0/rx_sh_reg[0]/C
+                            (rising edge-triggered cell FDCE clocked by clk  {rise@0.000ns fall@9.091ns period=18.182ns})
+  Destination:            uart_inst0/rx_mem_reg_0_15_0_5/RAMA/I
+                            (rising edge-triggered cell RAMD32 clocked by clk  {rise@0.000ns fall@9.091ns period=18.182ns})
   Path Group:             clk
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (clk rise@0.000ns - clk rise@0.000ns)
-  Data Path Delay:        0.413ns  (logic 0.209ns (50.634%)  route 0.204ns (49.366%))
-  Logic Levels:           1  (LUT6=1)
-  Clock Path Skew:        0.261ns (DCD - SCD - CPR)
-    Destination Clock Delay (DCD):    2.159ns
-    Source Clock Delay      (SCD):    1.638ns
-    Clock Pessimism Removal (CPR):    0.260ns
+  Data Path Delay:        0.197ns  (logic 0.141ns (71.611%)  route 0.056ns (28.389%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.013ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    2.242ns
+    Source Clock Delay      (SCD):    1.712ns
+    Clock Pessimism Removal (CPR):    0.516ns
 
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
@@ -320,14 +320,12 @@ Slack (MET) :             0.060ns  (arrival time - required time)
     Y11                  IBUF (Prop_ibuf_I_O)         0.261     0.261 r  clk_IBUF_inst/O
                          net (fo=1, routed)           0.793     1.054    clk_IBUF
     BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.026     1.080 r  clk_IBUF_BUFG_inst/O
-                         net (fo=9221, routed)        0.558     1.638    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk_IBUF_BUFG
-    SLICE_X50Y66         FDCE                                         r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Kqhbx6_reg/C
+                         net (fo=9294, routed)        0.632     1.712    uart_inst0/clk_IBUF_BUFG
+    SLICE_X43Y45         FDCE                                         r  uart_inst0/rx_sh_reg[0]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X50Y66         FDCE (Prop_fdce_C_Q)         0.164     1.802 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Kqhbx6_reg/Q
-                         net (fo=3, routed)           0.204     2.005    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Kqhbx6
-    SLICE_X53Y67         LUT6 (Prop_lut6_I1_O)        0.045     2.050 r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Z9opw6_i_1/O
-                         net (fo=1, routed)           0.000     2.050    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/J4xhu6
-    SLICE_X53Y67         FDCE                                         r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Z9opw6_reg/D
+    SLICE_X43Y45         FDCE (Prop_fdce_C_Q)         0.141     1.853 r  uart_inst0/rx_sh_reg[0]/Q
+                         net (fo=1, routed)           0.056     1.909    uart_inst0/rx_mem_reg_0_15_0_5/DIA0
+    SLICE_X42Y45         RAMD32                                       r  uart_inst0/rx_mem_reg_0_15_0_5/RAMA/I
   -------------------------------------------------------------------    -------------------
 
                          (clock clk rise edge)        0.000     0.000 r  
@@ -336,15 +334,16 @@ Slack (MET) :             0.060ns  (arrival time - required time)
     Y11                  IBUF (Prop_ibuf_I_O)         0.451     0.451 r  clk_IBUF_inst/O
                          net (fo=1, routed)           0.855     1.306    clk_IBUF
     BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029     1.335 r  clk_IBUF_BUFG_inst/O
-                         net (fo=9221, routed)        0.824     2.159    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk_IBUF_BUFG
-    SLICE_X53Y67         FDCE                                         r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Z9opw6_reg/C
-                         clock pessimism             -0.260     1.899    
-    SLICE_X53Y67         FDCE (Hold_fdce_C_D)         0.092     1.991    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Z9opw6_reg
+                         net (fo=9294, routed)        0.907     2.242    uart_inst0/rx_mem_reg_0_15_0_5/WCLK
+    SLICE_X42Y45         RAMD32                                       r  uart_inst0/rx_mem_reg_0_15_0_5/RAMA/CLK
+                         clock pessimism             -0.516     1.725    
+    SLICE_X42Y45         RAMD32 (Hold_ramd32_CLK_I)
+                                                      0.147     1.872    uart_inst0/rx_mem_reg_0_15_0_5/RAMA
   -------------------------------------------------------------------
-                         required time                         -1.991    
-                         arrival time                           2.050    
+                         required time                         -1.872    
+                         arrival time                           1.909    
   -------------------------------------------------------------------
-                         slack                                  0.060    
+                         slack                                  0.037    
 
 
 
@@ -353,14 +352,14 @@ Slack (MET) :             0.060ns  (arrival time - required time)
 Pulse Width Checks
 --------------------------------------------------------------------------------------
 Clock Name:         clk
-Waveform(ns):       { 0.000 9.090 }
-Period(ns):         18.181
+Waveform(ns):       { 0.000 9.091 }
+Period(ns):         18.182
 Sources:            { clk }
 
 Check Type        Corner  Lib Pin      Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location      Pin
-Min Period        n/a     DSP48E1/CLK  n/a            3.395         18.181      14.786     DSP48_X0Y1    fir_wrap_inst0/u_fir/g_core_dual.u_fixed_core/g_lane[0].u_madd_a/g_dsp.u_dsp/CLK
-Low Pulse Width   Slow    RAMD64E/CLK  n/a            1.250         9.091       7.841      SLICE_X42Y33  fir_wrap_inst0/coeff_stage_reg_r1_0_63_0_2/RAMA/CLK
-High Pulse Width  Slow    RAMD64E/CLK  n/a            1.250         9.090       7.840      SLICE_X42Y33  fir_wrap_inst0/coeff_stage_reg_r1_0_63_0_2/RAMA/CLK
+Min Period        n/a     DSP48E1/CLK  n/a            3.395         18.182      14.787     DSP48_X0Y11   fir_wrap_inst0/u_fir/g_core_dual.u_fixed_core/g_lane[0].u_madd_a/g_dsp.u_dsp/CLK
+Low Pulse Width   Slow    RAMD64E/CLK  n/a            1.250         9.091       7.841      SLICE_X42Y28  fir_wrap_inst0/coeff_stage_reg_r1_0_63_0_2/RAMA/CLK
+High Pulse Width  Slow    RAMD64E/CLK  n/a            1.250         9.091       7.841      SLICE_X42Y28  fir_wrap_inst0/coeff_stage_reg_r1_0_63_0_2/RAMA/CLK
 
 
 

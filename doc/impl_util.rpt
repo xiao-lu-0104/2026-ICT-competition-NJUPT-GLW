@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
 ------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2022.2 (win64) Build 3671981 Fri Oct 14 05:00:03 MDT 2022
-| Date         : Tue Sep 29 12:23:45 2026
+| Date         : Tue Sep 29 15:11:45 2026
 | Host         : LAPTOP-MM1041TQ running 64-bit major release  (build 9200)
 | Command      : report_utilization -file E:/ICT/doc/impl_util.rpt
 | Design       : soc_top
@@ -32,15 +32,15 @@ Table of Contents
 +----------------------------+------+-------+------------+-----------+-------+
 |          Site Type         | Used | Fixed | Prohibited | Available | Util% |
 +----------------------------+------+-------+------------+-----------+-------+
-| Slice LUTs                 | 9378 |     0 |          0 |     63400 | 14.79 |
-|   LUT as Logic             | 7958 |     0 |          0 |     63400 | 12.55 |
-|   LUT as Memory            | 1420 |     0 |          0 |     19000 |  7.47 |
-|     LUT as Distributed RAM | 1420 |     0 |            |           |       |
+| Slice LUTs                 | 9482 |     0 |          0 |     63400 | 14.96 |
+|   LUT as Logic             | 8050 |     0 |          0 |     63400 | 12.70 |
+|   LUT as Memory            | 1432 |     0 |          0 |     19000 |  7.54 |
+|     LUT as Distributed RAM | 1432 |     0 |            |           |       |
 |     LUT as Shift Register  |    0 |     0 |            |           |       |
-| Slice Registers            | 7687 |     0 |          0 |    126800 |  6.06 |
-|   Register as Flip Flop    | 7687 |     0 |          0 |    126800 |  6.06 |
+| Slice Registers            | 7736 |     0 |          0 |    126800 |  6.10 |
+|   Register as Flip Flop    | 7736 |     0 |          0 |    126800 |  6.10 |
 |   Register as Latch        |    0 |     0 |          0 |    126800 |  0.00 |
-| F7 Muxes                   |  577 |     0 |          0 |     31700 |  1.82 |
+| F7 Muxes                   |  578 |     0 |          0 |     31700 |  1.82 |
 | F8 Muxes                   |    1 |     0 |          0 |     15850 | <0.01 |
 +----------------------------+------+-------+------------+-----------+-------+
 * Warning! LUT value is adjusted to account for LUT combining.
@@ -58,8 +58,8 @@ Table of Contents
 | 0     |            _ |         Set |            - |
 | 0     |            _ |       Reset |            - |
 | 0     |          Yes |           - |            - |
-| 81    |          Yes |           - |          Set |
-| 2107  |          Yes |           - |        Reset |
+| 86    |          Yes |           - |          Set |
+| 2151  |          Yes |           - |        Reset |
 | 80    |          Yes |         Set |            - |
 | 5419  |          Yes |       Reset |            - |
 +-------+--------------+-------------+--------------+
@@ -71,25 +71,25 @@ Table of Contents
 +--------------------------------------------+------+-------+------------+-----------+-------+
 |                  Site Type                 | Used | Fixed | Prohibited | Available | Util% |
 +--------------------------------------------+------+-------+------------+-----------+-------+
-| Slice                                      | 3886 |     0 |          0 |     15850 | 24.52 |
-|   SLICEL                                   | 2648 |     0 |            |           |       |
-|   SLICEM                                   | 1238 |     0 |            |           |       |
-| LUT as Logic                               | 7958 |     0 |          0 |     63400 | 12.55 |
-|   using O5 output only                     |    0 |       |            |           |       |
-|   using O6 output only                     | 7120 |       |            |           |       |
-|   using O5 and O6                          |  838 |       |            |           |       |
-| LUT as Memory                              | 1420 |     0 |          0 |     19000 |  7.47 |
-|   LUT as Distributed RAM                   | 1420 |     0 |            |           |       |
+| Slice                                      | 3821 |     0 |          0 |     15850 | 24.11 |
+|   SLICEL                                   | 2612 |     0 |            |           |       |
+|   SLICEM                                   | 1209 |     0 |            |           |       |
+| LUT as Logic                               | 8050 |     0 |          0 |     63400 | 12.70 |
+|   using O5 output only                     |    1 |       |            |           |       |
+|   using O6 output only                     | 7184 |       |            |           |       |
+|   using O5 and O6                          |  865 |       |            |           |       |
+| LUT as Memory                              | 1432 |     0 |          0 |     19000 |  7.54 |
+|   LUT as Distributed RAM                   | 1432 |     0 |            |           |       |
 |     using O5 output only                   |    0 |       |            |           |       |
 |     using O6 output only                   | 1420 |       |            |           |       |
-|     using O5 and O6                        |    0 |       |            |           |       |
+|     using O5 and O6                        |   12 |       |            |           |       |
 |   LUT as Shift Register                    |    0 |     0 |            |           |       |
-| Slice Registers                            | 7687 |     0 |          0 |    126800 |  6.06 |
-|   Register driven from within the Slice    | 1227 |       |            |           |       |
-|   Register driven from outside the Slice   | 6460 |       |            |           |       |
-|     LUT in front of the register is unused | 3420 |       |            |           |       |
-|     LUT in front of the register is used   | 3040 |       |            |           |       |
-| Unique Control Sets                        |  284 |       |          0 |     15850 |  1.79 |
+| Slice Registers                            | 7736 |     0 |          0 |    126800 |  6.10 |
+|   Register driven from within the Slice    | 1269 |       |            |           |       |
+|   Register driven from outside the Slice   | 6467 |       |            |           |       |
+|     LUT in front of the register is unused | 3414 |       |            |           |       |
+|     LUT in front of the register is used   | 3053 |       |            |           |       |
+| Unique Control Sets                        |  292 |       |          0 |     15850 |  1.84 |
 +--------------------------------------------+------+-------+------------+-----------+-------+
 * * Note: Available Control Sets calculated as Slice * 1, Review the Control Sets Report for more information regarding control sets.
 
@@ -187,20 +187,22 @@ Table of Contents
 | Ref Name | Used | Functional Category |
 +----------+------+---------------------+
 | FDRE     | 5419 |        Flop & Latch |
-| LUT6     | 4110 |                 LUT |
-| FDCE     | 2107 |        Flop & Latch |
-| LUT4     | 1474 |                 LUT |
-| LUT5     | 1429 |                 LUT |
+| LUT6     | 4134 |                 LUT |
+| FDCE     | 2151 |        Flop & Latch |
+| LUT4     | 1477 |                 LUT |
+| LUT5     | 1454 |                 LUT |
 | RAMD64E  | 1420 |  Distributed Memory |
-| LUT2     |  903 |                 LUT |
-| LUT3     |  671 |                 LUT |
-| MUXF7    |  577 |               MuxFx |
-| CARRY4   |  340 |          CarryLogic |
-| LUT1     |  209 |                 LUT |
+| LUT2     |  910 |                 LUT |
+| LUT3     |  696 |                 LUT |
+| MUXF7    |  578 |               MuxFx |
+| CARRY4   |  350 |          CarryLogic |
+| LUT1     |  244 |                 LUT |
+| FDPE     |   86 |        Flop & Latch |
 | DSP48E1  |   85 |    Block Arithmetic |
-| FDPE     |   81 |        Flop & Latch |
 | FDSE     |   80 |        Flop & Latch |
+| RAMD32   |   20 |  Distributed Memory |
 | RAMB36E1 |   16 |        Block Memory |
+| RAMS32   |    4 |  Distributed Memory |
 | IBUF     |    3 |                  IO |
 | OBUF     |    2 |                  IO |
 | MUXF8    |    1 |               MuxFx |
