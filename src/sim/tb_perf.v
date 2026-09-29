@@ -836,6 +836,18 @@ module tb_perf;
     check_words(32'h5000, 4, 32'hA000_0000);
     check_words(32'h6000, 4, 32'hA000_0000);
 
+    //P1L: 4KB long-burst (CTRL bit6: up to 256 beats in one burst)
+    axi_wr(CH0 + 32'h00, 32'h0000_0000);
+    axi_wr(CH0 + 32'h04, 32'h0000_7000);
+    axi_wr(CH0 + 32'h08, 32'd4096);
+    axi_wr(CH0 + 32'h0C, 32'h1 | 32'h2 | 32'h0C | 32'h10 | 32'h20 | 32'h40);
+    wait (dma_irq[0]);
+    @(posedge clk);
+    @(posedge clk);
+    $display("[P1] long-burst cycles=%0d eff=%0d MB/s (50MHz)", t_i0 - t_chw, 204800 / (t_i0 - t_chw));
+    clr_irq;
+    check_words(32'h7000, 4, 32'hA000_0000);
+
     $display("---- P1 done ----");
 
     //P2: full chain single block N=256
