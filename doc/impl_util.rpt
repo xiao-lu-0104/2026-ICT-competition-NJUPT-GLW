@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
 ------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2022.2 (win64) Build 3671981 Fri Oct 14 05:00:03 MDT 2022
-| Date         : Tue Sep 29 16:14:08 2026
+| Date         : Tue Sep 29 17:47:12 2026
 | Host         : LAPTOP-MM1041TQ running 64-bit major release  (build 9200)
 | Command      : report_utilization -file E:/ICT/doc/impl_util.rpt
 | Design       : soc_top
@@ -32,8 +32,8 @@ Table of Contents
 +----------------------------+------+-------+------------+-----------+-------+
 |          Site Type         | Used | Fixed | Prohibited | Available | Util% |
 +----------------------------+------+-------+------------+-----------+-------+
-| Slice LUTs                 | 8756 |     0 |          0 |     63400 | 13.81 |
-|   LUT as Logic             | 7280 |     0 |          0 |     63400 | 11.48 |
+| Slice LUTs                 | 8755 |     0 |          0 |     63400 | 13.81 |
+|   LUT as Logic             | 7279 |     0 |          0 |     63400 | 11.48 |
 |   LUT as Memory            | 1476 |     0 |          0 |     19000 |  7.77 |
 |     LUT as Distributed RAM | 1476 |     0 |            |           |       |
 |     LUT as Shift Register  |    0 |     0 |            |           |       |
@@ -58,8 +58,8 @@ Table of Contents
 | 0     |            _ |         Set |            - |
 | 0     |            _ |       Reset |            - |
 | 0     |          Yes |           - |            - |
-| 86    |          Yes |           - |          Set |
-| 2133  |          Yes |           - |        Reset |
+| 85    |          Yes |           - |          Set |
+| 2134  |          Yes |           - |        Reset |
 | 80    |          Yes |         Set |            - |
 | 3371  |          Yes |       Reset |            - |
 +-------+--------------+-------------+--------------+
@@ -71,13 +71,13 @@ Table of Contents
 +--------------------------------------------+------+-------+------------+-----------+-------+
 |                  Site Type                 | Used | Fixed | Prohibited | Available | Util% |
 +--------------------------------------------+------+-------+------------+-----------+-------+
-| Slice                                      | 3253 |     0 |          0 |     15850 | 20.52 |
+| Slice                                      | 3250 |     0 |          0 |     15850 | 20.50 |
 |   SLICEL                                   | 2219 |     0 |            |           |       |
-|   SLICEM                                   | 1034 |     0 |            |           |       |
-| LUT as Logic                               | 7280 |     0 |          0 |     63400 | 11.48 |
+|   SLICEM                                   | 1031 |     0 |            |           |       |
+| LUT as Logic                               | 7279 |     0 |          0 |     63400 | 11.48 |
 |   using O5 output only                     |    0 |       |            |           |       |
-|   using O6 output only                     | 6400 |       |            |           |       |
-|   using O5 and O6                          |  880 |       |            |           |       |
+|   using O6 output only                     | 6398 |       |            |           |       |
+|   using O5 and O6                          |  881 |       |            |           |       |
 | LUT as Memory                              | 1476 |     0 |          0 |     19000 |  7.77 |
 |   LUT as Distributed RAM                   | 1476 |     0 |            |           |       |
 |     using O5 output only                   |    0 |       |            |           |       |
@@ -85,10 +85,10 @@ Table of Contents
 |     using O5 and O6                        |   12 |       |            |           |       |
 |   LUT as Shift Register                    |    0 |     0 |            |           |       |
 | Slice Registers                            | 5670 |     0 |          0 |    126800 |  4.47 |
-|   Register driven from within the Slice    | 1257 |       |            |           |       |
-|   Register driven from outside the Slice   | 4413 |       |            |           |       |
-|     LUT in front of the register is unused | 2161 |       |            |           |       |
-|     LUT in front of the register is used   | 2252 |       |            |           |       |
+|   Register driven from within the Slice    | 1236 |       |            |           |       |
+|   Register driven from outside the Slice   | 4434 |       |            |           |       |
+|     LUT in front of the register is unused | 2187 |       |            |           |       |
+|     LUT in front of the register is used   | 2247 |       |            |           |       |
 | Unique Control Sets                        |  229 |       |          0 |     15850 |  1.44 |
 +--------------------------------------------+------+-------+------------+-----------+-------+
 * * Note: Available Control Sets calculated as Slice * 1, Review the Control Sets Report for more information regarding control sets.
@@ -188,7 +188,7 @@ Table of Contents
 +----------+------+---------------------+
 | LUT6     | 3400 |                 LUT |
 | FDRE     | 3371 |        Flop & Latch |
-| FDCE     | 2133 |        Flop & Latch |
+| FDCE     | 2134 |        Flop & Latch |
 | LUT4     | 1470 |                 LUT |
 | RAMD64E  | 1464 |  Distributed Memory |
 | LUT5     | 1448 |                 LUT |
@@ -197,7 +197,7 @@ Table of Contents
 | MUXF7    |  578 |               MuxFx |
 | CARRY4   |  350 |          CarryLogic |
 | LUT1     |  244 |                 LUT |
-| FDPE     |   86 |        Flop & Latch |
+| FDPE     |   85 |        Flop & Latch |
 | DSP48E1  |   85 |    Block Arithmetic |
 | FDSE     |   80 |        Flop & Latch |
 | RAMD32   |   20 |  Distributed Memory |

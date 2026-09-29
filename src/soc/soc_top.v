@@ -561,7 +561,7 @@ module soc_top(
   );
 
   uart #(
-    .CLK_FRE(50000000),
+    .CLK_FRE(65000000),  //115200 default -> DIV=564
     .BAUDRATE(115200)
   ) uart_inst0 (
     .clk(clk),

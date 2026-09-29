@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
 ------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2022.2 (win64) Build 3671981 Fri Oct 14 05:00:03 MDT 2022
-| Date         : Tue Sep 29 17:14:23 2026
+| Date         : Tue Sep 29 17:38:38 2026
 | Host         : LAPTOP-MM1041TQ running 64-bit major release  (build 9200)
 | Command      : report_utilization -file E:/ICT/doc/synth_util.rpt
 | Design       : soc_top
@@ -58,8 +58,8 @@ Warning! LUT value is adjusted to account for LUT combining.
 | 0     |            _ |         Set |            - |
 | 0     |            _ |       Reset |            - |
 | 0     |          Yes |           - |            - |
-| 86    |          Yes |           - |          Set |
-| 2133  |          Yes |           - |        Reset |
+| 85    |          Yes |           - |          Set |
+| 2134  |          Yes |           - |        Reset |
 | 80    |          Yes |         Set |            - |
 | 3371  |          Yes |       Reset |            - |
 +-------+--------------+-------------+--------------+
@@ -157,7 +157,7 @@ Warning! LUT value is adjusted to account for LUT combining.
 +----------+------+---------------------+
 | LUT6     | 3400 |                 LUT |
 | FDRE     | 3371 |        Flop & Latch |
-| FDCE     | 2133 |        Flop & Latch |
+| FDCE     | 2134 |        Flop & Latch |
 | LUT4     | 1470 |                 LUT |
 | RAMD64E  | 1464 |  Distributed Memory |
 | LUT5     | 1448 |                 LUT |
@@ -166,7 +166,7 @@ Warning! LUT value is adjusted to account for LUT combining.
 | MUXF7    |  578 |               MuxFx |
 | CARRY4   |  350 |          CarryLogic |
 | LUT1     |  262 |                 LUT |
-| FDPE     |   86 |        Flop & Latch |
+| FDPE     |   85 |        Flop & Latch |
 | DSP48E1  |   85 |    Block Arithmetic |
 | FDSE     |   80 |        Flop & Latch |
 | RAMD32   |   20 |  Distributed Memory |

@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-module uart #( parameter CLK_FRE = 50_000_000, parameter BAUDRATE = 115200)(
+module uart #( parameter CLK_FRE = 65_000_000, parameter BAUDRATE = 115200)(
   input clk,
   input reset_n,
 

@@ -13,7 +13,7 @@ module tb_soc_top;
     reset_n = 1;
   end
 
-  always #10 clk = ~clk;
+  always #7.6925 clk = ~clk;
 
   reg rxd_pc;
   wire txd_pc;
