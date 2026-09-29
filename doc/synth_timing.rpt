@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
 ------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2022.2 (win64) Build 3671981 Fri Oct 14 05:00:03 MDT 2022
-| Date         : Tue Sep 29 16:07:03 2026
+| Date         : Tue Sep 29 17:14:32 2026
 | Host         : LAPTOP-MM1041TQ running 64-bit major release  (build 9200)
 | Command      : report_timing_summary -file E:/ICT/doc/synth_timing.rpt
 | Design       : soc_top
@@ -136,7 +136,7 @@ Table of Contents
 
     WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
     -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-      5.596        0.000                      0                33227        0.035        0.000                      0                33227        8.870        0.000                       0                  7273  
+      0.981        0.000                      0                33227        0.035        0.000                      0                33227        6.562        0.000                       0                  7273  
 
 
 All user specified timing constraints are met.
@@ -149,7 +149,7 @@ All user specified timing constraints are met.
 
 Clock  Waveform(ns)       Period(ns)      Frequency(MHz)
 -----  ------------       ----------      --------------
-clk    {0.000 10.000}     20.000          50.000          
+clk    {0.000 7.692}      15.385          64.998          
 
 
 ------------------------------------------------------------------------------------------------
@@ -159,7 +159,7 @@ clk    {0.000 10.000}     20.000          50.000
 
 Clock             WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
 -----             -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-clk                 5.596        0.000                      0                33227        0.035        0.000                      0                33227        8.870        0.000                       0                  7273  
+clk                 0.981        0.000                      0                33227        0.035        0.000                      0                33227        6.562        0.000                       0                  7273  
 
 
 ------------------------------------------------------------------------------------------------
@@ -190,26 +190,26 @@ Path Group    From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing 
 From Clock:  clk
   To Clock:  clk
 
-Setup :            0  Failing Endpoints,  Worst Slack        5.596ns,  Total Violation        0.000ns
+Setup :            0  Failing Endpoints,  Worst Slack        0.981ns,  Total Violation        0.000ns
 Hold  :            0  Failing Endpoints,  Worst Slack        0.035ns,  Total Violation        0.000ns
-PW    :            0  Failing Endpoints,  Worst Slack        8.870ns,  Total Violation        0.000ns
+PW    :            0  Failing Endpoints,  Worst Slack        6.562ns,  Total Violation        0.000ns
 ---------------------------------------------------------------------------------------------------
 
 
 Max Delay Paths
 --------------------------------------------------------------------------------------
-Slack (MET) :             5.596ns  (required time - arrival time)
+Slack (MET) :             0.981ns  (required time - arrival time)
   Source:                 m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/M6kax6_reg/C
-                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@10.000ns period=20.000ns})
+                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@7.693ns period=15.385ns})
   Destination:            m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_reg/D
-                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@10.000ns period=20.000ns})
+                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@7.693ns period=15.385ns})
   Path Group:             clk
   Path Type:              Setup (Max at Slow Process Corner)
-  Requirement:            20.000ns  (clk rise@20.000ns - clk rise@0.000ns)
+  Requirement:            15.385ns  (clk rise@15.385ns - clk rise@0.000ns)
   Data Path Delay:        14.267ns  (logic 7.374ns (51.686%)  route 6.893ns (48.314%))
   Logic Levels:           17  (CARRY4=2 DSP48E1=2 LUT2=2 LUT4=2 LUT5=1 LUT6=8)
   Clock Path Skew:        -0.145ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    1.872ns = ( 21.872 - 20.000 ) 
+    Destination Clock Delay (DCD):    1.872ns = ( 17.257 - 15.385 ) 
     Source Clock Delay      (SCD):    2.184ns
     Clock Pessimism Removal (CPR):    0.167ns
   Clock Uncertainty:      0.035ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE
@@ -272,22 +272,22 @@ Slack (MET) :             5.596ns  (required time - arrival time)
                          FDRE                                         r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_reg/D
   -------------------------------------------------------------------    -------------------
 
-                         (clock clk rise edge)       20.000    20.000 r  
-                                                      0.000    20.000 r  clk (IN)
-                         net (fo=0)                   0.000    20.000    clk
-                         IBUF (Prop_ibuf_I_O)         0.741    20.741 r  clk_IBUF_inst/O
-                         net (fo=1, unplaced)         0.615    21.356    clk_IBUF
-                         BUFG (Prop_bufg_I_O)         0.077    21.433 r  clk_IBUF_BUFG_inst/O
-                         net (fo=7272, unplaced)      0.439    21.872    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk_IBUF_BUFG
+                         (clock clk rise edge)       15.385    15.385 r  
+                                                      0.000    15.385 r  clk (IN)
+                         net (fo=0)                   0.000    15.385    clk
+                         IBUF (Prop_ibuf_I_O)         0.741    16.126 r  clk_IBUF_inst/O
+                         net (fo=1, unplaced)         0.615    16.741    clk_IBUF
+                         BUFG (Prop_bufg_I_O)         0.077    16.818 r  clk_IBUF_BUFG_inst/O
+                         net (fo=7272, unplaced)      0.439    17.257    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk_IBUF_BUFG
                          FDRE                                         r  m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_reg/C
-                         clock pessimism              0.167    22.039    
-                         clock uncertainty           -0.035    22.004    
-                         FDRE (Setup_fdre_C_D)        0.043    22.047    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_reg
+                         clock pessimism              0.167    17.424    
+                         clock uncertainty           -0.035    17.389    
+                         FDRE (Setup_fdre_C_D)        0.043    17.432    m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_reg
   -------------------------------------------------------------------
-                         required time                         22.047    
+                         required time                         17.432    
                          arrival time                         -16.451    
   -------------------------------------------------------------------
-                         slack                                  5.596    
+                         slack                                  0.981    
 
 
 
@@ -297,9 +297,9 @@ Min Delay Paths
 --------------------------------------------------------------------------------------
 Slack (MET) :             0.035ns  (arrival time - required time)
   Source:                 uart_inst0/rx_sh_reg[0]/C
-                            (rising edge-triggered cell FDCE clocked by clk  {rise@0.000ns fall@10.000ns period=20.000ns})
+                            (rising edge-triggered cell FDCE clocked by clk  {rise@0.000ns fall@7.693ns period=15.385ns})
   Destination:            uart_inst0/rx_mem_reg_0_15_0_5/RAMA/I
-                            (rising edge-triggered cell RAMD32 clocked by clk  {rise@0.000ns fall@10.000ns period=20.000ns})
+                            (rising edge-triggered cell RAMD32 clocked by clk  {rise@0.000ns fall@7.693ns period=15.385ns})
   Path Group:             clk
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (clk rise@0.000ns - clk rise@0.000ns)
@@ -350,14 +350,14 @@ Slack (MET) :             0.035ns  (arrival time - required time)
 Pulse Width Checks
 --------------------------------------------------------------------------------------
 Clock Name:         clk
-Waveform(ns):       { 0.000 10.000 }
-Period(ns):         20.000
+Waveform(ns):       { 0.000 7.693 }
+Period(ns):         15.385
 Sources:            { clk }
 
 Check Type        Corner  Lib Pin      Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location  Pin
-Min Period        n/a     DSP48E1/CLK  n/a            2.852         20.000      17.148               fir_wrap_inst0/u_fir/g_core_dual.u_fixed_core/g_lane[0].u_madd_a/g_dsp.u_dsp/CLK
-Low Pulse Width   Slow    RAMD64E/CLK  n/a            1.130         10.000      8.870                dma6_inst0/e_buf_reg_0_63_0_2/RAMA/CLK
-High Pulse Width  Slow    RAMD64E/CLK  n/a            1.130         10.000      8.870                dma6_inst0/e_buf_reg_0_63_0_2/RAMA/CLK
+Min Period        n/a     DSP48E1/CLK  n/a            2.852         15.385      12.533               fir_wrap_inst0/u_fir/g_core_dual.u_fixed_core/g_lane[0].u_madd_a/g_dsp.u_dsp/CLK
+Low Pulse Width   Slow    RAMD64E/CLK  n/a            1.130         7.692       6.562                dma6_inst0/e_buf_reg_0_63_0_2/RAMA/CLK
+High Pulse Width  Slow    RAMD64E/CLK  n/a            1.130         7.693       6.563                dma6_inst0/e_buf_reg_0_63_0_2/RAMA/CLK
 
 
 
