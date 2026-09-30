@@ -349,9 +349,9 @@ module filt_fir_fixed_core #(
     end
 
     fixed_round_shift_saturate #(
-        .IN_WIDTH(LP_CASCADE_WIDTH),
-        .OUT_WIDTH(P_OUTPUT_WIDTH),
-        .SHIFT(LP_OUTPUT_SHIFT)
+        .P_IN_WIDTH(LP_CASCADE_WIDTH),
+        .P_OUT_WIDTH(P_OUTPUT_WIDTH),
+        .P_SHIFT(LP_OUTPUT_SHIFT)
     ) u_saturate (
         .iw_din(w_accum),
         .ow_dout(w_saturated_data)

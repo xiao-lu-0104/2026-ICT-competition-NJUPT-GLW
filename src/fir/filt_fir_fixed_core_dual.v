@@ -317,18 +317,18 @@ module filt_fir_fixed_core_dual #(
     end
 
     fixed_round_shift_saturate #(
-        .IN_WIDTH(LP_CASCADE_WIDTH),
-        .OUT_WIDTH(P_OUTPUT_WIDTH),
-        .SHIFT(LP_OUTPUT_SHIFT)
+        .P_IN_WIDTH(LP_CASCADE_WIDTH),
+        .P_OUT_WIDTH(P_OUTPUT_WIDTH),
+        .P_SHIFT(LP_OUTPUT_SHIFT)
     ) u_saturate_even (
         .iw_din(r_accum_a),
         .ow_dout(w_saturated_even)
     );
 
     fixed_round_shift_saturate #(
-        .IN_WIDTH(LP_CASCADE_WIDTH),
-        .OUT_WIDTH(P_OUTPUT_WIDTH),
-        .SHIFT(LP_OUTPUT_SHIFT)
+        .P_IN_WIDTH(LP_CASCADE_WIDTH),
+        .P_OUT_WIDTH(P_OUTPUT_WIDTH),
+        .P_SHIFT(LP_OUTPUT_SHIFT)
     ) u_saturate_odd (
         .iw_din(r_accum_b),
         .ow_dout(w_saturated_odd)

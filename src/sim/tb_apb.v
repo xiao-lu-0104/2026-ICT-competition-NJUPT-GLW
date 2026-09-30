@@ -333,17 +333,17 @@ module tb_apb;
 endmodule
 
 module apb_stub(
-  input clk,
-  input reset_n,
-  input psel,
-  input penable,
-  input pwrite,
-  input [15:0]paddr,
-  input [31:0]pwdata,
-  input [3:0]pstrb,
-  output [31:0]prdata,
-  output pready,
-  output pslverr
+  input   wire        clk,
+  input   wire        reset_n,
+  input   wire        psel,
+  input   wire        penable,
+  input   wire        pwrite,
+  input   wire [15:0] paddr,
+  input   wire [31:0] pwdata,
+  input   wire [3:0]  pstrb,
+  output  wire [31:0] prdata,
+  output  wire        pready,
+  output  wire        pslverr
 );
 
   reg [31:0]amem [0:3];

@@ -344,8 +344,8 @@ module tb_crossbar;
   );
 
   ax_stub #(
-    .B_DLY(4),
-    .R_DLY(2)
+    .P_B_DLY(4),
+    .P_R_DLY(2)
   ) sl_fir (
     .clk(clk),
     .reset_n(reset_n),
@@ -381,8 +381,8 @@ module tb_crossbar;
   );
 
   ax_stub #(
-    .B_DLY(0),
-    .R_DLY(0)
+    .P_B_DLY(0),
+    .P_R_DLY(0)
   ) sl_dma (
     .clk(clk),
     .reset_n(reset_n),
@@ -418,7 +418,7 @@ module tb_crossbar;
   );
 
   ax_stub #(
-    .ERR(1)
+    .P_ERR(1)
   ) sl_def (
     .clk(clk),
     .reset_n(reset_n),
@@ -823,8 +823,8 @@ module tb_crossbar;
       errs = errs + 1;
       $display("  [FAIL] c6 decerr rresp=%b ar=%h", s0_rresp_r, sl_def.ar_a);
     end
-    w0(32'h4000_2000, 8'd0, 32'h55);
-    if (s0_bresp_r !== 2'b11 || sl_def.aw_a !== 32'h4000_2000) begin
+    w0(32'h6000_0000, 8'd0, 32'h55);
+    if (s0_bresp_r !== 2'b11 || sl_def.aw_a !== 32'h6000_0000) begin
       errs = errs + 1;
       $display("  [FAIL] c6 err bresp=%b aw=%h", s0_bresp_r, sl_def.aw_a);
     end
@@ -843,41 +843,41 @@ module tb_crossbar;
 endmodule
 
 module ax_stub #(
-  parameter B_DLY = 0,
-  parameter R_DLY = 0,
-  parameter ERR = 0
-)(
-  input clk,
-  input reset_n,
-  input s_awid,
-  input [31:0]s_awaddr,
-  input [7:0]s_awlen,
-  input [2:0]s_awsize,
-  input [1:0]s_awburst,
-  input s_awvalid,
-  output s_awready,
-  input [31:0]s_wdata,
-  input [3:0]s_wstrb,
-  input s_wlast,
-  input s_wvalid,
-  output s_wready,
-  output s_bid,
-  output [1:0]s_bresp,
-  output s_bvalid,
-  input s_bready,
-  input s_arid,
-  input [31:0]s_araddr,
-  input [7:0]s_arlen,
-  input [2:0]s_arsize,
-  input [1:0]s_arburst,
-  input s_arvalid,
-  output s_arready,
-  output s_rid,
-  output [31:0]s_rdata,
-  output [1:0]s_rresp,
-  output s_rlast,
-  output s_rvalid,
-  input s_rready
+  parameter   integer P_B_DLY = 0,
+  parameter   integer P_R_DLY = 0,
+  parameter   integer P_ERR   = 0
+) (
+  input   wire        clk,
+  input   wire        reset_n,
+  input   wire        s_awid,
+  input   wire [31:0] s_awaddr,
+  input   wire [7:0]  s_awlen,
+  input   wire [2:0]  s_awsize,
+  input   wire [1:0]  s_awburst,
+  input   wire        s_awvalid,
+  output  wire        s_awready,
+  input   wire [31:0] s_wdata,
+  input   wire [3:0]  s_wstrb,
+  input   wire        s_wlast,
+  input   wire        s_wvalid,
+  output  wire        s_wready,
+  output  wire        s_bid,
+  output  wire [1:0]  s_bresp,
+  output  wire        s_bvalid,
+  input   wire        s_bready,
+  input   wire        s_arid,
+  input   wire [31:0] s_araddr,
+  input   wire [7:0]  s_arlen,
+  input   wire [2:0]  s_arsize,
+  input   wire [1:0]  s_arburst,
+  input   wire        s_arvalid,
+  output  wire        s_arready,
+  output  wire        s_rid,
+  output  wire [31:0] s_rdata,
+  output  wire [1:0]  s_rresp,
+  output  wire        s_rlast,
+  output  wire        s_rvalid,
+  input   wire        s_rready
 );
 
   reg [31:0]mem [0:255];
@@ -896,7 +896,7 @@ module ax_stub #(
   assign s_awready = (wst == 2'd0);
   assign s_wready = (wst == 2'd1);
   assign s_bid = bid_r;
-  assign s_bresp = ERR ? 2'b11 : 2'b00;
+  assign s_bresp = P_ERR ? 2'b11 : 2'b00;
   assign s_bvalid = (wst == 2'd3);
 
   reg [31:0]aw_a, prev_aw_a;
@@ -936,7 +936,7 @@ module ax_stub #(
             if (s_wstrb[3]) mem[waddr[9:2]][31:24] <= s_wdata[31:24];
             waddr <= waddr + 32'd4;
             if (s_wlast) begin
-              bcnt <= B_DLY;
+              bcnt <= P_B_DLY;
               wst <= 2'd2;
             end
           end
@@ -968,7 +968,7 @@ module ax_stub #(
   assign s_rvalid = (rst == 2'd2);
   assign s_rid = rid_r;
   assign s_rdata = mem[raddr[9:2]];
-  assign s_rresp = ERR ? 2'b11 : 2'b00;
+  assign s_rresp = P_ERR ? 2'b11 : 2'b00;
   assign s_rlast = (rst == 2'd2) && (rleft == 8'd0);
 
   reg [31:0]ar_a, prev_ar_a;
@@ -999,7 +999,7 @@ module ax_stub #(
             ar_a <= s_araddr;
             prev_ar_t <= ar_t;
             ar_t <= $time;
-            rcnt <= R_DLY;
+            rcnt <= P_R_DLY;
             rst <= 2'd1;
           end
         end
