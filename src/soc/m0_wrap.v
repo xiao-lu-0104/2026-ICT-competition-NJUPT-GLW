@@ -1,21 +1,21 @@
 module m0_wrap(
-  input clk,
-  input reset_n,
+  input   wire        clk,
+  input   wire        reset_n,
 
-  input [31:0] hrdata,
-  input hready,
-  input hresp,
-  output [31:0] haddr,
-  output [1:0] htrans,
-  output [2:0] hsize,
-  output [2:0] hburst,
-  output [3:0] hprot,
-  output hwrite,
-  output [31:0] hwdata,
-  output hmastlock,
+  input   wire [31:0] hrdata,
+  input   wire        hready,
+  input   wire        hresp,
+  output  wire [31:0] haddr,
+  output  wire [1:0]  htrans,
+  output  wire [2:0]  hsize,
+  output  wire [2:0]  hburst,
+  output  wire [3:0]  hprot,
+  output  wire        hwrite,
+  output  wire [31:0] hwdata,
+  output  wire        hmastlock,
 
-  input [31:0] irq,
-  output lockup
+  input   wire [31:0] irq,
+  output  wire        lockup
 );
 
 CORTEXM0INTEGRATION CORTEXM0INTEGRATION_inst0(

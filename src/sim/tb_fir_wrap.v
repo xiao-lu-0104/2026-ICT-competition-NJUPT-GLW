@@ -49,7 +49,7 @@ module tb_fir_wrap;
   integer done_cnt;
 
   fir_wrap #(
-    .IDW(1),
+    .P_IDW(1),
     .P_TAPS(82),
     .P_INPUT_SAMPLE_RATE_HZ(25_000_000),
     .P_DATA_FRAC_BITS(0),

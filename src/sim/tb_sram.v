@@ -50,8 +50,8 @@ module tb_sram;
   integer done;
 
   axi_sram_ctrl #(
-    .IDW(1),
-    .SIZE(16384)
+    .P_IDW(1),
+    .P_SIZE(16384)
   ) dut (
     .clk(clk),
     .reset_n(reset_n),

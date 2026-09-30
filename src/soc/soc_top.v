@@ -1,12 +1,12 @@
 `timescale 1ns/1ps
 module soc_top(
-  input clk,
-  input reset_n,
+  input   wire  clk,
+  input   wire  reset_n,
 
-  input uart_rxd,
-  output uart_txd,
+  input   wire  uart_rxd,
+  output  wire  uart_txd,
 
-  output lockup
+  output  wire  lockup
 );
 
   //ahb side
@@ -145,7 +145,7 @@ module soc_top(
   );
 
   ahb2axi #(
-    .IDW(1)
+    .P_IDW(1)
   ) ahb2axi_inst0 (
     .clk(clk),
     .reset_n(reset_n),
@@ -189,7 +189,7 @@ module soc_top(
   );
 
   axi_crossbar #(
-    .IDW(1)
+    .P_IDW(1)
   ) axi_crossbar_inst0 (
     .clk(clk),
     .reset_n(reset_n),
@@ -370,8 +370,8 @@ module soc_top(
   );
 
   axi_sram_ctrl #(
-    .IDW(1),
-    .SIZE(16384)
+    .P_IDW(1),
+    .P_SIZE(16384)
   ) axi_sram_ctrl_inst0 (
     .clk(clk),
     .reset_n(reset_n),
@@ -407,7 +407,7 @@ module soc_top(
   );
 
   fir_wrap #(
-    .IDW(1),
+    .P_IDW(1),
     .P_TAPS(82),
     .P_INPUT_SAMPLE_RATE_HZ(50_000_000),
     .P_DATA_FRAC_BITS(15),
@@ -449,7 +449,7 @@ module soc_top(
   );
 
   dma6 #(
-    .IDW(1)
+    .P_IDW(1)
   ) dma6_inst0 (
     .clk(clk),
     .reset_n(reset_n),
@@ -516,7 +516,7 @@ module soc_top(
   );
 
   axi2apb #(
-    .IDW(1)
+    .P_IDW(1)
   ) axi2apb_inst0 (
     .clk(clk),
     .reset_n(reset_n),
@@ -561,8 +561,8 @@ module soc_top(
   );
 
   uart #(
-    .CLK_FRE(65000000),  //115200 default -> DIV=564
-    .BAUDRATE(115200)
+    .P_CLK_FRE(65000000),  //115200 default -> DIV=564
+    .P_BAUDRATE(115200)
   ) uart_inst0 (
     .clk(clk),
     .reset_n(reset_n),

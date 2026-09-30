@@ -60,7 +60,7 @@ module tb_apb;
   integer done;
 
   axi2apb #(
-    .IDW(1)
+    .P_IDW(1)
   ) dut (
     .clk(clk),
     .reset_n(reset_n),

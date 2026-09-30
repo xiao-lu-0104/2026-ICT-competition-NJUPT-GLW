@@ -51,7 +51,7 @@ module tb_fir_pack;
   wire o_done;
 
   fir_wrap #(
-    .IDW(1),
+    .P_IDW(1),
     .P_TAPS(82),
     .P_INPUT_SAMPLE_RATE_HZ(50_000_000),
     .P_DATA_FRAC_BITS(15),

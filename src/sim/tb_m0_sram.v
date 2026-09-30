@@ -86,7 +86,7 @@ module tb_m0_sram;
   );
 
   ahb2axi #(
-    .IDW(1)
+    .P_IDW(1)
   ) ahb2axi_inst0 (
     .clk(clk),
     .reset_n(reset_n),
@@ -130,7 +130,7 @@ module tb_m0_sram;
   );
 
   axi_crossbar #(
-    .IDW(1)
+    .P_IDW(1)
   ) axi_crossbar_inst0 (
     .clk(clk),
     .reset_n(reset_n),
@@ -246,8 +246,8 @@ module tb_m0_sram;
   );
 
   axi_sram_ctrl #(
-    .IDW(1),
-    .SIZE(16384)
+    .P_IDW(1),
+    .P_SIZE(16384)
   ) axi_sram_ctrl_inst0 (
     .clk(clk),
     .reset_n(reset_n),

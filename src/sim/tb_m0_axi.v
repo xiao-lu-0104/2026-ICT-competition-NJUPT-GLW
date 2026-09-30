@@ -72,7 +72,7 @@ module tb_m0_axi;
     .lockup(lockup)
   );
 
-  ahb2axi #(.IDW(1)) ahb2axi_inst0 (
+  ahb2axi #(.P_IDW(1)) ahb2axi_inst0 (
     .clk(clk),
     .reset_n(reset_n),
     .haddr(haddr),

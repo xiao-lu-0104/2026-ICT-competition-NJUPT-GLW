@@ -1,71 +1,73 @@
 `timescale 1ns/1ps
-module dma6 #( parameter IDW = 1)(
-  input clk,
-  input reset_n,
-  input ext_trig,
-  output [5:0]irq,
+module dma6 #(
+  parameter   integer P_IDW = 1
+) (
+  input   wire             clk,
+  input   wire             reset_n,
+  input   wire             ext_trig,
+  output  wire [5:0]       irq,
 
-  input [IDW-1:0]s_awid,
-  input [31:0]s_awaddr,
-  input [7:0]s_awlen,
-  input [2:0]s_awsize,
-  input [1:0]s_awburst,
-  input s_awvalid,
-  output s_awready,
-  input [31:0]s_wdata,
-  input [3:0]s_wstrb,
-  input s_wlast,
-  input s_wvalid,
-  output s_wready,
-  output [IDW-1:0]s_bid,
-  output [1:0]s_bresp,
-  output s_bvalid,
-  input s_bready,
+  input   wire [P_IDW-1:0] s_awid,
+  input   wire [31:0]      s_awaddr,
+  input   wire [7:0]       s_awlen,
+  input   wire [2:0]       s_awsize,
+  input   wire [1:0]       s_awburst,
+  input   wire             s_awvalid,
+  output  wire             s_awready,
+  input   wire [31:0]      s_wdata,
+  input   wire [3:0]       s_wstrb,
+  input   wire             s_wlast,
+  input   wire             s_wvalid,
+  output  wire             s_wready,
+  output  wire [P_IDW-1:0] s_bid,
+  output  wire [1:0]       s_bresp,
+  output  wire             s_bvalid,
+  input   wire             s_bready,
 
-  input [IDW-1:0]s_arid,
-  input [31:0]s_araddr,
-  input [7:0]s_arlen,
-  input [2:0]s_arsize,
-  input [1:0]s_arburst,
-  input s_arvalid,
-  output s_arready,
-  output [IDW-1:0]s_rid,
-  output [31:0]s_rdata,
-  output [1:0]s_rresp,
-  output s_rlast,
-  output s_rvalid,
-  input s_rready,
+  input   wire [P_IDW-1:0] s_arid,
+  input   wire [31:0]      s_araddr,
+  input   wire [7:0]       s_arlen,
+  input   wire [2:0]       s_arsize,
+  input   wire [1:0]       s_arburst,
+  input   wire             s_arvalid,
+  output  wire             s_arready,
+  output  wire [P_IDW-1:0] s_rid,
+  output  wire [31:0]      s_rdata,
+  output  wire [1:0]       s_rresp,
+  output  wire             s_rlast,
+  output  wire             s_rvalid,
+  input   wire             s_rready,
 
-  output [IDW-1:0]m_awid,
-  output [31:0]m_awaddr,
-  output [7:0]m_awlen,
-  output [2:0]m_awsize,
-  output [1:0]m_awburst,
-  output m_awvalid,
-  input m_awready,
-  output [31:0]m_wdata,
-  output [3:0]m_wstrb,
-  output m_wlast,
-  output m_wvalid,
-  input m_wready,
-  input [IDW-1:0]m_bid,
-  input [1:0]m_bresp,
-  input m_bvalid,
-  output m_bready,
+  output  wire [P_IDW-1:0] m_awid,
+  output  wire [31:0]      m_awaddr,
+  output  wire [7:0]       m_awlen,
+  output  wire [2:0]       m_awsize,
+  output  wire [1:0]       m_awburst,
+  output  wire             m_awvalid,
+  input   wire             m_awready,
+  output  wire [31:0]      m_wdata,
+  output  wire [3:0]       m_wstrb,
+  output  wire             m_wlast,
+  output  wire             m_wvalid,
+  input   wire             m_wready,
+  input   wire [P_IDW-1:0] m_bid,
+  input   wire [1:0]       m_bresp,
+  input   wire             m_bvalid,
+  output  wire             m_bready,
 
-  output [IDW-1:0]m_arid,
-  output [31:0]m_araddr,
-  output [7:0]m_arlen,
-  output [2:0]m_arsize,
-  output [1:0]m_arburst,
-  output m_arvalid,
-  input m_arready,
-  input [IDW-1:0]m_rid,
-  input [31:0]m_rdata,
-  input [1:0]m_rresp,
-  input m_rlast,
-  input m_rvalid,
-  output m_rready
+  output  wire [P_IDW-1:0] m_arid,
+  output  wire [31:0]      m_araddr,
+  output  wire [7:0]       m_arlen,
+  output  wire [2:0]       m_arsize,
+  output  wire [1:0]       m_arburst,
+  output  wire             m_arvalid,
+  input   wire             m_arready,
+  input   wire [P_IDW-1:0] m_rid,
+  input   wire [31:0]      m_rdata,
+  input   wire [1:0]       m_rresp,
+  input   wire             m_rlast,
+  input   wire             m_rvalid,
+  output  wire             m_rready
 );
 
   localparam [31:0] VER=32'h0001_0006;
@@ -185,7 +187,7 @@ module dma6 #( parameter IDW = 1)(
   wire [5:0]lvl = rp - wp; //queued words
   wire [8:0]w_need = (e_wb > 9'd16) ? 9'd16 : e_wb; //pre-fill before AW
 
-  assign m_arid = {IDW{1'b0}};
+  assign m_arid = {P_IDW{1'b0}};
   assign m_araddr = e_rsrc;
   assign m_arlen = (e_rb - 9'd1);
   assign m_arsize = 3'b010;
@@ -193,7 +195,7 @@ module dma6 #( parameter IDW = 1)(
   assign m_arvalid = (rd_st == R_AR);
   assign m_rready = (rd_st == R_DAT) && (lvl != 6'd63);
 
-  assign m_awid = {IDW{1'b1}};
+  assign m_awid = {P_IDW{1'b1}};
   assign m_awaddr = e_wdst;
   assign m_awlen = (e_wb - 9'd1);
   assign m_awsize = 3'b010;
@@ -208,12 +210,12 @@ module dma6 #( parameter IDW = 1)(
   //slave
   assign s_awready = !sw_active;
   assign s_wready = sw_active;
-  assign s_bid = {IDW{1'b0}};
+  assign s_bid = {P_IDW{1'b0}};
   assign s_bresp = b_resp_r;
   assign s_bvalid = b_valid;
 
   assign s_arready = !sr_active;
-  assign s_rid = {IDW{1'b0}};
+  assign s_rid = {P_IDW{1'b0}};
   assign s_rvalid = sr_active;
   assign s_rdata = rd_mux;
   assign s_rresp = sr_bad ? 2'b10 : 2'b00;

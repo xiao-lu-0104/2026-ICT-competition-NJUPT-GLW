@@ -1,50 +1,52 @@
 `timescale 1ns/1ps
-module ahb2axi #( parameter IDW = 1)(
-  input clk,
-  input reset_n,
+module ahb2axi #(
+  parameter   integer P_IDW = 1
+) (
+  input   wire             clk,
+  input   wire             reset_n,
 
-  input [31:0]haddr,
-  input [1:0]htrans,
-  input [2:0]hsize,
-  input hwrite,
-  input [31:0]hwdata,
-  output [31:0]hrdata,
-  output hreadyout,
-  output hresp,
+  input   wire [31:0]      haddr,
+  input   wire [1:0]       htrans,
+  input   wire [2:0]       hsize,
+  input   wire             hwrite,
+  input   wire [31:0]      hwdata,
+  output  wire [31:0]      hrdata,
+  output  wire             hreadyout,
+  output  wire             hresp,
 
-  input awready,
-  output [IDW-1:0]awid,
-  output [31:0]awaddr,
-  output [7:0]awlen,
-  output [2:0]awsize,
-  output [1:0]awburst,
-  output awvalid,
+  input   wire             awready,
+  output  wire [P_IDW-1:0] awid,
+  output  wire [31:0]      awaddr,
+  output  wire [7:0]       awlen,
+  output  wire [2:0]       awsize,
+  output  wire [1:0]       awburst,
+  output  wire             awvalid,
 
-  input wready,
-  output [31:0]wdata,
-  output [3:0]wstrb,
-  output wlast,
-  output wvalid,
+  input   wire             wready,
+  output  wire [31:0]      wdata,
+  output  wire [3:0]       wstrb,
+  output  wire             wlast,
+  output  wire             wvalid,
 
-  input [IDW-1:0]bid,
-  input [1:0]bresp,
-  input bvalid,
-  output bready,
+  input   wire [P_IDW-1:0] bid,
+  input   wire [1:0]       bresp,
+  input   wire             bvalid,
+  output  wire             bready,
 
-  output [IDW-1:0]arid,
-  output [31:0]araddr,
-  output [7:0]arlen,
-  output [2:0]arsize,
-  output [1:0]arburst,
-  output arvalid,
-  input arready,
+  output  wire [P_IDW-1:0] arid,
+  output  wire [31:0]      araddr,
+  output  wire [7:0]       arlen,
+  output  wire [2:0]       arsize,
+  output  wire [1:0]       arburst,
+  output  wire             arvalid,
+  input   wire             arready,
 
-  input [IDW-1:0]rid,
-  input [31:0]rdata,
-  input [1:0]rresp,
-  input rlast,
-  input rvalid,
-  output rready
+  input   wire [P_IDW-1:0] rid,
+  input   wire [31:0]      rdata,
+  input   wire [1:0]       rresp,
+  input   wire             rlast,
+  input   wire             rvalid,
+  output  wire             rready
 );
 
   localparam [2:0] R_IDLE=3'd0, R_AR=3'd1, R_DATA=3'd2, R_OK=3'd3, R_ERR1=3'd4, R_ERR2=3'd5;
@@ -179,7 +181,7 @@ module ahb2axi #( parameter IDW = 1)(
 
   //output
   assign arvalid = (r_state == R_AR);
-  assign arid = {IDW{1'b0}};
+  assign arid = {P_IDW{1'b0}};
   assign araddr = r_addr;
   assign arlen = 8'h00;
   assign arsize = r_size;
@@ -188,7 +190,7 @@ module ahb2axi #( parameter IDW = 1)(
 
     //write
   assign awvalid = (w_state == W_DATA) && !aw_q;
-  assign awid = {IDW{1'b0}};
+  assign awid = {P_IDW{1'b0}};
   assign awaddr = w_addr;
   assign awlen = 8'h00;
   assign awsize = w_size;

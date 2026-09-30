@@ -126,7 +126,7 @@ module tb_crossbar;
   integer done0, done1;
 
   axi_crossbar #(
-    .IDW(1)
+    .P_IDW(1)
   ) dut (
     .clk(clk),
     .reset_n(reset_n),
@@ -307,8 +307,8 @@ module tb_crossbar;
   );
 
   axi_ram #(
-    .IDW(1),
-    .SIZE(16384)
+    .P_IDW(1),
+    .P_SIZE(16384)
   ) sl_ram (
     .clk(clk),
     .reset_n(reset_n),

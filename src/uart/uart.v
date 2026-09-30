@@ -1,26 +1,29 @@
 `timescale 1ns/1ps
-module uart #( parameter CLK_FRE = 65_000_000, parameter BAUDRATE = 115200)(
-  input clk,
-  input reset_n,
+module uart #(
+  parameter   integer P_CLK_FRE  = 65_000_000,
+  parameter   integer P_BAUDRATE = 115200
+) (
+  input   wire        clk,
+  input   wire        reset_n,
 
   //apb
-  input psel,
-  input penable,
-  input pwrite,
-  input [15:0]paddr,
-  input [31:0]pwdata,
-  input [3:0]pstrb,
-  output [31:0]prdata,
-  output pready,
-  output pslverr,
+  input   wire        psel,
+  input   wire        penable,
+  input   wire        pwrite,
+  input   wire [15:0] paddr,
+  input   wire [31:0] pwdata,
+  input   wire [3:0]  pstrb,
+  output  wire [31:0] prdata,
+  output  wire        pready,
+  output  wire        pslverr,
 
   //uart
-  input rxd,
-  output txd,
-  output irq
+  input   wire        rxd,
+  output  wire        txd,
+  output  wire        irq
 );
 
-  localparam DEF_DIV = CLK_FRE/BAUDRATE;
+  localparam DEF_DIV = P_CLK_FRE/P_BAUDRATE;
   localparam [1:0] RX_IDLE=2'd0, RX_START=2'd1, RX_DATA=2'd2, RX_STOP=2'd3;
 
   wire tx_start = psel && penable && pwrite && (paddr[3:2] == 2'd0);

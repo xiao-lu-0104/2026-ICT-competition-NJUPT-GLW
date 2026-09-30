@@ -30,8 +30,8 @@ module tb_uart;
   integer tb_bit; //bit period in ns (8680 @115200, 1000 @1Mbps)
 
   uart #(
-    .CLK_FRE(65000000),
-    .BAUDRATE(115200)
+    .P_CLK_FRE(65000000),
+    .P_BAUDRATE(115200)
   ) dut (
     .clk(clk),
     .reset_n(reset_n),

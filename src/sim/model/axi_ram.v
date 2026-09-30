@@ -1,45 +1,48 @@
 `timescale 1ns/1ps
-module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
-  input clk,
-  input reset_n,
+module axi_ram #(
+  parameter   integer P_IDW  = 1,
+  parameter   integer P_SIZE = 16384
+) (
+  input   wire             clk,
+  input   wire             reset_n,
 
-  input [IDW-1:0]s_awid,
-  input [31:0]s_awaddr,
-  input [7:0]s_awlen,
-  input [2:0]s_awsize,
-  input [1:0]s_awburst,
-  input s_awvalid,
-  output s_awready,
-  input [31:0]s_wdata,
-  input [3:0]s_wstrb,
-  input s_wlast,
-  input s_wvalid,
-  output s_wready,
-  output [IDW-1:0]s_bid,
-  output [1:0]s_bresp,
-  output s_bvalid,
-  input s_bready,
+  input   wire [P_IDW-1:0] s_awid,
+  input   wire [31:0]      s_awaddr,
+  input   wire [7:0]       s_awlen,
+  input   wire [2:0]       s_awsize,
+  input   wire [1:0]       s_awburst,
+  input   wire             s_awvalid,
+  output  wire             s_awready,
+  input   wire [31:0]      s_wdata,
+  input   wire [3:0]       s_wstrb,
+  input   wire             s_wlast,
+  input   wire             s_wvalid,
+  output  wire             s_wready,
+  output  wire [P_IDW-1:0] s_bid,
+  output  wire [1:0]       s_bresp,
+  output  wire             s_bvalid,
+  input   wire             s_bready,
 
-  input [IDW-1:0]s_arid,
-  input [31:0]s_araddr,
-  input [7:0]s_arlen,
-  input [2:0]s_arsize,
-  input [1:0]s_arburst,
-  input s_arvalid,
-  output s_arready,
-  output [IDW-1:0]s_rid,
-  output [31:0]s_rdata,
-  output [1:0]s_rresp,
-  output s_rlast,
-  output s_rvalid,
-  input s_rready
+  input   wire [P_IDW-1:0] s_arid,
+  input   wire [31:0]      s_araddr,
+  input   wire [7:0]       s_arlen,
+  input   wire [2:0]       s_arsize,
+  input   wire [1:0]       s_arburst,
+  input   wire             s_arvalid,
+  output  wire             s_arready,
+  output  wire [P_IDW-1:0] s_rid,
+  output  wire [31:0]      s_rdata,
+  output  wire [1:0]       s_rresp,
+  output  wire             s_rlast,
+  output  wire             s_rvalid,
+  input   wire             s_rready
 );
 
-  reg [31:0]mem [0:SIZE-1];
+  reg [31:0]mem [0:P_SIZE-1];
 
   integer i;
   initial begin
-    for (i = 0; i < SIZE; i = i + 1) mem[i] = 32'h0;
+    for (i = 0; i < P_SIZE; i = i + 1) mem[i] = 32'h0;
   end
 
   //write: AW latch -> beats (WSTRB) -> B
@@ -47,7 +50,7 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
   reg [31:0]waddr;
   reg [1:0]wburst;
   reg bv;
-  reg [IDW-1:0]bid_r;
+  reg [P_IDW-1:0]bid_r;
 
   assign s_awready = (wstate == 2'd0);
   assign s_wready = (wstate == 2'd1);
@@ -61,7 +64,7 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
       waddr <= 32'h0;
       wburst <= 2'b01;
       bv <= 1'b0;
-      bid_r <= {IDW{1'b0}};
+      bid_r <= {P_IDW{1'b0}};
     end else begin
       if (bv && s_bready) bv <= 1'b0;
       case (wstate)
@@ -99,7 +102,7 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
   reg [31:0]raddr;
   reg [7:0]rleft;
   reg [1:0]rburst;
-  reg [IDW-1:0]rid_r;
+  reg [P_IDW-1:0]rid_r;
 
   assign s_arready = (rstate == 2'd0);
   assign s_rid = rid_r;
@@ -114,7 +117,7 @@ module axi_ram #( parameter IDW = 1, parameter SIZE = 16384)(
       raddr <= 32'h0;
       rleft <= 8'h0;
       rburst <= 2'b01;
-      rid_r <= {IDW{1'b0}};
+      rid_r <= {P_IDW{1'b0}};
     end else begin
       case (rstate)
         2'd0: begin

@@ -117,7 +117,7 @@ module tb_perf;
   wire fir_done;
 
   axi_crossbar #(
-    .IDW(1)
+    .P_IDW(1)
   ) xbar (
     .clk(clk),
     .reset_n(reset_n),
@@ -311,8 +311,8 @@ module tb_perf;
   assign m3_rvalid = 1'b0;
 
   axi_sram_ctrl #(
-    .IDW(1),
-    .SIZE(16384)
+    .P_IDW(1),
+    .P_SIZE(16384)
   ) sram (
     .clk(clk),
     .reset_n(reset_n),
@@ -348,7 +348,7 @@ module tb_perf;
   );
 
   fir_wrap #(
-    .IDW(1),
+    .P_IDW(1),
     .P_TAPS(82),
     .P_INPUT_SAMPLE_RATE_HZ(50_000_000),
     .P_DATA_FRAC_BITS(15),
@@ -390,7 +390,7 @@ module tb_perf;
   );
 
   dma6 #(
-    .IDW(1)
+    .P_IDW(1)
   ) dma (
     .clk(clk),
     .reset_n(reset_n),

@@ -1,46 +1,46 @@
 `timescale 1ns/1ps
 module fir_wrap #(
-  parameter IDW = 1,
-  parameter P_TAPS = 82,
-  parameter P_INPUT_SAMPLE_RATE_HZ = 1_000_000,
-  parameter P_DATA_FRAC_BITS = 15,
-  parameter P_COEFF_FRAC_BITS = 15,
-  parameter P_OUTPUT_FRAC_BITS = 15
-)(
-  input clk,
-  input reset_n,
-  output o_done,
+  parameter   integer P_IDW                  = 1,
+  parameter   integer P_TAPS                 = 82,
+  parameter   integer P_INPUT_SAMPLE_RATE_HZ = 1_000_000,
+  parameter   integer P_DATA_FRAC_BITS       = 15,
+  parameter   integer P_COEFF_FRAC_BITS      = 15,
+  parameter   integer P_OUTPUT_FRAC_BITS     = 15
+) (
+  input   wire             clk,
+  input   wire             reset_n,
+  output  wire             o_done,
 
-  input [IDW-1:0]s_awid,
-  input [31:0]s_awaddr,
-  input [7:0]s_awlen,
-  input [2:0]s_awsize,
-  input [1:0]s_awburst,
-  input s_awvalid,
-  output s_awready,
-  input [31:0]s_wdata,
-  input [3:0]s_wstrb,
-  input s_wlast,
-  input s_wvalid,
-  output s_wready,
-  output [IDW-1:0]s_bid,
-  output [1:0]s_bresp,
-  output s_bvalid,
-  input s_bready,
+  input   wire [P_IDW-1:0] s_awid,
+  input   wire [31:0]      s_awaddr,
+  input   wire [7:0]       s_awlen,
+  input   wire [2:0]       s_awsize,
+  input   wire [1:0]       s_awburst,
+  input   wire             s_awvalid,
+  output  wire             s_awready,
+  input   wire [31:0]      s_wdata,
+  input   wire [3:0]       s_wstrb,
+  input   wire             s_wlast,
+  input   wire             s_wvalid,
+  output  wire             s_wready,
+  output  wire [P_IDW-1:0] s_bid,
+  output  wire [1:0]       s_bresp,
+  output  wire             s_bvalid,
+  input   wire             s_bready,
 
-  input [IDW-1:0]s_arid,
-  input [31:0]s_araddr,
-  input [7:0]s_arlen,
-  input [2:0]s_arsize,
-  input [1:0]s_arburst,
-  input s_arvalid,
-  output s_arready,
-  output [IDW-1:0]s_rid,
-  output [31:0]s_rdata,
-  output [1:0]s_rresp,
-  output s_rlast,
-  output s_rvalid,
-  input s_rready
+  input   wire [P_IDW-1:0] s_arid,
+  input   wire [31:0]      s_araddr,
+  input   wire [7:0]       s_arlen,
+  input   wire [2:0]       s_arsize,
+  input   wire [1:0]       s_arburst,
+  input   wire             s_arvalid,
+  output  wire             s_arready,
+  output  wire [P_IDW-1:0] s_rid,
+  output  wire [31:0]      s_rdata,
+  output  wire [1:0]       s_rresp,
+  output  wire             s_rlast,
+  output  wire             s_rvalid,
+  input   wire             s_rready
 );
 
   localparam integer NCOEF = (P_TAPS + 1) / 2;
@@ -77,13 +77,13 @@ module fir_wrap #(
   reg [31:0]sw_addr;
   reg b_valid;
   reg [1:0]b_resp_r;
-  reg [IDW-1:0]b_id_r;
+  reg [P_IDW-1:0]b_id_r;
 
   //slave read
   reg sr_active, sr_bad;
   reg [31:0]sr_addr;
   reg [7:0]sr_left;
-  reg [IDW-1:0]r_id_r;
+  reg [P_IDW-1:0]r_id_r;
 
   reg [31:0]rd_mux;
 
@@ -252,7 +252,7 @@ module fir_wrap #(
       sw_bad <= 1'b0;
       b_valid <= 1'b0;
       b_resp_r <= 2'b00;
-      b_id_r <= {IDW{1'b0}};
+      b_id_r <= {P_IDW{1'b0}};
     end else begin
       if (b_valid && s_bready) b_valid <= 1'b0;
       if (!sw_active) begin
@@ -289,7 +289,7 @@ module fir_wrap #(
       sr_addr <= 32'h0;
       sr_left <= 8'h0;
       sr_bad <= 1'b0;
-      r_id_r <= {IDW{1'b0}};
+      r_id_r <= {P_IDW{1'b0}};
     end else begin
       if (!sr_active) begin
         if (s_arvalid) begin
