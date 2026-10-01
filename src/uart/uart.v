@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 module uart #(
-  parameter   integer P_CLK_FRE  = 65_000_000,
+  parameter   integer P_CLK_FRE  = 70_000_000,
   parameter   integer P_BAUDRATE = 115200
 ) (
   input   wire        clk,

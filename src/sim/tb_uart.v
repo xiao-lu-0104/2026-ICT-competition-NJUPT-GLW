@@ -7,7 +7,7 @@ module tb_uart;
   integer errs;
 
   initial clk = 0;
-  always #7.6925 clk = ~clk;
+  always #7.1428 clk = ~clk;
 
   reg psel;
   reg penable;
@@ -27,10 +27,10 @@ module tb_uart;
 
   assign rxd = loop_en ? txd : rxd_drv;
 
-  integer tb_bit; //bit period in ns (8680 @115200, 1000 @1Mbps)
+  integer tb_bit; //bit period in ns (8672 @115200, 1000 @1Mbps)
 
   uart #(
-    .P_CLK_FRE(65000000),
+    .P_CLK_FRE(70000000),
     .P_BAUDRATE(115200)
   ) dut (
     .clk(clk),
@@ -153,7 +153,7 @@ module tb_uart;
     rxd_drv = 1'b1;
     loop_en = 0;
     errs = 0;
-    tb_bit = 8680;
+    tb_bit = 8672;
     reset_n = 0;
     #100;
     reset_n = 1;
@@ -252,10 +252,10 @@ module tb_uart;
       $display("  [FAIL] c4 vld clear=%b", rv[1]);
     end
 
-    //case4b divider register: switch to 1Mbps (div=65)
-    apb_wr_div(16'd65);
+    //case4b divider register: switch to 1Mbps (div=70)
+    apb_wr_div(16'd70);
     apb_rd(16'h0008, rv);
-    if (rv[15:0] !== 16'd65) begin
+    if (rv[15:0] !== 16'd70) begin
       errs = errs + 1;
       $display("  [FAIL] c4b div=%h", rv[15:0]);
     end
@@ -298,11 +298,11 @@ module tb_uart;
       $display("  [FAIL] c4d empty=%b", rv[1]);
     end
 
-    //case5 divider readback (564 = 65MHz/115200) and reserved area zero
-    tb_bit = 8680;
-    apb_wr_div(16'd564);
+    //case5 divider readback (607 = 70MHz/115200) and reserved area zero
+    tb_bit = 8672;
+    apb_wr_div(16'd607);
     apb_rd(16'h0008, rv);
-    if (rv[15:0] !== 16'd564) begin
+    if (rv[15:0] !== 16'd607) begin
       errs = errs + 1;
       $display("  [FAIL] c5 div=%h", rv[15:0]);
     end

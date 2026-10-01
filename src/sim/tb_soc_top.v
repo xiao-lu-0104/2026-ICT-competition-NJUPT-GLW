@@ -13,7 +13,7 @@ module tb_soc_top;
     reset_n = 1;
   end
 
-  always #7.6925 clk = ~clk;
+  always #7.1428 clk = ~clk;
 
   reg rxd_pc;
   wire txd_pc;
@@ -187,7 +187,7 @@ module tb_soc_top;
   always @(posedge clk)
     if (soc_top_inst0.irq_bus[6]) irq_seen = 1'b1;
 
-  localparam TB_BIT = 8680;
+  localparam TB_BIT = 8672;
 
   task uart_send;
     input [7:0]d;

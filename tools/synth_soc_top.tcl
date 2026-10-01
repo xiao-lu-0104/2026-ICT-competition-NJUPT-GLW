@@ -25,8 +25,8 @@ read_verilog [list \
 
 synth_design -top soc_top -part xc7a100tfgg676-2
 
-#65MHz closure target; final clock XDC comes with the board bring-up
-create_clock -period 15.385 -name clk [get_ports clk]
+#70MHz closure target; final clock XDC comes with the board bring-up
+create_clock -period 14.286 -name clk [get_ports clk]
 
 write_checkpoint -force $root/doc/synth_soc_top.dcp
 report_utilization -file $root/doc/synth_util.rpt
