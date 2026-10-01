@@ -21,7 +21,7 @@ vendor/         ARM DesignStart 交付包，不入 Git
 
 ## 简介
 
-本仓库为南京邮电大学打工皇帝队制作ICT赛题三的代码仓库。系统通过M0软核的AHB-Lite Master，经过AHB-AXI总线桥、AXI互连、AXI-APB总线桥，下挂64KB SRAM、6通道DMA、FIR运算单元、UART等外设，实现赛题，总线桥、互连与DMA均为自研模块。
+本仓库为 ICT 赛题三参赛作品的代码仓库。系统通过M0软核的AHB-Lite Master，经过AHB-AXI总线桥、AXI互连、AXI-APB总线桥，下挂64KB SRAM、6通道DMA、FIR运算单元、UART等外设，实现赛题，总线桥、互连与DMA均为自研模块。
 
 ## 地址映射
 
