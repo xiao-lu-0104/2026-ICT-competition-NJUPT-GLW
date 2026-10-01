@@ -584,8 +584,8 @@ module tb_perf;
       wait (dma_irq[0]);
       @(posedge clk);
       @(posedge clk);
-      $display("[P1] burst_code=%0d cycles=%0d eff=%0d MB/s (50MHz)",
-               bc, t_i0 - t_chw, 204800 / (t_i0 - t_chw));
+      $display("[P1] burst_code=%0d cycles=%0d eff=%0d MB/s (70MHz eq.)",
+               bc, t_i0 - t_chw, 286720 / (t_i0 - t_chw));
       clr_irq;
     end
   endtask
@@ -843,7 +843,7 @@ module tb_perf;
     wait (dma_irq[0]);
     @(posedge clk);
     @(posedge clk);
-    $display("[P1] long-burst cycles=%0d eff=%0d MB/s (50MHz)", t_i0 - t_chw, 204800 / (t_i0 - t_chw));
+    $display("[P1] long-burst cycles=%0d eff=%0d MB/s (70MHz eq.)", t_i0 - t_chw, 286720 / (t_i0 - t_chw));
     clr_irq;
     check_words(32'h7000, 4, 32'hA000_0000);
 
@@ -889,6 +889,45 @@ module tb_perf;
 
     check_sram_out(0, 0, 256);
     $display("---- P2 done (errs=%0d) ----", errs);
+
+    //P2long: full chain single block N=256, LONG bursts on both legs
+    clr_irq;
+    clear_sram_out;
+
+    //ch1 armed on fir done: out_buf -> sram (LONG)
+    axi_wr(CH1 + 32'h00, FB + 32'h800);
+    axi_wr(CH1 + 32'h04, OUT0);
+    axi_wr(CH1 + 32'h08, 32'd1024);
+    axi_wr(CH1 + 32'h18, 32'd2);
+    axi_wr(CH1 + 32'h0C, 32'h2 | 32'h40 | 32'h10 | 32'h20);
+
+    //ch0: sram -> in_buf (LONG), software start
+    axi_wr(CH0 + 32'h00, IN0);
+    axi_wr(CH0 + 32'h04, FB + 32'h400);
+    axi_wr(CH0 + 32'h08, 32'd1024);
+    axi_wr(CH0 + 32'h0C, 32'h1 | 32'h2 | 32'h40 | 32'h10 | 32'h20);
+    wait (dma_irq[0]);
+    @(posedge clk);
+    @(posedge clk);
+    $display("[P2long] dma-in  cycles=%0d", t_i0 - t_chw);
+    clr_irq;
+
+    axi_wr(FB + 32'h00C, 256);
+    axi_wr(FB, 32'h1);
+    wait (fir_done);
+    @(posedge clk);
+    @(posedge clk);
+    $display("[P2long] fir      cycles=%0d", t_fd - t_firw);
+
+    wait (dma_irq[1]);
+    @(posedge clk);
+    @(posedge clk);
+    $display("[P2long] dma-out  cycles=%0d", t_i1 - t_fd);
+    $display("[P2long] total    cycles=%0d", t_i1 - t_chw);
+    clr_irq;
+
+    check_sram_out(0, 0, 256);
+    $display("---- P2long done (errs=%0d) ----", errs);
 
     //P3: three block loop, CONT=1, zero overlap baseline
     //reset clears fir history and init_done; block1 does full init
