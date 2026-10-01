@@ -381,10 +381,26 @@ module dma6 #(
   wire wdot_err = wr_err_r || (m_bvalid && (m_bresp != 2'b00));
   wire [31:0]rnxt_src = e_rsrc + {e_rb, 2'b00};
   wire [31:0]rnxt_rem = e_rcnt - {23'b0, e_rb};
-  wire [8:0] rnxt_b = calc_side(rnxt_src, rnxt_rem, e_rbcfg, e_rlong);
+  //loop-back sizing: algebraically equal to calc_side(rnxt_src,rnxt_rem,e_rbcfg,e_rlong)
+  //reshaped so the 32b subtract stays off the critical path: rem<side0 <=> cnt < rb+side0
+  wire [8:0]  rnom   = e_rlong ? 9'd256 : (e_rbcfg == 2'd0) ? 9'd1 : (e_rbcfg == 2'd1) ? 9'd4 : (e_rbcfg == 2'd2) ? 9'd8 : 9'd16;
+  wire [9:0]  rlim   = {1'b0, e_rb} + {1'b0, rnom};
+  wire        rshort = (e_rcnt[31:10] == 22'd0) && (e_rcnt[9:0] < rlim);
+  wire [8:0]  rside  = rshort ? (e_rcnt[8:0] - e_rb) : rnom;
+  wire [12:0] radd_l = {1'b0, e_rsrc[11:0]} + {2'b00, e_rb, 2'b00};
+  wire [10:0] rb_l   = (13'h1000 - {1'b0, radd_l[11:0]}) >> 2;
+  wire [8:0]  rnxt_b0= (rb_l < {2'b0, rside}) ? rb_l[8:0] : rside;
+  wire [8:0]  rnxt_b = (rnxt_b0 == 9'd0) ? 9'd1 : rnxt_b0;
   wire [31:0]wnxt_dst = e_wdst + {e_wb, 2'b00};
   wire [31:0]wnxt_rem = e_wcnt - {23'b0, e_wb};
-  wire [8:0] wnxt_b = calc_side(wnxt_dst, wnxt_rem, e_wbcfg, e_wlong);
+  wire [8:0]  wnom   = e_wlong ? 9'd256 : (e_wbcfg == 2'd0) ? 9'd1 : (e_wbcfg == 2'd1) ? 9'd4 : (e_wbcfg == 2'd2) ? 9'd8 : 9'd16;
+  wire [9:0]  wlim   = {1'b0, e_wb} + {1'b0, wnom};
+  wire        wshort = (e_wcnt[31:10] == 22'd0) && (e_wcnt[9:0] < wlim);
+  wire [8:0]  wside  = wshort ? (e_wcnt[8:0] - e_wb) : wnom;
+  wire [12:0] wadd_l = {1'b0, e_wdst[11:0]} + {2'b00, e_wb, 2'b00};
+  wire [10:0] wb_l   = (13'h1000 - {1'b0, wadd_l[11:0]}) >> 2;
+  wire [8:0]  wnxt_b0= (wb_l < {2'b0, wside}) ? wb_l[8:0] : wside;
+  wire [8:0]  wnxt_b = (wnxt_b0 == 9'd0) ? 9'd1 : wnxt_b0;
 
   //read pump
   always @(posedge clk or negedge reset_n) begin

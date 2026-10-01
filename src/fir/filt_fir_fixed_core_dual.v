@@ -43,7 +43,7 @@ module filt_fir_fixed_core_dual #(
 
     localparam  integer     LP_UNIQUE_TAPS      =   (P_TAPS + 1) / 2;
     localparam  integer     LP_HIST_DEPTH       =   LP_UNIQUE_TAPS + 1;      //42 entries, index 0..41
-    localparam  integer     LP_CASCADE_GROUP    =   8;
+    localparam  integer     LP_CASCADE_GROUP    =   4;                       //4/seg: shorter PCOUT->PCIN chain for high-freq data path
     localparam  integer     LP_CASCADE_SEGMENTS =   (LP_UNIQUE_TAPS + LP_CASCADE_GROUP - 1) / LP_CASCADE_GROUP;
     localparam  integer     LP_ACC_WIDTH        =   P_DATA_WIDTH + P_COEFF_WIDTH + $clog2(P_TAPS);
     localparam  integer     LP_CASCADE_WIDTH    =   (LP_ACC_WIDTH < 48) ? 48 : LP_ACC_WIDTH;

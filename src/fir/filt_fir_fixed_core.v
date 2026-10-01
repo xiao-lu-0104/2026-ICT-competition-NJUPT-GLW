@@ -47,7 +47,7 @@ module filt_fir_fixed_core #(
     localparam  integer     LP_COEFF_ADDR_WIDTH =   (LP_UNIQUE_TAPS > 1) ? $clog2(LP_UNIQUE_TAPS) : 1;
     localparam  integer     LP_MIN_ACC_WIDTH    =   P_DATA_WIDTH + P_COEFF_WIDTH + $clog2(P_TAPS);
 
-    localparam  integer     LP_CASCADE_GROUP     =   8;
+    localparam  integer     LP_CASCADE_GROUP     =   4;                      //4/seg: shorter PCOUT->PCIN chain for high-freq data path
     localparam  integer     LP_CASCADE_SEGMENTS  =   (P_LANES + LP_CASCADE_GROUP - 1) / LP_CASCADE_GROUP;
     localparam  integer     LP_TAG_LAST          =   5;
     localparam  integer     LP_CASCADE_WIDTH    =   (P_ACC_WIDTH < 48) ? 48 : P_ACC_WIDTH;
