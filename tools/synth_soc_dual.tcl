@@ -26,7 +26,7 @@ read_verilog [list \
   $root/src/fir/fixed_to_float_pipeline.v \
 ]
 
-synth_design -top soc_top_dual -part xc7a100tfgg676-2
+synth_design -top soc_top_dual -part xc7a100tfgg676-2 -generic P_INIT_FILE=$root/src/firmware/fw.mem
 
 #cpu domain 70MHz / data domain 130MHz (top speed of the fabric split), async clock groups
 create_clock -period 14.286 -name clk [get_ports clk]

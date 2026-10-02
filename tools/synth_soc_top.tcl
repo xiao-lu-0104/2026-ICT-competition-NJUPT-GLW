@@ -23,7 +23,7 @@ read_verilog [list \
   $root/src/fir/fixed_to_float_pipeline.v \
 ]
 
-synth_design -top soc_top -part xc7a100tfgg676-2
+synth_design -top soc_top -part xc7a100tfgg676-2 -generic P_INIT_FILE=$root/src/firmware/fw.mem
 
 #70MHz closure target; final clock XDC comes with the board bring-up
 create_clock -period 14.286 -name clk [get_ports clk]

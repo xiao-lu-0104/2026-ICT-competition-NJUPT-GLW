@@ -1,7 +1,9 @@
 `timescale 1ns/1ps
 //dual-clock top: cpu domain (clk) = M0 + ahb2axi; data domain (clk_fast) = crossbar/sram/fir/dma/uart
 //domains joined by axi_async_bridge (slave on cpu side) + 2ff irq sync
-module soc_top_dual(
+module soc_top_dual #(
+  parameter         P_INIT_FILE = "none"     //board builds pass the firmware .mem path (preloaded into SRAM as BRAM INIT)
+)(
   input   wire  clk,
   input   wire  clk_fast,
   input   wire  reset_n,
@@ -473,7 +475,8 @@ module soc_top_dual(
 
   axi_sram_ctrl #(
     .P_IDW(1),
-    .P_SIZE(16384)
+    .P_SIZE(16384),
+    .INIT_FILE(P_INIT_FILE)
   ) axi_sram_ctrl_inst0 (
     .clk(clk_fast),
     .reset_n(reset_n),

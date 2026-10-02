@@ -1,6 +1,7 @@
 `timescale 1ns/1ps
 module soc_top #(
-  parameter integer P_CLK_FRE = 70_000_000   //board bring-up on the 50 MHz oscillator passes 50_000_000 (uart divisor follows)
+  parameter integer P_CLK_FRE = 70_000_000,  //board bring-up on the 50 MHz oscillator passes 50_000_000 (uart divisor follows)
+  parameter         P_INIT_FILE = "none"     //board builds pass the firmware .mem path (preloaded into SRAM as BRAM INIT)
 )(
   input   wire  clk,
   input   wire  reset_n,
@@ -373,7 +374,8 @@ module soc_top #(
 
   axi_sram_ctrl #(
     .P_IDW(1),
-    .P_SIZE(16384)
+    .P_SIZE(16384),
+    .INIT_FILE(P_INIT_FILE)
   ) axi_sram_ctrl_inst0 (
     .clk(clk),
     .reset_n(reset_n),

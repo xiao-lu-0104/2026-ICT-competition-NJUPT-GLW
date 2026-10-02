@@ -52,7 +52,7 @@ module tb_soc_top;
     for (i = 0; i < 16384; i = i + 1)
       soc_top_inst0.axi_sram_ctrl_inst0.mem[i] = 32'h0;
     $readmemh("E:/ICT/src/firmware/fw.mem", soc_top_inst0.axi_sram_ctrl_inst0.mem);
-    $display("mem[0]=%h (expect 00010000)  mem[1]=%h (expect 00000009)",
+    $display("mem[0]=%h (expect 00010000)  mem[1]=%h (expect 00000041)",
              soc_top_inst0.axi_sram_ctrl_inst0.mem[0], soc_top_inst0.axi_sram_ctrl_inst0.mem[1]);
   end
 

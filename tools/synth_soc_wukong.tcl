@@ -28,7 +28,7 @@ read_verilog [list \
 
 read_xdc $root/constraints/soc_top_wukong.xdc
 
-synth_design -top soc_top -part xc7a100tfgg676-2 -generic P_CLK_FRE=50000000
+synth_design -top soc_top -part xc7a100tfgg676-2 -generic P_CLK_FRE=50000000 -generic P_INIT_FILE=$root/src/firmware/fw.mem
 
 write_checkpoint -force $root/doc/wukong/synth_wukong.dcp
 report_utilization -file $root/doc/wukong/synth_wk_util.rpt

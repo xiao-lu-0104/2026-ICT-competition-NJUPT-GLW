@@ -1,7 +1,8 @@
 `timescale 1ns/1ps
 module axi_sram_ctrl #(
   parameter   integer P_IDW  = 1,
-  parameter   integer P_SIZE = 16384
+  parameter   integer P_SIZE = 16384,
+  parameter           INIT_FILE = "none"   //board builds pass a firmware .mem path; simulation leaves "none" (TB preloads)
 ) (
   input   wire             clk,
   input   wire             reset_n,
@@ -39,6 +40,11 @@ module axi_sram_ctrl #(
 );
 
   (* ram_style = "block" *) reg [31:0]mem [0:P_SIZE-1];
+
+  //firmware preload: xilinx-style string parameter; synthesizes into BRAM INIT (board: pass fw.mem)
+  initial begin
+    if (INIT_FILE != "none") $readmemh(INIT_FILE, mem);
+  end
 
   //write
   reg sw_active;
