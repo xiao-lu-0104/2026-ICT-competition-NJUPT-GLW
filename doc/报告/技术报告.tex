@@ -1587,16 +1587,16 @@ python bin2mem.py fw.bin fw.mem
 \toprule
 信号 & 方向 & 说明 & 状态 \\
 \midrule
-系统时钟 & 输入 & 板载时钟源（频率以资料为准），供全局 70\,MHz 参考 & 待资料 \\
-复位 & 输入 & 按键复位，内部同步释放 & 待资料 \\
-UART TX / RX & 输出 / 输入 & 115200 8N1 演示通道；FPGA 侧 TX/RX 交叉接线 & 待引脚 \\
-LED & 输出 & 心跳/状态指示（可选） & 待引脚 \\
+系统时钟 & 输入 & 50\,MHz 有源晶振（M21，MRCC 时钟专用脚），供全局参考 & 已确认 \\
+复位 & 输入 & 按键复位 H7，低有效，内部同步释放 & 已确认 \\
+UART TX / RX & 输出 / 输入 & 115200 8N1 演示通道；F3 / E3 接板载 CH340 USB 串口 & 已确认 \\
+LED & 输出 & G21 心跳/健康指示（CPU 锁死告警） & 已确认 \\
 JTAG & —— & 下载与调试（板载） & 板载 \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-上板阶段验证顺序：UART 回显 → FIR 单块滤波 → 全链含数 → 流式乒乓演示 → 6 通道 DMA 并发 → 性能复核。XDC 与 70\,MHz 板级时钟方案在核心板资料到位后固化，并回归一遍实现流程（计划见第 8 章）。
+引脚约束 \texttt{constraints/soc\_top\_wukong.xdc} 与板级构建脚本（\texttt{tools/synth\_soc\_wukong.tcl}、\texttt{tools/impl\_soc\_wukong.tcl}）已随本版固化：bring-up 阶段 50\,MHz 晶振直连（UART 分频参数化为 \texttt{P\_CLK\_FRE}），进阶用 MMCME2 原语（\texttt{clk\_gen\_70m.v}，50\,$\to$\,70\,MHz，VCO $=$ 1050\,MHz）升至 70\,MHz；双时钟口径在板卡到货后按第 8 章顺序推进。上板阶段验证顺序：UART 回显 → FIR 单块滤波 → 全链含数 → 流式乒乓演示 → 6 通道 DMA 并发 → 性能复核。
 
 \section*{附录 H\quad 修订记录}
 \addcontentsline{toc}{section}{附录 H\quad 修订记录}
