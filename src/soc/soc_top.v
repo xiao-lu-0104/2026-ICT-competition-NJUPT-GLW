@@ -1,5 +1,7 @@
 `timescale 1ns/1ps
-module soc_top(
+module soc_top #(
+  parameter integer P_CLK_FRE = 70_000_000   //board bring-up on the 50 MHz oscillator passes 50_000_000 (uart divisor follows)
+)(
   input   wire  clk,
   input   wire  reset_n,
 
@@ -561,7 +563,7 @@ module soc_top(
   );
 
   uart #(
-    .P_CLK_FRE(70000000),  //115200 default -> DIV=607
+    .P_CLK_FRE(P_CLK_FRE),  //115200 default -> DIV=607 @70MHz, 434 @50MHz
     .P_BAUDRATE(115200)
   ) uart_inst0 (
     .clk(clk),
