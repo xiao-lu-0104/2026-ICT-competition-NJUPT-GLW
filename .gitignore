@@ -57,5 +57,9 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 *.swp
+
+# ----本地日志归档（构建/仿真/尖刀记录，不入库）----
+logs/
+
 # 固件编译产物（可重建）
 *.mem
