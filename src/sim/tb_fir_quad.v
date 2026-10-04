@@ -158,6 +158,25 @@ module tb_fir_quad;
     end
   endtask
 
+  task feed_stream;
+    integer t2;
+    begin
+      @(negedge clk);
+      s_dvalid = 1;
+      s_ddata = {vin[3], vin[2], vin[1], vin[0]};
+      for (t2 = 0; t2 < NWORD; t2 = t2 + 1) begin
+        @(posedge clk);
+        while (!s_dready) @(posedge clk);
+        if (t2 < NWORD - 1) begin
+          @(negedge clk);
+          s_ddata = {vin[4*t2+7], vin[4*t2+6], vin[4*t2+5], vin[4*t2+4]};
+        end
+      end
+      @(negedge clk);
+      s_dvalid = 0;
+    end
+  endtask
+
   integer i, n, t, guard;
 
   initial begin
@@ -188,10 +207,14 @@ module tb_fir_quad;
     commit_coeff;
     #200;
 
-    for (t = 0; t < NWORD; t = t + 1) begin
-      push_word({vin[4*t+3], vin[4*t+2], vin[4*t+1], vin[4*t]});
-      if (t == 20)
-        bp_on = 1;              //back-pressure phase from word 20 on
+    if ($test$plusargs("cont")) begin
+      feed_stream;
+    end else begin
+      for (t = 0; t < NWORD; t = t + 1) begin
+        push_word({vin[4*t+3], vin[4*t+2], vin[4*t+1], vin[4*t]});
+        if (t == 20)
+          bp_on = 1;            //back-pressure phase from word 20 on
+      end
     end
 
     guard = 0;

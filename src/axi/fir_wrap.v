@@ -2,6 +2,7 @@
 module fir_wrap #(
   parameter   integer P_IDW                  = 1,
   parameter   integer P_TAPS                 = 82,
+  parameter   integer P_FIR_SPC              = 2,   //2 = dual core (32-bit stream words), 4 = quad core (64-bit stream words)
   parameter   integer P_INPUT_SAMPLE_RATE_HZ = 1_000_000,
   parameter   integer P_DATA_FRAC_BITS       = 15,
   parameter   integer P_COEFF_FRAC_BITS      = 15,
@@ -49,8 +50,8 @@ module fir_wrap #(
 
   //2-page buffers; word = {sample 2j+1, sample 2j}
   reg [15:0]coeff_stage [0:40];
-  (* ram_style = "distributed" *) reg [31:0]in_buf [0:511];
-  (* ram_style = "distributed" *) reg [31:0]out_buf [0:511];
+  (* ram_style = "distributed" *) reg [16*P_FIR_SPC-1:0]in_buf [0:511];
+  (* ram_style = "distributed" *) reg [16*P_FIR_SPC-1:0]out_buf [0:511];
   reg [8:0]block_len;
   reg busy_r;
   reg done_r;
@@ -97,15 +98,15 @@ module fir_wrap #(
   wire wr_coeff = bus_wr && (sw_addr[11:8] == 4'h1) && (sw_addr[7:2] <= 6'd40);
   wire wr_inbuf = bus_wr && (sw_addr[11:10] == 2'b01);
   wire wr_pg = (sw_addr[31:12] == 20'h40002);
-  wire [7:0]wr_widx = pack_mode_r ? sw_addr[9:2] : sw_addr[9:3];
+  wire [7:0]wr_widx = (P_FIR_SPC == 4) ? sw_addr[9:3] : (pack_mode_r ? sw_addr[9:2] : sw_addr[9:3]);
   wire start_evt = wr_ctrl && wmask[0] && s_wdata[0];
   wire clr_done_evt = wr_stat && wmask[1] && s_wdata[1];
 
   //fir core stream ports
   wire s_axis_data_tready;
-  wire [31:0]s_axis_data_tdata;
+  wire [16*P_FIR_SPC-1:0]s_axis_data_tdata;
   wire m_axis_data_tvalid;
-  wire [31:0]m_axis_data_tdata;
+  wire [16*P_FIR_SPC-1:0]m_axis_data_tdata;
   wire s_axis_reload_tready;
   wire [15:0]s_axis_reload_tdata;
   wire s_axis_config_tready;
@@ -114,8 +115,8 @@ module fir_wrap #(
   wire s_axis_config_tvalid = (f_state == F_COMMIT);
   wire [31:0]s_axis_config_tdata = 32'h0;
   wire s_axis_config_tlast = 1'b1;
-  wire [8:0]feed_words = (block_len + 9'd1) >> 1;
-  wire [8:0]out_words = (block_len + 9'd1) >> 1;
+  wire [8:0]feed_words = (block_len + P_FIR_SPC - 1) >> ((P_FIR_SPC == 2) ? 1 : 2);
+  wire [8:0]out_words = (block_len + P_FIR_SPC - 1) >> ((P_FIR_SPC == 2) ? 1 : 2);
 
   wire s_axis_data_tvalid = (f_state == F_RUN) && (feed_idx < feed_words);
   wire m_axis_data_tready = (f_state == F_RUN);
@@ -151,10 +152,18 @@ module fir_wrap #(
     if (wr_coeff) coeff_stage[sw_addr[7:2]] <= s_wdata[15:0];
     if (wr_inbuf) begin
       //single write port, per-half enables
-      if (pack_mode_r || (sw_addr[2] == 1'b0))
-        in_buf[{wr_pg, wr_widx}][15:0] <= s_wdata[15:0];
-      if (pack_mode_r || (sw_addr[2] == 1'b1))
-        in_buf[{wr_pg, wr_widx}][31:16] <= pack_mode_r ? s_wdata[31:16] : s_wdata[15:0];
+      if (P_FIR_SPC == 4) begin
+        //quad mode: two 32-bit writes fill one 64-bit entry (4 samples)
+        if (sw_addr[2] == 1'b0)
+          in_buf[{wr_pg, wr_widx}][31:0]  <= s_wdata;
+        if (sw_addr[2] == 1'b1)
+          in_buf[{wr_pg, wr_widx}][63:32] <= s_wdata;
+      end else begin
+        if (pack_mode_r || (sw_addr[2] == 1'b0))
+          in_buf[{wr_pg, wr_widx}][15:0] <= s_wdata[15:0];
+        if (pack_mode_r || (sw_addr[2] == 1'b1))
+          in_buf[{wr_pg, wr_widx}][31:16] <= pack_mode_r ? s_wdata[31:16] : s_wdata[15:0];
+      end
     end
   end
 
@@ -315,9 +324,9 @@ module fir_wrap #(
 
   //read mux (one port per array)
   wire rd_pg = (sr_addr[31:12] == 20'h40002);
-  wire [7:0]rd_widx = pack_mode_r ? sr_addr[9:2] : sr_addr[9:3];
-  wire [31:0]rd_in_wrd = in_buf [{rd_pg, rd_widx}];
-  wire [31:0]rd_out_wrd = out_buf[{rd_pg, rd_widx}];
+  wire [7:0]rd_widx = (P_FIR_SPC == 4) ? sr_addr[9:3] : (pack_mode_r ? sr_addr[9:2] : sr_addr[9:3]);
+  wire [16*P_FIR_SPC-1:0]rd_in_wrd = in_buf [{rd_pg, rd_widx}];
+  wire [16*P_FIR_SPC-1:0]rd_out_wrd = out_buf[{rd_pg, rd_widx}];
 
   always @(*) begin
     rd_mux = 32'h0;
@@ -332,10 +341,12 @@ module fir_wrap #(
     end else if (sr_addr[11:8] == 4'h1 && sr_addr[7:2] <= 6'd40) begin
       rd_mux = {16'b0, coeff_stage[sr_addr[7:2]]};
     end else if (sr_addr[11:10] == 2'b01) begin
-      if (pack_mode_r) rd_mux = rd_in_wrd;
+      if (P_FIR_SPC == 4) rd_mux = sr_addr[2] ? rd_in_wrd[63:32] : rd_in_wrd[31:0];
+      else if (pack_mode_r) rd_mux = rd_in_wrd;
       else rd_mux = {16'b0, sr_addr[2] ? rd_in_wrd[31:16] : rd_in_wrd[15:0]};
     end else if (sr_addr[11:10] == 2'b10) begin
-      if (pack_mode_r) rd_mux = rd_out_wrd;
+      if (P_FIR_SPC == 4) rd_mux = sr_addr[2] ? rd_out_wrd[63:32] : rd_out_wrd[31:0];
+      else if (pack_mode_r) rd_mux = rd_out_wrd;
       else rd_mux = {16'b0, sr_addr[2] ? rd_out_wrd[31:16] : rd_out_wrd[15:0]};
     end
   end
@@ -345,7 +356,7 @@ module fir_wrap #(
   //fir core
   filt_fir #(
     .P_NUMERIC_MODE(0),
-    .P_SAMPLES_PER_CLK(2),
+    .P_SAMPLES_PER_CLK(P_FIR_SPC),
     .P_TAPS(P_TAPS),
     .P_DATA_WIDTH(16),
     .P_COEFF_WIDTH(16),

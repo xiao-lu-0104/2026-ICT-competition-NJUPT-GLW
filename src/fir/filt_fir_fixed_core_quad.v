@@ -80,7 +80,7 @@ module filt_fir_fixed_core_quad #(
 
     //issue tag delay: data issued at "step" k appears at the round/saturate
     //input LP_OUT_DLY steps later and is captured on that same edge
-    //(7 = 6 baseline + 1 for the mid-tree register, plan B2)
+    //(7 = 6 baseline + 1 for the matched pre/post register pair)
     localparam  integer     LP_OUT_DLY = 7;
     reg  [LP_OUT_DLY-1:0]               r_issue_dly;
 
@@ -282,14 +282,18 @@ module filt_fir_fixed_core_quad #(
         end
     endgenerate
 
-    //two-level segment summation with a mid register: breaks the wide
-    //tree -> accum path (main 130 MHz timing budget contributor on quad)
+    //two-level segment summation: the two halves must be captured on the
+    //SAME edge, otherwise the post tree adds "previous wave" pre-sum to
+    //"current wave" direct segments.  That skew is invisible when the feed
+    //stalls (the history chain repeats) but corrupts back-to-back streaming.
     localparam  integer LP_PRE_TREE_INPUTS  = 6;                            //first 6 segments -> pre tree
-    localparam  integer LP_POST_TREE_INPUTS = LP_CASCADE_SEGMENTS - LP_PRE_TREE_INPUTS + 1;  //rest + pre_sum
+    localparam  integer LP_POST_TREE_RAW    = LP_CASCADE_SEGMENTS - LP_PRE_TREE_INPUTS;  //remaining segments
 
-    wire signed [LP_ACC_WIDTH-1:0] w_pre_sum_raw [0:LP_ENGINES-1];
-    wire signed [LP_ACC_WIDTH-1:0] w_phase_sum   [0:LP_ENGINES-1];
-    reg  signed [LP_ACC_WIDTH-1:0] r_pre_sum     [0:LP_ENGINES-1];
+    wire signed [LP_ACC_WIDTH-1:0] w_pre_sum_raw  [0:LP_ENGINES-1];
+    wire signed [LP_ACC_WIDTH-1:0] w_post_sum_raw [0:LP_ENGINES-1];
+    reg  signed [LP_ACC_WIDTH-1:0] r_pre_sum      [0:LP_ENGINES-1];
+    reg  signed [LP_ACC_WIDTH-1:0] r_post_sum     [0:LP_ENGINES-1];
+    wire signed [LP_ACC_WIDTH-1:0] w_phase_sum    [0:LP_ENGINES-1];
 
     genvar sum_index;
     generate
@@ -303,21 +307,25 @@ module filt_fir_fixed_core_quad #(
                 .ow_sum(w_pre_sum_raw[sum_index])
             );
 
-            always @(posedge iw_clk) begin
-                if (iw_rst)
-                    r_pre_sum[sum_index] <= 0;
-                else if (w_step)
-                    r_pre_sum[sum_index] <= w_pre_sum_raw[sum_index];
-            end
-
             fir_sum_tree #(
                 .P_WIDTH(LP_ACC_WIDTH),
-                .P_INPUTS(LP_POST_TREE_INPUTS)
-            ) u_segment_sum (
-                .iw_data({r_pre_sum[sum_index],
-                          w_segsum[sum_index][LP_CASCADE_SEGMENTS*LP_ACC_WIDTH-1:LP_PRE_TREE_INPUTS*LP_ACC_WIDTH]}),
-                .ow_sum(w_phase_sum[sum_index])
+                .P_INPUTS(LP_POST_TREE_RAW)
+            ) u_post_sum (
+                .iw_data(w_segsum[sum_index][LP_CASCADE_SEGMENTS*LP_ACC_WIDTH-1:LP_PRE_TREE_INPUTS*LP_ACC_WIDTH]),
+                .ow_sum(w_post_sum_raw[sum_index])
             );
+
+            always @(posedge iw_clk) begin
+                if (iw_rst) begin
+                    r_pre_sum[sum_index]  <= 0;
+                    r_post_sum[sum_index] <= 0;
+                end else if (w_step) begin
+                    r_pre_sum[sum_index]  <= w_pre_sum_raw[sum_index];
+                    r_post_sum[sum_index] <= w_post_sum_raw[sum_index];
+                end
+            end
+
+            assign w_phase_sum[sum_index] = r_pre_sum[sum_index] + r_post_sum[sum_index];
         end
     endgenerate
 
