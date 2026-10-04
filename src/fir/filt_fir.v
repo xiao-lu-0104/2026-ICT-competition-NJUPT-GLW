@@ -56,6 +56,7 @@ module filt_fir #(
         1 + P_FLOAT_EXP_WIDTH + P_FLOAT_FRAC_WIDTH;
     localparam integer LP_UNIQUE_TAPS = (P_TAPS + 1) / 2;
     localparam integer LP_DUAL = (P_SAMPLES_PER_CLK == 2) && (P_NUMERIC_MODE == 0);
+    localparam integer LP_QUAD = (P_SAMPLES_PER_CLK == 4) && (P_NUMERIC_MODE == 0);
 
     wire signed [P_DATA_WIDTH*P_SAMPLES_PER_CLK-1:0] w_core_data;
     wire signed [P_COEFF_WIDTH-1:0] w_core_reload_data;
@@ -217,7 +218,38 @@ module filt_fir #(
     endgenerate
 
     generate
-        if (LP_DUAL) begin : g_core_dual
+        if (LP_QUAD) begin : g_core_quad
+            //note: quad core requires fixed-point mode (LP_QUAD already encodes P_NUMERIC_MODE == 0)
+            filt_fir_fixed_core_quad #(
+                .P_TAPS(P_TAPS),
+                .P_DATA_WIDTH(P_DATA_WIDTH),
+                .P_COEFF_WIDTH(P_COEFF_WIDTH),
+                .P_OUTPUT_WIDTH(P_OUTPUT_WIDTH),
+                .P_DATA_FRAC_BITS(P_DATA_FRAC_BITS),
+                .P_COEFF_FRAC_BITS(P_COEFF_FRAC_BITS),
+                .P_OUTPUT_FRAC_BITS(P_OUTPUT_FRAC_BITS)
+            ) u_fixed_core (
+                .iw_clk(iw_clk), .iw_rst(iw_rst),
+                .s_axis_data_tvalid(w_core_data_valid),
+                .s_axis_data_tready(w_core_data_ready),
+                .s_axis_data_tdata(w_core_data),
+                .m_axis_data_tvalid(w_core_output_valid),
+                .m_axis_data_tready(w_core_output_ready),
+                .m_axis_data_tdata(w_core_output_data),
+                .s_axis_reload_tvalid(w_core_reload_valid),
+                .s_axis_reload_tready(w_core_reload_ready),
+                .s_axis_reload_tdata(w_core_reload_data),
+                .s_axis_reload_tlast(w_core_reload_last),
+                .s_axis_config_tvalid(w_core_config_valid),
+                .s_axis_config_tready(w_core_config_ready),
+                .s_axis_config_tdata(s_axis_config_tdata),
+                .s_axis_config_tlast(s_axis_config_tlast),
+                .event_s_reload_tlast_missing(w_core_event_reload_missing),
+                .event_s_reload_tlast_unexpected(w_core_event_reload_unexpected),
+                .event_s_config_tlast_missing(w_core_event_config_missing),
+                .event_config_invalid(w_core_event_config_invalid)
+            );
+        end else if (LP_DUAL) begin : g_core_dual
             filt_fir_fixed_core_dual #(
                 .P_TAPS(P_TAPS),
                 .P_DATA_WIDTH(P_DATA_WIDTH),

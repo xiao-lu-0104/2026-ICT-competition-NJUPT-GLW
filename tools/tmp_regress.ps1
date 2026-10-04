@@ -27,4 +27,7 @@ Run-TB 'tb_dma'          'dma'      (@('src/axi/dma6.v','src/sim/model/axi_ram.v
 Run-TB 'tb_perf'         'perf'     ($soccommon + $fir + 'src/sim/tb_perf.v')
 Run-TB 'tb_soc_top'      'soc'      (@('src/soc/soc_top.v','src/soc/m0_wrap.v','src/axi/ahb2axi.v','src/axi/axi2apb.v','src/uart/uart.v',
                                        'src/m0-Kernel/cortexm0ds_logic.v','src/m0-Kernel/CORTEXM0INTEGRATION.v') + $soccommon + $fir + 'src/sim/tb_soc_top.v')
+Run-TB 'tb_fir_quad'     'quad'     ($fir + @('src/fir/float_to_fixed_pipeline.v','src/fir/fixed_to_float_pipeline.v',
+                                       'src/fir/filt_fir_fixed_core_quad.v','src/fir/filt_fir_fixed_core_dual.v','src/fir/filt_fir.v',
+                                       'src/sim/tb_fir_quad.v'))
 Write-Host "ALL DONE"
