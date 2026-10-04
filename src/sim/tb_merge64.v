@@ -307,8 +307,39 @@ module tb_merge64;
       $display("  [FAIL] mixed A-wr = %h", sram.mem[32'h30 >> 3]);
     end
 
-    if (errs == 0) $display("==== MERGE64 TB ALL PASS (6 tests) ====");
+    //TEST7: continuous B read bursts while A reads (system pattern:
+    //DMA streaming reads from SRAM vs CPU instruction fetch reads)
+    $display("[TEST7] concurrent B read bursts + A reads");
+    fork
+      begin : b_rd_loop
+        for (j = 0; j < 8; j = j + 1)
+          b_rd_burst_chk(32'h0000_1000, 8, 64'h0000_0000_1000_0000);
+      end
+      begin : a_rd_loop
+        for (i = 0; i < 64; i = i + 1)
+          a_rd32(32'h0000_0010, r64[31:0]);
+      end
+    join
+    $display("  [OK] concurrent phase completed");
+
+    if (errs == 0) $display("==== MERGE64 TB ALL PASS (7 tests) ====");
     else           $display("==== MERGE64 TB FAIL, errs=%0d ====", errs);
+    $finish;
+  end
+
+  //watchdog: if a deadlock wedges the DUT, shout with the FSM state
+  initial begin
+    #5_000_000;
+    $display("");
+    $display("==== MERGE64 TB WATCHDOG: DEADLOCK? ====");
+    $display("  aw_st=%0d a_awdone=%b a_wdone=%b wr_busy=%b wr_is_b=%b b_awdone=%b",
+             dut.aw_st, dut.a_awdone, dut.a_wdone, dut.wr_busy, dut.wr_is_b, dut.b_awdone);
+    $display("  ar_st=%0d a_ardone=%b rd_busy=%b rd_is_b=%b b_ardone=%b",
+             dut.ar_st, dut.a_ardone, dut.rd_busy, dut.rd_is_b, dut.b_ardone);
+    $display("  s_arvalid=%b s_arready=%b s_rvalid=%b s_rready=%b s_rlast=%b",
+             s_arvalid, s_arready, s_rvalid, s_rready, s_rlast);
+    $display("  b_arvalid=%b b_arready=%b b_rvalid=%b b_rready=%b b_rlast=%b",
+             b_arvalid, b_arready, b_rvalid, b_rready, b_rlast);
     $finish;
   end
 

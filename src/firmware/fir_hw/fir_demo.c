@@ -69,8 +69,8 @@ static void print_result(uint32_t n, uint32_t err)
   print_str(line);
 }
 
-static uint32_t out_buf[256];
-static uint32_t pack_buf[128];
+static uint32_t out_buf[256]   __attribute__((aligned(8)));
+static uint32_t pack_buf[128]  __attribute__((aligned(8)));
 
 static int run_one(uint32_t n)
 {

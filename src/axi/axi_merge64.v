@@ -132,10 +132,11 @@ module axi_merge64 #(
   wire a_rd_want = (ar_st == AR_ISSUE);
   wire b_rd_want = b_arvalid && !b_ardone;
 
-  wire wr_grant_a = a_wr_want && !wr_busy && (wr_rr || !b_wr_want);
-  wire wr_grant_b = b_wr_want && !wr_busy && (!a_wr_want || !wr_rr);
-  wire rd_grant_a = a_rd_want && !rd_busy && (rd_rr || !b_rd_want);
-  wire rd_grant_b = b_rd_want && !rd_busy && (!a_rd_want || !rd_rr);
+  //wr_rr / rd_rr act as "prefer B next" flags: the side that just won yields priority
+  wire wr_grant_a = a_wr_want && !wr_busy && (!b_wr_want || !wr_rr);
+  wire wr_grant_b = b_wr_want && !wr_busy && (!a_wr_want ||  wr_rr);
+  wire rd_grant_a = a_rd_want && !rd_busy && (!b_rd_want || !rd_rr);
+  wire rd_grant_b = b_rd_want && !rd_busy && (!a_rd_want ||  rd_rr);
 
   wire s_own_a  = wr_busy && !wr_is_b;
   wire s_own_b  = wr_busy &&  wr_is_b;
@@ -211,7 +212,6 @@ module axi_merge64 #(
       end else if (wr_grant_b) begin
         wr_busy <= 1'b1; wr_is_b <= 1'b1; wr_rr <= 1'b0;
       end
-
       //B transaction completion
       if (s_own_b && s_bvalid && b_bready) begin
         wr_busy <= 1'b0; wr_is_b <= 1'b0; b_awdone <= 1'b0;
@@ -277,7 +277,6 @@ module axi_merge64 #(
       end else if (rd_grant_b) begin
         rd_busy <= 1'b1; rd_is_b <= 1'b1; rd_rr <= 1'b0;
       end
-
       //B read burst completion
       if (sr_own_b && s_rvalid && b_rready && s_rlast) begin
         rd_busy <= 1'b0; rd_is_b <= 1'b0; b_ardone <= 1'b0;
