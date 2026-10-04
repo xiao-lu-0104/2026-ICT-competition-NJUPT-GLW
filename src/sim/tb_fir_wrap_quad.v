@@ -100,7 +100,7 @@ module tb_fir_wrap_quad;
 
   //debug probes: capture the exact stream words entering/leaving the core
   integer feed_fd;
-  initial feed_fd = $fopen("E:/ICT/src/sim/vec_fir/wrap_feed.hex", "w");
+  initial feed_fd = $fopen("E:/ICT/logs/misc/wrap_feed_dbg.hex", "w");
 
   integer fcnt, kk;
   initial fcnt = 0;
