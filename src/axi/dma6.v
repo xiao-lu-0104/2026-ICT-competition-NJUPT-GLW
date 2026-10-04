@@ -1,6 +1,7 @@
 `timescale 1ns/1ps
 module dma6 #(
-  parameter   integer P_IDW = 1
+  parameter   integer P_IDW = 1,
+  parameter   integer P_MDW = 32          //master data width: 32 (legacy) or 64 (64-bit data plane); slave stays 32-bit
 ) (
   input   wire             clk,
   input   wire             reset_n,
@@ -45,8 +46,8 @@ module dma6 #(
   output  wire [1:0]       m_awburst,
   output  wire             m_awvalid,
   input   wire             m_awready,
-  output  wire [31:0]      m_wdata,
-  output  wire [3:0]       m_wstrb,
+  output  wire [P_MDW-1:0]  m_wdata,
+  output  wire [P_MDW/8-1:0] m_wstrb,
   output  wire             m_wlast,
   output  wire             m_wvalid,
   input   wire             m_wready,
@@ -63,7 +64,7 @@ module dma6 #(
   output  wire             m_arvalid,
   input   wire             m_arready,
   input   wire [P_IDW-1:0] m_rid,
-  input   wire [31:0]      m_rdata,
+  input   wire [P_MDW-1:0] m_rdata,
   input   wire [1:0]       m_rresp,
   input   wire             m_rlast,
   input   wire             m_rvalid,
@@ -71,6 +72,8 @@ module dma6 #(
 );
 
   localparam [31:0] VER=32'h0001_0006;
+  localparam  integer LP_BYTES = P_MDW / 8;               //4 or 8: bytes per beat
+  localparam  integer LP_OFSH  = (P_MDW == 64) ? 3 : 2;   //addr bits below one beat (=shift for beats)
   localparam [1:0] C_IDLE=2'd0, C_RUN=2'd1;
   localparam [2:0] R_IDLE=3'd0, R_AR=3'd1, R_DAT=3'd2;
   localparam [2:0] W_IDLE=3'd0, W_AW=3'd1, W_DAT=3'd2, W_B=3'd3;
@@ -117,7 +120,7 @@ module dma6 #(
   reg wr_fin, wr_err_r;
 
   //data queue, 64 deep, one slot kept free
-  (* ram_style = "distributed" *) reg [31:0]e_buf [0:63];
+  (* ram_style = "distributed" *) reg [P_MDW-1:0]e_buf [0:63];
   reg [5:0]rp, wp;
 
   //slave_write(block C)
@@ -143,8 +146,8 @@ module dma6 #(
   wire sw_global = sw_in_range && (sw_addr[11:8] == 4'h0);
   wire sw_chan = sw_in_range && (sw_addr[11:8] == 4'h1) && (sw_addr[7:5] <= 3'd5);
 
-  wire bad_cfg = (ch_len[g_ch] == 32'd0) | (ch_len[g_ch][1:0] != 2'b00) |
-                 (ch_src[g_ch][1:0] != 2'b00) | (ch_dst[g_ch][1:0] != 2'b00) |
+  wire bad_cfg = (ch_len[g_ch] == 32'd0) | (ch_len[g_ch][LP_OFSH-1:0] != 0) |
+                 (ch_src[g_ch][LP_OFSH-1:0] != 0) | (ch_dst[g_ch][LP_OFSH-1:0] != 0) |
                  (~ch_ctrl[g_ch][4]) | (~ch_ctrl[g_ch][5]);
 
   always @(*) begin
@@ -176,7 +179,7 @@ module dma6 #(
         default: side = 9'd16;
       endcase
       if (rem < {23'b0, side}) side = rem[8:0];
-      b_l = (32'h1000 - (addr & 32'hFFF)) >> 2;
+      b_l = (32'h1000 - (addr & 32'hFFF)) >> LP_OFSH;
       if (b_l < {2'b0, side}) side = b_l[8:0];
       if (side == 9'd0) side = 9'd1;
       calc_side = side;
@@ -190,7 +193,7 @@ module dma6 #(
   assign m_arid = {P_IDW{1'b0}};
   assign m_araddr = e_rsrc;
   assign m_arlen = (e_rb - 9'd1);
-  assign m_arsize = 3'b010;
+  assign m_arsize = (P_MDW == 64) ? 3'b011 : 3'b010;
   assign m_arburst = 2'b01;
   assign m_arvalid = (rd_st == R_AR);
   assign m_rready = (rd_st == R_DAT) && (lvl != 6'd63);
@@ -198,12 +201,12 @@ module dma6 #(
   assign m_awid = {P_IDW{1'b1}};
   assign m_awaddr = e_wdst;
   assign m_awlen = (e_wb - 9'd1);
-  assign m_awsize = 3'b010;
+  assign m_awsize = (P_MDW == 64) ? 3'b011 : 3'b010;
   assign m_awburst = 2'b01;
   assign m_awvalid = (wr_st == W_AW) && ({3'b0, lvl} >= w_need);
   assign m_wvalid = (wr_st == W_DAT) && (lvl != 6'd0);
   assign m_wdata = e_buf[wp[5:0]];
-  assign m_wstrb = 4'hF;
+  assign m_wstrb = {(P_MDW/8){1'b1}};
   assign m_wlast = (e_wleft == 9'd1);
   assign m_bready = (wr_st == W_B);
 
@@ -379,7 +382,7 @@ module dma6 #(
 
   wire rdot_err = rd_err_r || (m_rvalid && m_rready && (m_rresp != 2'b00));
   wire wdot_err = wr_err_r || (m_bvalid && (m_bresp != 2'b00));
-  wire [31:0]rnxt_src = e_rsrc + {e_rb, 2'b00};
+  wire [31:0]rnxt_src = e_rsrc + {e_rb, {LP_OFSH{1'b0}}};
   wire [31:0]rnxt_rem = e_rcnt - {23'b0, e_rb};
   //loop-back sizing: algebraically equal to calc_side(rnxt_src,rnxt_rem,e_rbcfg,e_rlong)
   //reshaped so the 32b subtract stays off the critical path: rem<side0 <=> cnt < rb+side0
@@ -387,18 +390,18 @@ module dma6 #(
   wire [9:0]  rlim   = {1'b0, e_rb} + {1'b0, rnom};
   wire        rshort = (e_rcnt[31:10] == 22'd0) && (e_rcnt[9:0] < rlim);
   wire [8:0]  rside  = rshort ? (e_rcnt[8:0] - e_rb) : rnom;
-  wire [12:0] radd_l = {1'b0, e_rsrc[11:0]} + {2'b00, e_rb, 2'b00};
-  wire [10:0] rb_l   = (13'h1000 - {1'b0, radd_l[11:0]}) >> 2;
+  wire [12:0] radd_l = {1'b0, e_rsrc[11:0]} + {1'b0, e_rb, {LP_OFSH{1'b0}}};
+  wire [10:0] rb_l   = (13'h1000 - {1'b0, radd_l[11:0]}) >> LP_OFSH;
   wire [8:0]  rnxt_b0= (rb_l < {2'b0, rside}) ? rb_l[8:0] : rside;
   wire [8:0]  rnxt_b = (rnxt_b0 == 9'd0) ? 9'd1 : rnxt_b0;
-  wire [31:0]wnxt_dst = e_wdst + {e_wb, 2'b00};
+  wire [31:0]wnxt_dst = e_wdst + {e_wb, {LP_OFSH{1'b0}}};
   wire [31:0]wnxt_rem = e_wcnt - {23'b0, e_wb};
   wire [8:0]  wnom   = e_wlong ? 9'd256 : (e_wbcfg == 2'd0) ? 9'd1 : (e_wbcfg == 2'd1) ? 9'd4 : (e_wbcfg == 2'd2) ? 9'd8 : 9'd16;
   wire [9:0]  wlim   = {1'b0, e_wb} + {1'b0, wnom};
   wire        wshort = (e_wcnt[31:10] == 22'd0) && (e_wcnt[9:0] < wlim);
   wire [8:0]  wside  = wshort ? (e_wcnt[8:0] - e_wb) : wnom;
-  wire [12:0] wadd_l = {1'b0, e_wdst[11:0]} + {2'b00, e_wb, 2'b00};
-  wire [10:0] wb_l   = (13'h1000 - {1'b0, wadd_l[11:0]}) >> 2;
+  wire [12:0] wadd_l = {1'b0, e_wdst[11:0]} + {1'b0, e_wb, {LP_OFSH{1'b0}}};
+  wire [10:0] wb_l   = (13'h1000 - {1'b0, wadd_l[11:0]}) >> LP_OFSH;
   wire [8:0]  wnxt_b0= (wb_l < {2'b0, wside}) ? wb_l[8:0] : wside;
   wire [8:0]  wnxt_b = (wnxt_b0 == 9'd0) ? 9'd1 : wnxt_b0;
 
@@ -423,9 +426,9 @@ module dma6 #(
         end else begin
           rd_st <= R_AR;
           e_rsrc <= ch_src[grant_ch_r];
-          e_rcnt <= ch_len[grant_ch_r] >> 2;
-          e_rb <= calc_side(ch_src[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
-          e_rleft <= calc_side(ch_src[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
+          e_rcnt <= ch_len[grant_ch_r] >> LP_OFSH;
+          e_rb <= calc_side(ch_src[grant_ch_r], ch_len[grant_ch_r] >> LP_OFSH, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
+          e_rleft <= calc_side(ch_src[grant_ch_r], ch_len[grant_ch_r] >> LP_OFSH, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
           e_rbcfg <= ch_ctrl[grant_ch_r][3:2];
           e_rlong <= ch_ctrl[grant_ch_r][6];
           rd_fin <= 1'b0;
@@ -494,9 +497,9 @@ module dma6 #(
         end else begin
           wr_st <= W_AW;
           e_wdst <= ch_dst[grant_ch_r];
-          e_wcnt <= ch_len[grant_ch_r] >> 2;
-          e_wb <= calc_side(ch_dst[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
-          e_wleft <= calc_side(ch_dst[grant_ch_r], ch_len[grant_ch_r] >> 2, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
+          e_wcnt <= ch_len[grant_ch_r] >> LP_OFSH;
+          e_wb <= calc_side(ch_dst[grant_ch_r], ch_len[grant_ch_r] >> LP_OFSH, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
+          e_wleft <= calc_side(ch_dst[grant_ch_r], ch_len[grant_ch_r] >> LP_OFSH, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
           e_wbcfg <= ch_ctrl[grant_ch_r][3:2];
           e_wlong <= ch_ctrl[grant_ch_r][6];
           wr_fin <= 1'b0;
