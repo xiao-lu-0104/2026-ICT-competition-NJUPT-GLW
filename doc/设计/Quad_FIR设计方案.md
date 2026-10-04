@@ -105,12 +105,27 @@ quad 核扩展为 **4 条链**：`r_hist_0..3`，链 r 存 `x[4t+r-4j]`（j=0..d
   - 保留：后 5 个段和 + 中间结果 → 末级树 → accum
   - 每级逻辑 ≈ 2~3ns，各留 4ns+ 布线预算 @130MHz
 - **代价**：计算流水 +1 级 → `LP_OUT_DLY` 6→7（右移链加一位）；TB 直接验证对齐（若错位会明显失败）；资源 +~4×39 FF
-- 触发条件：aggressive phys_opt 后 WNS 仍 < 0（预计 10/4 深夜判定）- **B2 已实现并验证**（10/4 晚）：TB **128 样本 ALL PASS**（DLY=7 对齐正确）；130MHz 实现预演与 aggressive 原版**并行运行中**- **下一步**：fir_wrap 集成评估（`.P_SAMPLES_PER_CLK(2)` 写死于 346 行；双页缓冲 32bit 项）——两个选项：
+- 触发条件：aggressive phys_opt 后 WNS 仍 < 0（预计 10/4 深夜判定）- **B2 已实现并验证**（10/4 晚）：TB **128 样本 ALL PASS**（DLY=7 对齐正确）；**130MHz 实现收敛：WNS +0.115ns、0 违例**（对比原版 -0.101）
+- **10/4 深夜（重大）**：**B2 引入的"波次混合"bug——已根因修复**
+  - 现象（fir_wrap SPC=4）：长流（>20 字）输出错——pulse：y[20..23]=2、y[54..57]=0；ramp：d(n) 梯形窗（升 1/2/3/4、+4/步、饱和 136、收 3/2/1）
+  - **根因**：pre-sum 树寄存器 `r_pre_sum`（前 6 段 lane 0..23）与 post 树直连段（后 5 段 lane 24..40）在 `r_accum` 处**相差 1 个波次**（LP_CASCADE_GROUP=4 → 11 段）。**隔拍喂入掩盖**（链 2 拍不变、W-1 与 W 采样相同）、**连续满速喂入暴露**（错误集中 lane 20..27 边界带）
+  - **修复**：两半树**同沿寄存**——新增 `r_post_sum`（5 段和后寄存），`w_phase_sum = r_pre_sum + r_post_sum`（2 输入加，时序更优）；`LP_OUT_DLY` 保持 7（改成 8 实测偏 1 字，回退）
+  - **验证**：`tb_quad_mini` 四组合全绿（连续/隔拍 × ramp/pulse）＋ `tb_fir_quad` 金标准 ALL PASS ＋ `tb_fir_wrap_quad`(SPC=4) ALL PASS ＋ SPC=2 全回归全绿
+  - **B3 时序复核（修复版，10/4 深夜）**：130MHz 实现 **WNS +0.255ns / WHS +0.084ns，0 违例**（对比 B2 +0.115——**修复同时改善时序**：末级变 2 输入加）；关键路径 = lane39 DSP→post 树→`r_post_sum`（7.1ns）；资源 LUT 3020 / FF 3306 / DSP 164 / BRAM 0
+  - **块级吞吐实锤（tb_fir_wrap_quad，N=256，10/4 深夜）**：首块（含完整 init）**121 拍 = 2.12 样/拍**；**CONT 快链块 76 拍 = 3.37 样/拍**（对比：单核 309/双核 181）——**"吞吐破 3"档次达成**（@130MHz = 438 MSa/s 流式，峰值 520 MSa/s）；拆解：feed 64 + 流水 ~7 + drain/开销 ~5
+  - **双时钟系统集成（10/4 深夜，"上系统"）**：`soc_top_dual` 暴露 `P_FIR_SPC`（默认 2，透传 fir_wrap）→ **SPC=4 @ cpu 70MHz / data 130MHz 综合+实现一次收敛**：clk_fast **WNS +0.020 / WHS +0.076**、clk +0.026（0 违例，44638 端点）；资源 LUT 10570 / FF 6504 / LUTRAM 1576 / BRAM 16 / **DSP 167（69.6%）**。**全系统仿真三套全绿**：单时钟 soc_top（ALL PASS，STREAM cyc=3981）、双时钟 SPC=2（ALL PASS，cyc=4109）、**双时钟 SPC=4**（ALL PASS）。实现收敛关键：数据域最差路径在 dma6/fabric（与 SPC=2 版本基本相同），quad 核不在关键路径上
+  - **固件适配（上系统的必要配套）**：①`fir_demo` 转 **PACK 原生布局**（每总线字 2 样本，与 `fir_stream` 一致）——SPC=2/4 通吃；②`fir_stream` 块长改 **508**（原 510）：**wrap 的 BLEN 是 9 位域 ≤511**，且 508 同时被 4（quad 字）与 2（PACK 字）整除 → **任何模式都不产生"尾部补样"**（510 在 SPC=4 下会多喂 2 个未写样，曾致 X 传播）；③`tb_soc_top_dual` 参数化 + 新增 `tb_soc_top_dual_quad` 包装（SPC=4）
+  - **教训固化**：金标准 TB（tb_fir_quad）用隔拍喂入，**漏检满速连续流**——流水对齐类 bug 必须用"背靠背 fire"激励验证（tb_quad_mini 已常态提供；tb_fir_quad 新增 `+cont` 模式）- **下一步**：fir_wrap 集成评估（`.P_SAMPLES_PER_CLK(2)` 写死于 346 行；双页缓冲 32bit 项）——两个选项：
   - **选项 1**：不动 wrap，核级口径主张（TB 证据），端到端仍 0.97 样/拍@32bit
   - **选项 2**：wrap 内部缓冲加宽 64bit（读写口 32bit 适配）→ 系统内 4 样/拍流水
   - 决策点：核综合数字出来后（时间表 10/5）
 
-## 9. fir_wrap 集成设计（SPC=2/4 双分支，待决策）
+## 9. fir_wrap 集成设计（SPC=2/4 双分支，已实施）
+
+- **状态（10/4 深夜）**：**已实施并验证**——`fir_wrap` 加 `P_FIR_SPC`（默认 2）；SPC=4：in_buf/out_buf 项宽 64bit（两个 32bit 写填一项：`sw_addr[2]` 选半；读同）、`feed_words/out_words` 通用式、核透传 `.P_SAMPLES_PER_CLK(P_FIR_SPC)`
+- **验证**：`tb_fir_wrap_quad.v`（SPC=4 连续脉冲激励）ALL PASS；SPC=2 全回归 10 套全绿（零影响）
+- **双时钟建成（10/4 深夜）**：`soc_top_dual` 透传 `P_FIR_SPC`；SPC=4 实现收敛（clk_fast +0.020）+ 双时钟全系统仿真 ALL PASS（含 STREAM）；固件已适配（demo PACK 化、stream 508 样块）
+- **剩余（可选，非阻塞）**：端到端带宽账（受 32bit 总线装页限制，量化提升需 64bit 数据面）；C 驱动对 quad 的“每项 8B”文档化（demo/stream 已免改）
 
 - **参数**：`fir_wrap` 加 `P_FIR_SPC`（默认 2）→ 透传 `filt_fir`
 - **核流字宽**：16×SPC（SPC=2: 32bit 现状；SPC=4: 64bit）
