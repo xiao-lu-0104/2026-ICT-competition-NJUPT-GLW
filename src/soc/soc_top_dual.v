@@ -2,7 +2,8 @@
 //dual-clock top: cpu domain (clk) = M0 + ahb2axi; data domain (clk_fast) = crossbar/sram/fir/dma/uart
 //domains joined by axi_async_bridge (slave on cpu side) + 2ff irq sync
 module soc_top_dual #(
-  parameter         P_INIT_FILE = "none"     //board builds pass the firmware .mem path (preloaded into SRAM as BRAM INIT)
+  parameter         P_INIT_FILE = "none",    //board builds pass the firmware .mem path (preloaded into SRAM as BRAM INIT)
+  parameter integer P_FIR_SPC   = 2          //4 = quad FIR core build (64-bit stream words), 2 = dual
 )(
   input   wire  clk,
   input   wire  clk_fast,
@@ -514,6 +515,7 @@ module soc_top_dual #(
   fir_wrap #(
     .P_IDW(1),
     .P_TAPS(82),
+    .P_FIR_SPC(P_FIR_SPC),
     .P_INPUT_SAMPLE_RATE_HZ(50_000_000),
     .P_DATA_FRAC_BITS(15),
     .P_COEFF_FRAC_BITS(15),

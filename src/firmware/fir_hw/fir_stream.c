@@ -1,6 +1,8 @@
 // fir_stream.c - system-level streaming demo: dual-page ping-pong + CONT + long-burst dma
-// schedule follows tb_perf P5: 510 samples per block flow through the FIR; dma moves the
+// schedule follows tb_perf P5: 508 samples per block flow through the FIR; dma moves the
 // next input and the previous output inside the FIR compute shadow, blocks chain back-to-back.
+// 508 keeps every mode clean: 9-bit BLEN field (<=511), 4-sample words (127) and packed
+// sample pairs (254 words) both divide exactly, so no tail padding ever reaches the core.
 //
 // self-check: the same data is processed twice --
 //   run A: ping-pong overlap (this schedule)
@@ -16,7 +18,7 @@
 void print_str(const char *s);
 
 /* ---- data layout (image ends well below 0x2000) ---- */
-#define IN_SRC    0x00004000u   /* input, 6 x 1020B (PACK pairs) */
+#define IN_SRC    0x00004000u   /* input, 4 x 1016B (PACK pairs) */
 #define OUT_DST   0x00006000u   /* run A results */
 #define REF_DST   0x00009000u   /* run B results */
 
@@ -33,8 +35,8 @@ void print_str(const char *s);
 #define CH_OUT1   3u            /* even block output <- page1 */
 
 #define NBLK      4u
-#define BLK_SMP   510u
-#define BLK_BYTES 1020u
+#define BLK_SMP   508u
+#define BLK_BYTES 1016u
 
 /* CTRL: START|IEN|BURST16|SINC|DINC|LONG */
 #define DMA_CB    (DMA_CTRL_START | DMA_CTRL_IEN | DMA_CTRL_BURST16 | \
@@ -180,13 +182,13 @@ void fir_stream_demo(void)
   uint32_t k, b, fail = 0u, cyc, err, t0;
 
   fir_load_coeffs(fir_demo_coeff_get());
-  FIR_BLEN = BLK_SMP;               /* block length 510, fixed */
+  FIR_BLEN = BLK_SMP;               /* block length 508, fixed */
   FIR_CTRL = FIR_CTRL_PACK;         /* set PACK only (bit0=0): the first dma write must use the PACK layout */
   gen_input();
 
   /* ---- run A: ping-pong overlap ---- */
   dma_cfg(CH_IN0, IN_SRC, FB_IN0, BLK_BYTES); /* in(1) page0 */
-  dma_cfg(CH_IN1, IN_SRC + 1020u, FB_IN1, BLK_BYTES); /* in(2) page1 */
+  dma_cfg(CH_IN1, IN_SRC + BLK_BYTES, FB_IN1, BLK_BYTES); /* in(2) page1 */
   dma_cfg(CH_OUT0, FB_OUT0, OUT_DST, BLK_BYTES); /* out(1) page0 */
   dma_clr(CH_IN0);
   dma_clr(CH_IN1);

@@ -1,6 +1,8 @@
 `timescale 1ns/1ps
 
-module tb_soc_top_dual;
+module tb_soc_top_dual #(
+  parameter integer P_FIR_SPC = 2
+) ();
 
   reg clk;
   reg clk_fast;
@@ -22,7 +24,9 @@ module tb_soc_top_dual;
   wire txd_pc;
   wire lockup;
 
-  soc_top_dual soc_top_inst0 (
+  soc_top_dual #(
+    .P_FIR_SPC(P_FIR_SPC)
+  ) soc_top_inst0 (
     .clk(clk),
     .clk_fast(clk_fast),
     .reset_n(reset_n),

@@ -17,7 +17,7 @@ const uint32_t *fir_demo_coeff_get(void)
 void fir_run(int n)
 {
     FIR_BLEN = (uint32_t)n;
-    FIR_CTRL = 1u;
+    FIR_CTRL = FIR_CTRL_START | FIR_CTRL_PACK;
 }
 
 int fir_wait_done(int spin_max)
@@ -70,15 +70,22 @@ static void print_result(uint32_t n, uint32_t err)
 }
 
 static uint32_t out_buf[256];
+static uint32_t pack_buf[128];
 
 static int run_one(uint32_t n)
 {
-  uint32_t nbytes = n * 4u;
+  uint32_t nwords = n >> 1;      /* PACK layout: two samples per bus word */
   uint32_t err = 0;
-  uint32_t j;
+  uint32_t j, w;
   int ok = 1;
 
-  if (dma_copy(0, (uint32_t)fir_demo_input, FIR_IN_BUF, nbytes) != 0)
+  for (w = 0; w < nwords; w++)
+    pack_buf[w] = ((fir_demo_input[2*w + 1] & 0xFFFFu) << 16) |
+                  (fir_demo_input[2*w] & 0xFFFFu);
+
+  FIR_CTRL = FIR_CTRL_PACK;      /* layout for the IN_BUF DMA writes below */
+
+  if (dma_copy(0, (uint32_t)pack_buf, FIR_IN_BUF, nwords * 4u) != 0)
     ok = 0;
 
   if (ok)
@@ -88,7 +95,7 @@ static int run_one(uint32_t n)
       ok = 0;
   }
 
-  if (ok && dma_copy(1, FIR_OUT_BUF, (uint32_t)out_buf, nbytes) != 0)
+  if (ok && dma_copy(1, FIR_OUT_BUF, (uint32_t)out_buf, nwords * 4u) != 0)
     ok = 0;
 
   if (!ok)
@@ -99,7 +106,9 @@ static int run_one(uint32_t n)
 
   for (j = 0; j < n; j++)
   {
-    int d = (int16_t)(out_buf[j] & 0xFFFFu) - (int16_t)(fir_demo_expect[j] & 0xFFFFu);
+    uint16_t got = (j & 1u) ? (uint16_t)(out_buf[j >> 1] >> 16)
+                            : (uint16_t)(out_buf[j >> 1] & 0xFFFFu);
+    int d = (int16_t)got - (int16_t)(fir_demo_expect[j] & 0xFFFFu);
     if (d < 0)
       d = -d;
     if ((uint32_t)d > err)
