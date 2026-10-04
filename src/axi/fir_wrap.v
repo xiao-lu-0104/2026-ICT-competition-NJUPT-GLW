@@ -3,6 +3,7 @@ module fir_wrap #(
   parameter   integer P_IDW                  = 1,
   parameter   integer P_TAPS                 = 82,
   parameter   integer P_FIR_SPC              = 2,   //2 = dual core (32-bit stream words), 4 = quad core (64-bit stream words)
+  parameter   integer P_DW                   = 32,  //AXI slave data width: 32 (legacy) or 64 (64-bit data plane); 64 requires P_FIR_SPC=4
   parameter   integer P_INPUT_SAMPLE_RATE_HZ = 1_000_000,
   parameter   integer P_DATA_FRAC_BITS       = 15,
   parameter   integer P_COEFF_FRAC_BITS      = 15,
@@ -19,8 +20,8 @@ module fir_wrap #(
   input   wire [1:0]       s_awburst,
   input   wire             s_awvalid,
   output  wire             s_awready,
-  input   wire [31:0]      s_wdata,
-  input   wire [3:0]       s_wstrb,
+  input   wire [P_DW-1:0]  s_wdata,
+  input   wire [P_DW/8-1:0]s_wstrb,
   input   wire             s_wlast,
   input   wire             s_wvalid,
   output  wire             s_wready,
@@ -37,7 +38,7 @@ module fir_wrap #(
   input   wire             s_arvalid,
   output  wire             s_arready,
   output  wire [P_IDW-1:0] s_rid,
-  output  wire [31:0]      s_rdata,
+  output  wire [P_DW-1:0]  s_rdata,
   output  wire [1:0]       s_rresp,
   output  wire             s_rlast,
   output  wire             s_rvalid,
@@ -45,6 +46,7 @@ module fir_wrap #(
 );
 
   localparam integer NCOEF = (P_TAPS + 1) / 2;
+  localparam integer LP_BYTES = P_DW / 8;   //bytes per AXI beat (4 or 8)
 
   localparam [2:0] F_IDLE=3'd0, F_LOAD=3'd1, F_COMMIT=3'd2, F_RUN=3'd3, F_RESET=3'd4;
 
@@ -86,9 +88,15 @@ module fir_wrap #(
   reg [7:0]sr_left;
   reg [P_IDW-1:0]r_id_r;
 
-  reg [31:0]rd_mux;
+  reg [31:0]rd_mux32;
+  reg [P_DW-1:0]rd_mux;
 
-  wire [31:0]wmask = {{8{s_wstrb[3]}}, {8{s_wstrb[2]}}, {8{s_wstrb[1]}}, {8{s_wstrb[0]}}};
+  //lane-aware register interface: on a 64-bit port a 32-bit access sits in the half selected by addr[2];
+  //on the legacy 32-bit port everything is lane 0
+  wire [3:0]  wstrb_l = (P_DW == 64) ? (sw_addr[2] ? s_wstrb[7:4] : s_wstrb[3:0]) : s_wstrb;
+  wire [31:0] wdat_l  = (P_DW == 64) ? (sw_addr[2] ? s_wdata[63:32] : s_wdata[31:0]) : s_wdata;
+  wire [31:0] wmask_l = {{8{wstrb_l[3]}}, {8{wstrb_l[2]}}, {8{wstrb_l[1]}}, {8{wstrb_l[0]}}};
+  integer bp;
 
   wire bus_wr = sw_active && s_wvalid;
   wire wr_regs = bus_wr && (sw_addr[11:8] == 4'h0);
@@ -99,8 +107,8 @@ module fir_wrap #(
   wire wr_inbuf = bus_wr && (sw_addr[11:10] == 2'b01);
   wire wr_pg = (sw_addr[31:12] == 20'h40002);
   wire [7:0]wr_widx = (P_FIR_SPC == 4) ? sw_addr[9:3] : (pack_mode_r ? sw_addr[9:2] : sw_addr[9:3]);
-  wire start_evt = wr_ctrl && wmask[0] && s_wdata[0];
-  wire clr_done_evt = wr_stat && wmask[1] && s_wdata[1];
+  wire start_evt = wr_ctrl && wmask_l[0] && wdat_l[0];
+  wire clr_done_evt = wr_stat && wmask_l[1] && wdat_l[1];
 
   //fir core stream ports
   wire s_axis_data_tready;
@@ -138,21 +146,24 @@ module fir_wrap #(
       start_d <= 1'b0;
     end else begin
       start_d <= start_evt;
-      if (wr_blen && !busy_r) block_len <= s_wdata[8:0];
-      if (wr_ctrl && wmask[0]) begin
-        cont_mode_r <= s_wdata[1];
-        pack_mode_r <= s_wdata[2];
-        in_page_r <= s_wdata[3];
-        out_page_r <= s_wdata[4];
+      if (wr_blen && !busy_r) block_len <= wdat_l[8:0];
+      if (wr_ctrl && wmask_l[0]) begin
+        cont_mode_r <= wdat_l[1];
+        pack_mode_r <= wdat_l[2];
+        in_page_r <= wdat_l[3];
+        out_page_r <= wdat_l[4];
       end
     end
   end
 
   always @(posedge clk) begin
-    if (wr_coeff) coeff_stage[sw_addr[7:2]] <= s_wdata[15:0];
+    if (wr_coeff) coeff_stage[sw_addr[7:2]] <= wdat_l[15:0];
     if (wr_inbuf) begin
-      //single write port, per-half enables
-      if (P_FIR_SPC == 4) begin
+      //single write port; 64-bit port applies byte lanes in place, 32-bit port keeps half-select
+      if (P_DW == 64) begin
+        for (bp = 0; bp < 8; bp = bp + 1)
+          if (s_wstrb[bp]) in_buf[{wr_pg, wr_widx}][8*bp +: 8] <= s_wdata[8*bp +: 8];
+      end else if (P_FIR_SPC == 4) begin
         //quad mode: two 32-bit writes fill one 64-bit entry (4 samples)
         if (sw_addr[2] == 1'b0)
           in_buf[{wr_pg, wr_widx}][31:0]  <= s_wdata;
@@ -274,7 +285,7 @@ module fir_wrap #(
         end
       end else if (s_wvalid) begin
         //writes applied in block A
-        sw_addr <= sw_addr + 32'd4;
+        sw_addr <= sw_addr + LP_BYTES;
         if (s_wlast) begin
           sw_active <= 1'b0;
           b_valid <= 1'b1;
@@ -315,7 +326,7 @@ module fir_wrap #(
             sr_active <= 1'b0;
           end else begin
             sr_left <= sr_left - 8'd1;
-            sr_addr <= sr_addr + 32'd4;
+            sr_addr <= sr_addr + LP_BYTES;
           end
         end
       end
@@ -329,25 +340,35 @@ module fir_wrap #(
   wire [16*P_FIR_SPC-1:0]rd_out_wrd = out_buf[{rd_pg, rd_widx}];
 
   always @(*) begin
-    rd_mux = 32'h0;
+    rd_mux32 = 32'h0;
     if (sr_addr[11:8] == 4'h0) begin
       case (sr_addr[5:2])
-        4'd0: rd_mux = {27'b0, out_page_r, in_page_r, pack_mode_r, cont_mode_r, 1'b0};
-        4'd1: rd_mux = {30'b0, done_r, busy_r};
-        4'd2: rd_mux = P_TAPS;
-        4'd3: rd_mux = {23'b0, block_len};
-        default: rd_mux = 32'h0;
+        4'd0: rd_mux32 = {27'b0, out_page_r, in_page_r, pack_mode_r, cont_mode_r, 1'b0};
+        4'd1: rd_mux32 = {30'b0, done_r, busy_r};
+        4'd2: rd_mux32 = P_TAPS;
+        4'd3: rd_mux32 = {23'b0, block_len};
+        default: rd_mux32 = 32'h0;
       endcase
     end else if (sr_addr[11:8] == 4'h1 && sr_addr[7:2] <= 6'd40) begin
-      rd_mux = {16'b0, coeff_stage[sr_addr[7:2]]};
-    end else if (sr_addr[11:10] == 2'b01) begin
-      if (P_FIR_SPC == 4) rd_mux = sr_addr[2] ? rd_in_wrd[63:32] : rd_in_wrd[31:0];
+      rd_mux32 = {16'b0, coeff_stage[sr_addr[7:2]]};
+    end
+  end
+
+  always @(*) begin
+    if (sr_addr[11:10] == 2'b01) begin
+      //IN buffer: 64-bit port returns the full entry (byte lanes absolute); legacy port keeps half-select
+      if (P_DW == 64) rd_mux = rd_in_wrd;
+      else if (P_FIR_SPC == 4) rd_mux = sr_addr[2] ? rd_in_wrd[63:32] : rd_in_wrd[31:0];
       else if (pack_mode_r) rd_mux = rd_in_wrd;
       else rd_mux = {16'b0, sr_addr[2] ? rd_in_wrd[31:16] : rd_in_wrd[15:0]};
     end else if (sr_addr[11:10] == 2'b10) begin
-      if (P_FIR_SPC == 4) rd_mux = sr_addr[2] ? rd_out_wrd[63:32] : rd_out_wrd[31:0];
+      if (P_DW == 64) rd_mux = rd_out_wrd;
+      else if (P_FIR_SPC == 4) rd_mux = sr_addr[2] ? rd_out_wrd[63:32] : rd_out_wrd[31:0];
       else if (pack_mode_r) rd_mux = rd_out_wrd;
       else rd_mux = {16'b0, sr_addr[2] ? rd_out_wrd[31:16] : rd_out_wrd[15:0]};
+    end else begin
+      //register/coeff space on a 64-bit port: 32-bit value sits in the half selected by the byte address
+      rd_mux = (P_DW == 64) ? (sr_addr[2] ? {rd_mux32, 32'h0} : {32'h0, rd_mux32}) : rd_mux32;
     end
   end
 
