@@ -25,8 +25,9 @@ report_timing_summary -file $root/doc/wukong/quad_timing.rpt
 opt_design
 place_design
 route_design
-phys_opt_design
+phys_opt_design -directive AggressiveExplore
 
+write_checkpoint -force $root/doc/wukong/quad_impl.dcp
 report_timing_summary -file $root/doc/wukong/quad_timing_impl.rpt
 report_utilization -file $root/doc/wukong/quad_util_impl.rpt
 

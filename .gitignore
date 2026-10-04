@@ -17,6 +17,7 @@ doc/赛题/*
 !doc/wukong/
 doc/wukong/*
 !doc/wukong/*.rpt
+!doc/wukong/*.md
 
 # ---- 完整 ARM 交付包（vendor，版权限制，不进库）----
 vendor/
