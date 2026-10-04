@@ -5,8 +5,8 @@
 //entry, two results per 32-bit read word).
 module tb_fir_wrap_quad;
 
-  localparam integer NB = 100;                 //samples
-  localparam integer NENT = (NB + 3) / 4;      //25 entries of 4 samples
+  localparam integer NB = 256;                 //samples (N=256 block, same as tb_perf P2)
+  localparam integer NENT = (NB + 3) / 4;      //64 entries of 4 samples
   localparam [31:0]FB = 32'h4000_0000;
 
   reg clk;
@@ -220,6 +220,32 @@ module tb_fir_wrap_quad;
   integer expected;
   reg [31:0]rd;
 
+  //block cycle counters: armed before the CTRL write, frozen at o_done
+  integer  cyc_ctr;
+  integer  cyc_ctr2;
+  reg      timing;
+  reg      timing2;
+  always @(posedge clk) begin
+    if (timing) begin
+      if (o_done) begin
+        timing = 1'b0;
+        $display("[perf] quad block1 N=%0d: %0d cycles (%.2f samples/cycle)",
+                 NB, cyc_ctr, NB * 1.0 / cyc_ctr);
+      end else begin
+        cyc_ctr = cyc_ctr + 1;
+      end
+    end
+    if (timing2) begin
+      if (o_done) begin
+        timing2 = 1'b0;
+        $display("[perf] quad block2 CONT N=%0d: %0d cycles (%.2f samples/cycle)",
+                 NB, cyc_ctr2, NB * 1.0 / cyc_ctr2);
+      end else begin
+        cyc_ctr2 = cyc_ctr2 + 1;
+      end
+    end
+  end
+
   //ramp stimulus x[i] = i+1 and a fully general convolution reference
   reg     [15:0] xramp [0:255];
   integer yref   [0:255];
@@ -265,6 +291,10 @@ module tb_fir_wrap_quad;
     c_id = 0;
     errs = 0;
     done_cnt = 0;
+    cyc_ctr = 0;
+    cyc_ctr2 = 0;
+    timing = 1'b0;
+    timing2 = 1'b0;
     reset_n = 0;
     #100;
     reset_n = 1;
@@ -304,6 +334,8 @@ module tb_fir_wrap_quad;
     end
 
     //start
+    cyc_ctr  = 0;
+    timing   = 1'b1;
     axi_wr(FB, 32'h1);
 
     //poll done
@@ -349,7 +381,42 @@ module tb_fir_wrap_quad;
       end
     end
 
-    if (errs == 0) $display("==== FIR WRAP QUAD ALL PASS ====");
+    //block 2: CONT chained block, all-zero payload -> all-zero outputs
+    for (j = 0; j < NENT; j = j + 1) begin
+      axi_wr(FB + 32'h400 + j * 8,     32'h0000_0000);
+      axi_wr(FB + 32'h400 + j * 8 + 4, 32'h0000_0000);
+    end
+    cyc_ctr2 = 0;
+    timing2  = 1'b1;
+    axi_wr(FB, 32'h3);                  //START | CONT (no reload/reset)
+    i = 0;
+    rd = 32'h0;
+    while ((i < 2000) && !rd[1]) begin
+      axi_rd(FB + 32'h004, rd);
+      i = i + 1;
+    end
+    if (!rd[1]) begin
+      errs = errs + 1;
+      $display("  [FAIL] block2 done timeout STATUS=%h", rd);
+    end
+    for (i = 0; i < NB; i = i + 1) begin
+      if ((i % 2) == 0) begin
+        axi_rd(FB + 32'h800 + (i / 2) * 4, rd);
+        if (rd[15:0] !== 16'h0) begin
+          errs = errs + 1;
+          if (errs <= 10)
+            $display("  [MISMATCH2] y[%0d]=%0d expect 0", i, rd[15:0]);
+        end
+      end else begin
+        if (rd[31:16] !== 16'h0) begin
+          errs = errs + 1;
+          if (errs <= 10)
+            $display("  [MISMATCH2] y[%0d]=%0d expect 0", i, rd[31:16]);
+        end
+      end
+    end
+
+    if (errs == 0) $display("==== FIR WRAP QUAD ALL PASS (2 blocks) ====");
     else $display("==== %0d ERRORS ====", errs);
     $fclose(feed_fd);
     $finish;
