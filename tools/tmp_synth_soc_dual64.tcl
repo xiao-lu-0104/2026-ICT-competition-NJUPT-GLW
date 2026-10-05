@@ -39,11 +39,11 @@ set_clock_groups -asynchronous -group [get_clocks clk] -group [get_clocks clk_fa
 report_utilization -file $root/doc/wukong/dual64_synth_util.rpt
 report_timing_summary -file $root/doc/wukong/dual64_synth_timing.rpt
 
-opt_design
-place_design
-phys_opt_design
-route_design
-phys_opt_design
+opt_design -directive Explore
+place_design -directive ExtraTimingOpt
+phys_opt_design -directive AggressiveExplore
+route_design -directive Explore
+phys_opt_design -directive AggressiveExplore
 
 write_checkpoint -force $root/doc/wukong/dual64_impl.dcp
 report_timing_summary -file $root/doc/wukong/dual64_impl_timing.rpt

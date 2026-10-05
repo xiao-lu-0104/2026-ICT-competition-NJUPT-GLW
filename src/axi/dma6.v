@@ -75,8 +75,8 @@ module dma6 #(
   localparam  integer LP_BYTES = P_MDW / 8;               //4 or 8: bytes per beat
   localparam  integer LP_OFSH  = (P_MDW == 64) ? 3 : 2;   //addr bits below one beat (=shift for beats)
   localparam [1:0] C_IDLE=2'd0, C_RUN=2'd1;
-  localparam [2:0] R_IDLE=3'd0, R_AR=3'd1, R_DAT=3'd2;
-  localparam [2:0] W_IDLE=3'd0, W_AW=3'd1, W_DAT=3'd2, W_B=3'd3;
+  localparam [2:0] R_IDLE=3'd0, R_AR=3'd1, R_DAT=3'd2, R_CALC=3'd3;
+  localparam [2:0] W_IDLE=3'd0, W_AW=3'd1, W_DAT=3'd2, W_B=3'd3, W_CALC=3'd4;
 
   //channel_registers(block A)
   reg [31:0]ch_src [0:5];
@@ -424,17 +424,19 @@ module dma6 #(
           rd_st <= R_IDLE;
           rd_fin <= 1'b0;
         end else begin
-          rd_st <= R_AR;
+          rd_st <= R_CALC;   //split stage: burst sizing computed from the freshly latched regs
           e_rsrc <= ch_src[grant_ch_r];
           e_rcnt <= ch_len[grant_ch_r] >> LP_OFSH;
-          e_rb <= calc_side(ch_src[grant_ch_r], ch_len[grant_ch_r] >> LP_OFSH, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
-          e_rleft <= calc_side(ch_src[grant_ch_r], ch_len[grant_ch_r] >> LP_OFSH, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
           e_rbcfg <= ch_ctrl[grant_ch_r][3:2];
           e_rlong <= ch_ctrl[grant_ch_r][6];
           rd_fin <= 1'b0;
           rd_err_r <= 1'b0;
           rp <= 6'd0;
         end
+      end else if (rd_st == R_CALC) begin
+        e_rb <= calc_side(e_rsrc, e_rcnt, e_rbcfg, e_rlong);
+        e_rleft <= calc_side(e_rsrc, e_rcnt, e_rbcfg, e_rlong);
+        rd_st <= R_AR;
       end else if (rd_st == R_AR) begin
         if (wr_err_r) begin
           rd_fin <= 1'b1;
@@ -495,17 +497,19 @@ module dma6 #(
           wr_st <= W_IDLE;
           wr_fin <= 1'b0;
         end else begin
-          wr_st <= W_AW;
+          wr_st <= W_CALC;   //split stage: burst sizing computed from the freshly latched regs
           e_wdst <= ch_dst[grant_ch_r];
           e_wcnt <= ch_len[grant_ch_r] >> LP_OFSH;
-          e_wb <= calc_side(ch_dst[grant_ch_r], ch_len[grant_ch_r] >> LP_OFSH, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
-          e_wleft <= calc_side(ch_dst[grant_ch_r], ch_len[grant_ch_r] >> LP_OFSH, ch_ctrl[grant_ch_r][3:2], ch_ctrl[grant_ch_r][6]);
           e_wbcfg <= ch_ctrl[grant_ch_r][3:2];
           e_wlong <= ch_ctrl[grant_ch_r][6];
           wr_fin <= 1'b0;
           wr_err_r <= 1'b0;
           wp <= 6'd0;
         end
+      end else if (wr_st == W_CALC) begin
+        e_wb <= calc_side(e_wdst, e_wcnt, e_wbcfg, e_wlong);
+        e_wleft <= calc_side(e_wdst, e_wcnt, e_wbcfg, e_wlong);
+        wr_st <= W_AW;
       end else if (wr_st == W_AW) begin
         if ({3'b0, lvl} >= w_need) begin
           if (m_awready) begin
