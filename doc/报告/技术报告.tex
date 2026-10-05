@@ -8,6 +8,8 @@
 \usepackage{longtable}
 \usepackage{tabularx}
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\xeCJKDeclareCharClass{CJK}{"2460 -> "24FF, "2248 -> "2248, "2264 -> "2264}
+\setlength{\emergencystretch}{2em}
 \usepackage{xcolor}
 \usepackage{listings}
 \lstdefinestyle{cmd}{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible,keepspaces=true,frame=single,rulecolor=\color{gray!50},backgroundcolor=\color{gray!10},xleftmargin=3mm,xrightmargin=2mm}
@@ -101,14 +103,14 @@ DMA 带宽 & 270\,MB/s（长笔，效率 96.5\%）；双时钟 32b 502\,MB/s；\
 \begin{itemize}
   \item 总线互连基于 AXI 协议，支持单拍与 Burst 传输，并包含 AHB→AXI 桥（面向 Cortex-M0）与 AXI→APB 桥（面向低速外设）；
   \item 存储系统：片内 SRAM（指令 + 数据），通过 AXI 互连挂载；
-  \item 6 通道独立 DMA，支持存储器↔FIR、存储器↔存储器、UART↔存储器等传输，支持 AXI Burst 与硬件链式；
+  \item 6 通道独立 DMA，支持存储器$\leftrightarrow$FIR、存储器$\leftrightarrow$存储器、UART$\leftrightarrow$存储器等传输，支持 AXI Burst 与硬件链式；
   \item 提供 C 语言驱动程序：CPU 配置 FIR 系数、下发 DMA 任务、读取滤波结果（软硬协同验证）；
   \item 最终设计可综合、可布局布线、时序收敛，主频 $\geq$ 25\,MHz（本设计在目标器件上已实现 70\,MHz 时序收敛）。
 \end{itemize}
 
 \subsection{设计目标与达成状态}
 
-设计指标以命题要求为基线，并结合决赛四项性能指标（FIR 吞吐、DMA 带宽、主频、延迟）设定内部目标；当前达成状态如表~\ref{tab:goals} 所示。表内【】标注项为板级实测复核点，随上板进展回填。
+设计指标以命题要求为基线，并结合决赛四项性能指标（FIR 吞吐、DMA 带宽、主频、延迟）设定内部目标；当前达成状态如表~\ref{tab:goals} 所示；标记【上板构建复核】的项为板级实测复核点，随上板进展回填。
 
 \begin{table}[htbp]
 \centering\small
@@ -233,7 +235,7 @@ AXI 协议合规 & 15 & 自研 AXI 互连/两座桥；协议子集假设文档�
 \label{fig:flow}
 \end{figure}
 
-\textbf{数据源与速率口径}：当前演示由上位机经 UART 下载数据块，属"离线装载"模式；数据面本身与数据源解耦，外部 ADC 采集前端经 DMA 直连即可接入，无需改动 FIR 与调度逻辑（FIR 完成脉冲已接至 DMA 外部触发）。速率口径上，四核的等价输入吞吐为 $4\ \mathrm{样本/拍}\times 70\,\mathrm{MHz}=280$\,MSa/s（130\,MHz 数据域下达 520\,MSa/s 峰值），流式全链（含搬运，32 位口径）约 $0.88\times 70 \approx 62$\,MSa/s；瓶颈在总线搬运而非滤波计算——64 位数据面已把供数上限提到 $\approx$3.9 样本/拍（7.87\,B/拍），与四核 8\,B/拍需求基本对齐。
+\textbf{数据源与速率口径}：当前演示由上位机经 UART 下载数据块，属"离线装载"模式；数据面本身与数据源解耦，外部 ADC 采集前端经 DMA 直连即可接入，无需改动 FIR 与调度逻辑（FIR 完成脉冲已接至 DMA 外部触发）。速率口径上，四核的等价输入吞吐为 $4\ \text{样本/拍}\times 70\,\mathrm{MHz}=280$\,MSa/s（130\,MHz 数据域下达 520\,MSa/s 峰值），流式全链（含搬运，32 位口径）约 $0.88\times 70 \approx 62$\,MSa/s；瓶颈在总线搬运而非滤波计算——64 位数据面已把供数上限提到 $\approx$3.9 样本/拍（7.87\,B/拍），与四核 8\,B/拍需求基本对齐。
 
 \textbf{面向 ADC 的直连扩展}：数据面与数据源解耦（块缓冲 + DMA + ext\_trig 已就绪），外部 ADC 经“ADC $\to$ SRAM（DMA 外设口，SINC 固定地址）$\to$ FIR 块处理 $\to$ 输出”即可接入，无需改动 FIR 与调度逻辑；按核吞吐上限（4 样本/拍，130\,MHz 下达 520\,MSa/s）或流式全链（$\approx$62\,MSa/s @70\,MHz）选择块长与节拍即可。
 
@@ -459,10 +461,10 @@ Crossbar 按地址高位 [31:12] 粗译码：\texttt{20'h40000}→FIR 页 0、\t
 接口 & 协议/宽度 & 说明 \\
 \midrule
 时钟与复位 & 基础单域 70\,MHz；双时钟配置 70 + 130\,MHz & 基础配置全系统同源；双时钟经五通道异步桥与 2FF 中断同步跨域（异步时钟组约束） \\
-AHB-Lite（M0↔桥） & 32 位地址/数据，两相流水 & 字节使能、单拍事务 \\
+AHB-Lite（M0$\leftrightarrow$桥） & 32 位地址/数据，两相流水 & 字节使能、单拍事务 \\
 AXI4 主口 $\times$2 & 桥（ID=0）、DMA（ID=1） & 五通道；单拍与 INCR burst \\
 AXI4 从口 $\times$4 & SRAM / FIR / DMA 寄存器 / APB（含默认） & 同源从口时序；B/R 响应 ID 回显 \\
-APB3（桥↔UART） & 32 位，SETUP/ACCESS & PREADY/PSLVERR 完整支持 \\
+APB3（桥$\leftrightarrow$UART） & 32 位，SETUP/ACCESS & PREADY/PSLVERR 完整支持 \\
 中断 & DMA6$\to$IRQ0--5，UART$\to$IRQ6 & 电平保持，W1C 清除；M0 IRQ 高有效 \\
 触发链 & FIR done $\to$ ext\_trig & DMA 触发源 2（外部事件），硬件接力 \\
 固件镜像 & \texttt{fw.mem}（32 位字流） & 仿真 \texttt{\$readmemh} 与上板初始化同格式 \\
@@ -1281,7 +1283,7 @@ Block RAM / DSP & 16 / 85 & 16 / 85 \\
 \centering\small
 \caption{64 位数据面版本实现数据（布局布线后，xc7a100tfgg676-2）}
 \label{tab:dual64impl}
-\begin{tabular}{@{}l l@{}}
+\begin{tabularx}{\textwidth}{@{}l L@{}}
 \toprule
 项 & 结果 \\
 \midrule
@@ -1291,21 +1293,21 @@ CPU 域 70\,MHz & WNS $+$0.047\,ns；WHS $+$0.076\,ns \\
 Block RAM / DSP & 16 / 167（69.6\%） \\
 固件流式演示 STREAM & 3885 周期（32 位双时钟口径 4054，$-4.1\%$；CPU 70\,MHz 计数） \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 \begin{table}[htbp]
 \centering\small
 \caption{纯 DMA 流式带宽专测（16\,KB SRAM$\to$SRAM，\texttt{tb\_dma\_bw}；64 位路径含真实 axi\_merge64 仲裁，32 位对照为直连口径）}
 \label{tab:bw64}
-\begin{tabular}{@{}l r r r@{}}
+\begin{tabularx}{\textwidth}{@{}l L r r@{}}
 \toprule
 模式 & 64 位数据面 & 32 位数据面 & 加速比 \\
 \midrule
 长笔 256 拍 & \textbf{2081 拍 $=$ 7.87\,B/周期 $=$ 1.023\,GB/s（效率 98\%）} & 4145 拍 $=$ 0.513\,GB/s & \textbf{1.99$\times$} \\
 8 拍突发 & 2569 拍 $=$ 0.829\,GB/s & 5129 拍 $=$ 0.415\,GB/s & 1.99$\times$ \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 带宽专测结论：读写两条流全程并发（2080 个数据周期中 2017 个为同拍双握手），64 位长笔已达读流理论上限（2048 拍）的 98\%，每突发固定开销约 2 拍（8 拍模式降至 79\% 效率，64/32 位同构）；拷贝数据逐字校验通过。该测试同时覆盖了 256 拍长突发经由 \texttt{axi\_merge64} 的全部路径。
@@ -1361,7 +1363,7 @@ FIR 与系统吞吐实测：
 \begin{table}[htbp]
 \centering\small
 \caption{FIR 与系统吞吐}
-\begin{tabularx}{\textwidth}{@{}L l@{}}
+\begin{tabularx}{\textwidth}{@{}>{\hsize=0.75\hsize}L >{\hsize=1.25\hsize}L@{}}
 \toprule
 场景 & 实测 \\
 \midrule
@@ -1390,7 +1392,7 @@ FIR 快链块（N=256，CONT 连续流）：单/双/四核 & 309 / 181 / \textbf
 \begin{table}[htbp]
 \centering\small
 \caption{决赛四项性能指标与资源（当前实测口径）}
-\begin{tabularx}{\textwidth}{@{}l L l@{}}
+\begin{tabularx}{\textwidth}{@{}l >{\hsize=0.7\hsize}L >{\hsize=1.3\hsize}L@{}}
 \toprule
 指标 & 命题要求 & 本设计 \\
 \midrule
