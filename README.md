@@ -68,9 +68,11 @@ Vivado 图形界面：打开 project/ICT_proj/ICT_proj.xpr，Add Sources 加入�
 
 ```powershell
 cd src/firmware
-arm-none-eabi-gcc -mcpu=cortex-m0 -mthumb -Os -Wall -Wextra -ffreestanding -nostdlib -nostartfiles -T link.ld -Ifir_hw -Idma_hw '-Wl,--no-warn-rwx-segments' startup.s main.c fir_hw/fir_demo.c dma_hw/dma_demo.c -o fw.elf -lgcc
+arm-none-eabi-gcc -mcpu=cortex-m0 -mthumb -Os -Wall -Wextra -ffreestanding -nostdlib -nostartfiles -T link.ld -Ifir_hw -Idma_hw '-Wl,--no-warn-rwx-segments' startup.s main.c fir_hw/fir_demo.c fir_hw/fir_stream.c dma_hw/dma_demo.c -o fw.elf -lgcc
 arm-none-eabi-objcopy -O binary fw.elf fw.bin
 python bin2mem.py fw.bin fw.mem
+# 板级 64b 数据面（P_DW=64 的 SRAM / 顶层 bit 内置镜像）：
+python ..\..\tools\bin2mem64.py fw.bin fw64.mem
 ```
 
 ## 设计约定

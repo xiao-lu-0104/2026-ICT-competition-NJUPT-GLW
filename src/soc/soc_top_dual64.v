@@ -4,8 +4,9 @@
 //+ 64b SRAM + 64b FIR; the 64b DMA master bypasses the crossbar via an address demux.
 //domains joined by axi_async_bridge (32b, unchanged) + 2ff irq sync.
 module soc_top_dual64 #(
-  parameter         P_INIT_FILE = "none",    //board builds pass the firmware .mem path (64b lines)
-  parameter integer P_FIR_SPC   = 4          //4 = quad FIR core (64-bit stream words); this top requires 4
+  parameter         P_INIT_FILE   = "none",    //board builds pass the firmware .mem path (64b lines)
+  parameter integer P_FIR_SPC     = 4,         //4 = quad FIR core (64-bit stream words); this top requires 4
+  parameter integer P_CLK_FAST_HZ = 130_000_000 //uart divisor follows the actual fast-domain clock (board: 126 MHz)
 )(
   input   wire  clk,
   input   wire  clk_fast,
@@ -850,7 +851,7 @@ module soc_top_dual64 #(
   );
 
   uart #(
-    .P_CLK_FRE(130000000),  //115200 -> DIV=1128 (fast domain)
+    .P_CLK_FRE(P_CLK_FAST_HZ),  //115200 -> DIV=1128 @130MHz, 1093 @126MHz (fast domain)
     .P_BAUDRATE(115200)
   ) uart_inst0 (
     .clk(clk_fast),

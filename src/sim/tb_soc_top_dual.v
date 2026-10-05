@@ -241,7 +241,7 @@ module tb_soc_top_dual #(
     $display("FIR demo test:");
 
     k = 0;
-    while (!demo_done && (k < 1000000)) begin
+    while (!demo_done && (k < 2500000)) begin
       @(posedge clk);
       k = k + 1;
     end
@@ -252,6 +252,17 @@ module tb_soc_top_dual #(
 
     $display("");
     $display("UART echo test:");
+
+    //wait for the boot UART log to fully drain: txd must stay high for >1 char time
+    i = 0;
+    while (i == 0) begin
+      while (txd_pc !== 1'b1) @(posedge clk);
+      i = 1;
+      for (j = 0; j < 14000; j = j + 1) begin
+        @(posedge clk);
+        if (txd_pc !== 1'b1) i = 0;
+      end
+    end
 
     //byte1
     fork
