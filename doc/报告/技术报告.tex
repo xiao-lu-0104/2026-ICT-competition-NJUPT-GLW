@@ -45,9 +45,9 @@
 \begin{abstract}
 本设计面向国产化竞赛命题，在 Xilinx Artix-7 FPGA（XC7A100T）上实现了一款以 ARM Cortex-M0 为 CPU、以 81 阶（82 抽头）FIR 数字滤波器为加速核心的 SoC 处理器。除命题指定的 CPU 核外，\textbf{AXI 总线互连、AHB→AXI 桥、AXI→APB 桥、6 通道 DMA、FIR 加速器、存储控制器与 UART 均为自主设计}。
 
-系统以 32 位小端控制面配合可切换的数据面，提供三套经完整验证的配置：\textbf{基础单时钟域 70\,MHz}、\textbf{双时钟域数据面（CPU 域 70\,MHz + 数据域 130\,MHz，以自研五通道异步 AXI 桥连接）}与\textbf{第二代 64 位数据面}（SRAM/FIR/DMA 通路拓宽至 64 位，自研 \texttt{axi\_merge64} 合并 CPU 32 位单拍访问与 DMA 64 位突发，读写双流全并发）；自研 2$\times$4 AXI Crossbar 提供地址译码、轮询仲裁与 ID 回程路由；DMA 采用“单引擎 + 6 配置集”结构，支持短笔/长笔（单笔 $\leq$256 拍）传输、硬件链式、4\,KB 边界自动拆分与错误安全机制；FIR 加速器以系数对称折叠将 81 阶折叠为 41 次乘加/样本，配合奇偶双引擎 DSP48E1 级联链、32 位打包与双页乒乓数据面，稳态吞吐 2 样本/拍，全定点 Q1.15 数据通路。
+系统以 32 位小端控制面配合可切换的数据面，提供三套经完整验证的配置：\textbf{基础单时钟域 70\,MHz}、\textbf{双时钟域数据面（CPU 域 70\,MHz + 数据域 130\,MHz，以自研五通道异步 AXI 桥连接）}与\textbf{第二代 64 位数据面}（SRAM/FIR/DMA 通路拓宽至 64 位，自研 \texttt{axi\_merge64} 合并 CPU 32 位单拍访问与 DMA 64 位突发，读写双流全并发）；自研 2$\times$4 AXI Crossbar 提供地址译码、轮询仲裁与 ID 回程路由；DMA 采用“单引擎 + 6 配置集”结构，支持短笔/长笔（单笔 $\leq$256 拍）传输、硬件链式、4\,KB 边界自动拆分与错误安全机制；FIR 加速器以系数对称折叠将 81 阶折叠为 41 次乘加/样本，配合四相位四引擎 DSP48E1 级联链（$4\times41$ 乘加）与 64 位打包双页乒乓数据面，核峰值吞吐 4 样本/拍（块级实测快链 3.37 样本/拍），全定点 Q1.15 数据通路。
 
-功能与验证方面：全系统仿真（含 CPU 固件、总线、FIR、DMA、UART 与中断）一次通过 \texttt{ALL PASS}；软硬协同链路“CPU 配系数 → DMA 搬运 → FIR 滤波 → DMA 搬回 → CPU 比对 → 串口输出”在 64/128/256 三种块长下\textbf{与软件参考值逐位一致（误差 0 LSB，验收要求 $\leq$ 32 LSB）}；固件流式乒乓调度演示（4$\times$510 样本）经 A/B 双跑逐位自证（\texttt{STREAM PASS}）。综合与实现均 0 错误 0 关键警告（目标器件 xc7a100tfgg676-2）：LUT 8803（13.88\%）、寄存器 5670（4.47\%）、LUTRAM 1476（7.77\%）、Block RAM 16（11.85\%）、DSP48E1 85（35.42\%）；70 MHz（14.286\,ns）约束下 WNS $+$0.011\,ns、WHS $+$0.056\,ns，实现阶段时序收敛。性能基准（tb_perf 全绿）：DMA 带宽 270\,MB/s（96.5\% 效率，按 70 MHz 折算）、流式子系统 0.88 样本/拍、单块全链 765 拍（10.9\,$\mu$s）。双时钟域配置的数据域在 130\,MHz（7.692\,ns）约束下布局布线收敛（WNS $+$0.001\,ns、0 违例端点），全系统仿真（含完整固件）一次通过：数据面 DMA 带宽提升至 \textbf{502\,MB/s}（1.86$\times$），全链延迟降至约 5.9\,$\mu$s，资源增量仅约 630 LUT（总 LUT 9434，14.88\%）。第二代 64 位数据面在同一 130\,MHz 约束下完成实现收敛（WNS $+$0.002\,ns、0 违例端点，首轮 723 个违例端点经 DMA 突发尺寸两级流水化修复），纯 DMA 流式带宽实测 \textbf{1.02\,GB/s}（7.87\,B/周期，达读流理论上限的 98\%，为 32 位数据面 0.51\,GB/s 的 \textbf{1.99$\times$}）；全链路流式演示同步提速（STREAM 3886 vs 4054 周期，$-4.1\%$），资源 LUT 11265（17.8\%）/ DSP 167（69.6\%）。
+功能与验证方面：全系统仿真（含 CPU 固件、总线、FIR、DMA、UART 与中断）一次通过 \texttt{ALL PASS}；软硬协同链路“CPU 配系数 → DMA 搬运 → FIR 滤波 → DMA 搬回 → CPU 比对 → 串口输出”在 64/128/256 三种块长下\textbf{与软件参考值逐位一致（误差 0 LSB，验收要求 $\leq$ 32 LSB）}；固件流式乒乓调度演示（4 块 $\times$ 508 样本）经 A/B 双跑逐位自证（\texttt{STREAM PASS}）。综合与实现均 0 错误 0 关键警告（目标器件 xc7a100tfgg676-2）：LUT 8803（13.88\%）、寄存器 5670（4.47\%）、LUTRAM 1476（7.77\%）、Block RAM 16（11.85\%）、DSP48E1 85（35.42\%）；70 MHz（14.286\,ns）约束下 WNS $+$0.011\,ns、WHS $+$0.056\,ns，实现阶段时序收敛。性能基准（tb_perf 全绿）：DMA 带宽 270\,MB/s（96.5\% 效率，按 70 MHz 折算）、流式子系统 0.88 样本/拍、单块全链 765 拍（10.9\,$\mu$s）。双时钟域配置的数据域在 130\,MHz（7.692\,ns）约束下布局布线收敛（WNS $+$0.001\,ns、0 违例端点），全系统仿真（含完整固件）一次通过：数据面 DMA 带宽提升至 \textbf{502\,MB/s}（1.86$\times$），全链延迟降至约 5.9\,$\mu$s，资源增量仅约 630 LUT（总 LUT 9434，14.88\%）。第二代 64 位数据面在同一 130\,MHz 约束下完成实现收敛（WNS $+$0.002\,ns、0 违例端点，首轮 723 个违例端点经 DMA 突发尺寸两级流水化修复），纯 DMA 流式带宽实测 \textbf{1.02\,GB/s}（7.87\,B/周期，达读流理论上限的 98\%，为 32 位数据面 0.51\,GB/s 的 \textbf{1.99$\times$}）；全链路流式演示同步提速（STREAM 3885 vs 4054 周期，$-4.1\%$），资源 LUT 11265（17.8\%）/ DSP 167（69.6\%）。
 
 \par\vspace{2mm}
 \noindent\textbf{关键词：} Cortex-M0；FIR 数字滤波器；AXI 互连；DMA；FPGA；SoC 设计
@@ -70,8 +70,8 @@
 \toprule
 指标 & 结果 \\
 \midrule
-FIR 核吞吐 & 2.0 样本/拍（命题要求 $\geq$1 样本/拍，为 2 倍） \\
-流式系统吞吐 & 0.88 样本/拍 $\approx$ 32 位单口总线架构上限（0.97）的 90\% \\
+FIR 核吞吐 & \textbf{3.37 样本/拍实测（N=256 快链块），峰值 4.0}（命题要求 $\geq$1，为 3.4$\sim$4 倍）；@130\,MHz $\approx$ 438\,MSa/s \\
+流式系统吞吐 & 0.88 样本/拍（32 位硬件口径 $\approx$ 架构上限 0.97 的 90\%）；64 位数据面供数 7.87\,B/拍 $\approx$ 3.9 样本/拍，逼近四核 8\,B/拍需求 \\
 DMA 带宽 & 270\,MB/s（长笔，效率 96.5\%）；双时钟 32b 502\,MB/s；\textbf{64 位数据面纯 DMA 1.02\,GB/s（1.99$\times$）} \\
 系统主频 & 基础 70\,MHz（WNS $+$0.011\,ns）；双时钟 130\,MHz（WNS $+$0.001\,ns）；\textbf{64 位数据面 130\,MHz 全收敛（WNS $+$0.002\,ns，0 违例端点，CPU 域 $+$0.047\,ns）} \\
 全链数值精度 & 误差 0 LSB（逐位一致），优于 0.1\% 验收标准两个数量级 \\
@@ -81,14 +81,14 @@ DMA 带宽 & 270\,MB/s（长笔，效率 96.5\%）；双时钟 32b 502\,MB/s；\
 \end{table}
 
 \begin{itemize}
-  \item \textbf{FIR 加速器}:系数对称折叠（82 抽头 $\to$ 41 唯一系数，乘加减半）+ 奇偶相位双引擎（稳态 2 样本/拍）+ 32 位打包 + 双页乒乓缓冲,四项手段逐级叠加,系统吞吐从 0.39 提升至 0.88 样本/拍;
+  \item \textbf{FIR 加速器}:系数对称折叠（82 抽头 $\to$ 41 唯一系数，乘加减半）+ 四相位四引擎（$4\times41$ 乘加，峰值 4 样本/拍，块级实测 3.37）+ 64 位打包 + 双页乒乓缓冲;核族三级对照（N=256 块级）单核/双核/四核 $=$ 0.83 / 1.41 / \textbf{3.37} 样本/拍;
   \item \textbf{DMA 控制器}:单引擎 + 6 配置集省面积结构;命中命题点名的\textbf{硬件链式传输}(前序通道完成自动触发下一通道);长笔传输与 4\,KB 边界自动拆分把带宽效率从 56\% 提升至 96.5\%;
   \item \textbf{双时钟域数据面}:自研五通道异步 AXI 桥(格雷码异步 FIFO + 2FF 同步 + W 通道 AW 门控)解耦 CPU 域与数据域,数据面 130\,MHz 极限收敛(WNS $+$0.001\,ns,0 违例端点),带宽 270$\to$502\,MB/s(1.86$\times$)、全链延迟 10.9$\to$5.9\,$\mu$s,资源仅增约 630 LUT;两大工程陷阱(XSim 空敏感列表、FIFO 组合环)均定位并归档;
   \item \textbf{64 位数据面(第二代,实施完成)}:自研 axi\_merge64 2$\to$1 合并器(CPU 32 位访问按地址位装配到 64 位从口对应字节道、DMA 64 位突发原生直通,组合授权 $+$ 热路径直穿不增 CPU 延迟)配合存储/FIR/DMA 三处 64 位化;纯 DMA 流式带宽 \textbf{1.02\,GB/s@130\,MHz}(7.87\,B/周期,效率 98\%,32 位同口径 1.99$\times$),全系统仿真与 130\,MHz 全收敛时序（0 违例端点）一并交付;三个并发深坑(读通道释放条件、轮转饥饿、同拍 AW+W 握手消费标志)定位并归档;
   \item \textbf{总线互连全自研}:AHB→AXI 桥、2$\times$4 Crossbar(译码/轮询仲裁/ID 回程路由)、AXI→APB 桥,不依赖第三方互连 IP,AXI 协议合规性有专项检查清单与用例覆盖;
   \item \textbf{软硬协同方法学}:寄存器手册与 C 驱动契约先行、RTL 与固件并行开发,联调一次通过;引入 Python 金标准“三方对拍”与核级裁决 TB,数值误差从统计性问题变为可复现的确定性验证问题;
   \item \textbf{工程化沉淀}:归纳“存储器阵列读写必须位于无复位 always 块”的推断规则并两次用于资源修复(64\,KB SRAM 与 DMA 数据队列),累计节省约 700 LUT、2000 余寄存器(详见表~\ref{tab:cases});
-  \item \textbf{验证完备}:25 个测试台覆盖模块—子系统—全系统三层(v1.1 新增 64 位数据面专项 7 个,含纯 DMA 带宽专测与 64 位全系统直测);全部问题在仿真/综合阶段闭环。
+  \item \textbf{验证完备}:29 个测试台覆盖模块—子系统—全系统三层(v1.1 新增四核吞吐专项 4 个与 64 位数据面专项 7 个,含纯 DMA 带宽专测与四核全系统直测);全部问题在仿真/综合阶段闭环。
 \end{itemize}
 
 \newpage
@@ -119,13 +119,13 @@ DMA 带宽 & 270\,MB/s（长笔，效率 96.5\%）；双时钟 32b 502\,MB/s；\
 指标 & 目标 & 当前状态 \\
 \midrule
 系统时钟 & 基础单时钟 70\,MHz；双时钟配置（70 + 130\,MHz） & 两套配置均时序收敛：单（WNS $+$0.011\,ns）／双（clk\_fast WNS $+$0.001\,ns，130.005\,MHz）\newline【上板构建复核】 \\
-FIR 滤波器 & 81 阶全硬件；与软件参考误差 $<$ 0.1\% & 82 抽头；双引擎稳态 2 样本/拍；全链误差 0 LSB（逐位一致） \\
+FIR 滤波器 & 81 阶全硬件；与软件参考误差 $<$ 0.1\% & 82 抽头；四核峰值 4 样本/拍（实测快链 3.37）；全链误差 0 LSB（逐位一致） \\
 总线互连 & 自研 AXI 互连，单拍 + INCR Burst & 仿真全用例通过 \\
 DMA & 6 通道独立配置，零差错 & 短笔/长笔传输（单时钟 270\,MB/s、双时钟 502\,MB/s，96.5\% 效率）$+$ 链式 $+$ 系统全链验证通过 \\
 UART & 回显演示 & 自研 8N1，16 级 FIFO + 可配波特率（1\,Mbps 已验证），回显通过 \\
 C 驱动 & 配系数 / 下发 DMA / 读结果 & \texttt{fir_demo} 三块长误差全 0，输出 \texttt{FIR DEMO PASS} \\
 实现平台 & Xilinx Artix-7 XC7A100T & 综合 + 布局布线通过（0 errors / 0 critical warnings） \\
-性能与流式 & 决赛指标实测 / 流式演示 & tb_perf 全绿（0.88 样本/拍、270\,MB/s、765 拍）；固件流式 A/B 逐位一致 \texttt{STREAM PASS}；双时钟配置：130\,MHz 收敛、502\,MB/s、约 5.9\,$\mu$s \\
+性能与流式 & 决赛指标实测 / 流式演示 & 核 3.37 样本/拍（峰值 4）；tb_perf 全绿（0.88 硬件口径、270\,MB/s、765 拍）；纯 DMA 1.02\,GB/s、STREAM 3885 拍（64b）；双时钟 130\,MHz 收敛、约 5.9\,$\mu$s；固件 A/B 逐位一致 \texttt{STREAM PASS} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -141,7 +141,7 @@ C 驱动 & 配系数 / 下发 DMA / 读结果 & \texttt{fir_demo} 三块长误�
 \toprule
 评分项 & 分值 & 本设计的响应与证据 \\
 \midrule
-FIR 滤波器 & 20 & 82 抽头全硬件实现；双引擎 2 样本/拍；误差 0 LSB（验收要求 $<$0.1\%），三种块长逐位自证（第 6 章） \\
+FIR 滤波器 & 20 & 82 抽头全硬件实现；四核峰值 4 样本/拍（实测 3.37）；误差 0 LSB（验收要求 $<$0.1\%），三种块长逐位自证（第 6 章） \\
 DMA 控制器 & 10 & 6 通道完全独立配置、轮询排队执行；短笔/长笔/链式/外部触发全用例覆盖；全链零差错 \\
 软硬协同验证 & 10 & C 驱动分层交付；64/128/256 三块长含数全链自检；流式乒乓 A/B 逐位自证 \texttt{STREAM PASS} \\
 FPGA 综合验证 & 20 & 综合与实现 0 错误 0 关键警告；70\,MHz 时序收敛（WNS $+$0.011\,ns）；资源占用与利用率全表（第 7 章） \\
@@ -205,7 +205,7 @@ AXI 协议合规 & 15 & 自研 AXI 互连/两座桥；协议子集假设文档�
 
 本系统将"滤波"建模为\textbf{块处理}问题：外部数据源给出一段样本（块），系统将其经总线送入片内缓冲，由 FIR 加速器成块计算，结果成块送回。块处理模型带来三个工程好处：与 DMA 搬运天然适配；双页缓冲使"搬入—计算—搬出"跨块重叠；块间数值独立、可逐位复算，便于逐块验收。
 
-全系统的处理流程如图~\ref{fig:flow}：上电自检（Hello）→ 装载 41 个唯一系数 → 搬运输入块 → FIR 双引擎计算 → 搬运结果块 → 与金标准逐点比对 → 串口输出/进入下一块。其中"搬运—计算—搬运"的接力可由 DMA 链式与 FIR 完成脉冲硬件触发串联（详见第 4 章），CPU 仅在块边界介入调度。
+全系统的处理流程如图~\ref{fig:flow}：上电自检（Hello）→ 装载 41 个唯一系数 → 搬运输入块 → FIR 四引擎计算 → 搬运结果块 → 与金标准逐点比对 → 串口输出/进入下一块。其中"搬运—计算—搬运"的接力可由 DMA 链式与 FIR 完成脉冲硬件触发串联（详见第 4 章），CPU 仅在块边界介入调度。
 
 \begin{figure}[htbp]
 \centering
@@ -218,7 +218,7 @@ AXI 协议合规 & 15 & 自研 AXI 互连/两座桥；协议子集假设文档�
   \node[box] (src) {数据源\\上位机/采集前端};
   \node[box, right=7mm of src] (load) {UART 固件装载\\（可扩展 DMA 直连）};
   \node[box, right=7mm of load] (inb) {SRAM\\输入块缓冲};
-  \node[box, right=7mm of inb] (fir) {FIR 双引擎核\\41 lane $\times$ 2};
+  \node[box, right=7mm of inb] (fir) {FIR 四引擎核\\41 lane $\times$ 4};
   \node[box, right=7mm of fir] (outb) {SRAM\\输出块缓冲};
   \node[box, right=7mm of outb] (cmp) {CPU 逐块比对\\UART 输出};
   \node[box, below=7mm of fir, minimum width=30mm] (coef) {系数阵列 41$\times$Q1.15\\(DSP 共享)};
@@ -233,9 +233,9 @@ AXI 协议合规 & 15 & 自研 AXI 互连/两座桥；协议子集假设文档�
 \label{fig:flow}
 \end{figure}
 
-\textbf{数据源与速率口径}：当前演示由上位机经 UART 下载数据块，属"离线装载"模式；数据面本身与数据源解耦，外部 ADC 采集前端经 DMA 直连即可接入，无需改动 FIR 与调度逻辑（FIR 完成脉冲已接至 DMA 外部触发）。速率口径上，双引擎核的等价输入吞吐为 $2\ \mathrm{样本/拍}\times 70\,\mathrm{MHz}=140$\,MSa/s，流式全链（含搬运）约 $0.88\times 70 \approx 62$\,MSa/s；两者相差约 2.3 倍，瓶颈在总线搬运而非滤波计算。
+\textbf{数据源与速率口径}：当前演示由上位机经 UART 下载数据块，属"离线装载"模式；数据面本身与数据源解耦，外部 ADC 采集前端经 DMA 直连即可接入，无需改动 FIR 与调度逻辑（FIR 完成脉冲已接至 DMA 外部触发）。速率口径上，四核的等价输入吞吐为 $4\ \mathrm{样本/拍}\times 70\,\mathrm{MHz}=280$\,MSa/s（130\,MHz 数据域下达 520\,MSa/s 峰值），流式全链（含搬运，32 位口径）约 $0.88\times 70 \approx 62$\,MSa/s；瓶颈在总线搬运而非滤波计算——64 位数据面已把供数上限提到 $\approx$3.9 样本/拍（7.87\,B/拍），与四核 8\,B/拍需求基本对齐。
 
-\textbf{面向 ADC 的直连扩展}：数据面与数据源解耦（块缓冲 + DMA + ext\_trig 已就绪），外部 ADC 经“ADC $\to$ SRAM（DMA 外设口，SINC 固定地址）$\to$ FIR 块处理 $\to$ 输出”即可接入，无需改动 FIR 与调度逻辑；按核吞吐上限（2 样本/拍，130\,MSa/s）或流式全链（$\approx$57\,MSa/s）选择块长与节拍即可。
+\textbf{面向 ADC 的直连扩展}：数据面与数据源解耦（块缓冲 + DMA + ext\_trig 已就绪），外部 ADC 经“ADC $\to$ SRAM（DMA 外设口，SINC 固定地址）$\to$ FIR 块处理 $\to$ 输出”即可接入，无需改动 FIR 与调度逻辑；按核吞吐上限（4 样本/拍，130\,MHz 下达 520\,MSa/s）或流式全链（$\approx$62\,MSa/s @70\,MHz）选择块长与节拍即可。
 
 \subsection{81 阶 FIR 滤波原理与系数设计}
 
@@ -279,13 +279,13 @@ y[n]=\sum_{i=0}^{40} h[i]\cdot x[n-i]+\sum_{i=0}^{40} h[81-i]\cdot x[n-81+i]
 
 每个输出样本的乘法数由 82 降到 41；配对加法 $x[n-i]+x[n-(81-i)]$ 在 DSP48E1 的\textbf{预加器}内完成，不额外消耗逻辑资源。折叠后的 41 路乘加是长组合路径的主体，其实现方式（级联链与求和树）见 §\ref{subsec:firdetail}。
 
-\subsection{偶奇双相位分解与吞吐分析}
+\subsection{多相位分解与吞吐分析（双核 $\to$ 四核）}
 \label{subsec:dualengine}
 
-对称折叠后每样本仍需 41 次乘加。若按采样节拍逐样本计算，单引擎每拍只能完成 1 个样本（41 lane 并行）。为达到 2 样本/拍的稳态吞吐，本设计将样本流按\textbf{偶、奇相位}分解：$x[2t]$ 与 $x[2t+1]$ 分别进入两条历史链（even/odd，各 42 深，保存 $x[2t-2j]$ 与 $x[2t+1-2j]$，$j=0..41$），两套 41 lane 引擎各自从两条链上取配对样本，一次节拍同时产出偶相位输出 $y[2t-2]$ 与奇相位输出 $y[2t-1]$（相位差 1 个样本）。两条引擎共享同一系数阵列，数据面每拍接收 1 个 32 位字（2 个样本）、产出 1 个字，稳态吞吐 $2$ 样本/拍。
+对称折叠后每样本仍需 41 次乘加。若按采样节拍逐样本计算，单引擎每拍只能完成 1 个样本（41 lane 并行）。本设计先将样本流按\textbf{偶、奇相位}分解（双核，2 样本/拍），再进一步扩展为\textbf{四相位}（四核）：样本流按 mod-4 进入 4 条历史链，4 套 41 lane 引擎（共 $4\times41=164$ 个乘加）共享同一系数阵列，以 1 个样本的相位差并行工作；数据面每拍接收 1 个 64 位字（4 个样本）、产出 1 个字，\textbf{峰值吞吐 4 样本/拍}，块级实测（N=256 快链）\textbf{3.37 样本/拍}。
 
 \begin{sloppypar}
-核族按折叠度参数化（单引擎版以 CLOCKS\_PER\_SAMPLE 控制 lane 数为 $\lceil 41/\mathrm{CPS}\rceil$）：CPS=1 即 41 lane 单引擎（1 样本/拍）；本设计采用\textbf{双引擎结构（等效 CPS=0.5）}以达到 2 样本/拍；更大 CPS 可用于进一步压缩面积，属后续可配项。
+核族按折叠度参数化（单引擎版以 CLOCKS\_PER\_SAMPLE 控制 lane 数为 $\lceil 41/\mathrm{CPS}\rceil$）：CPS=1 即 41 lane 单引擎（1 样本/拍）；\textbf{四引擎（SPC=4）为最终采用的核心}——每拍消化 1 个 64 位字，峰值 4 样本/拍；块级实测（N=256）单/双/四核 $=$ 309 / 181 / \textbf{76} 拍，即 0.83 / 1.41 / \textbf{3.37} 样本/拍，核体资源 LUT 3020 / FF 3306 / DSP 164。
 \end{sloppypar}
 
 \subsection{Q1.15 定点数制与误差模型}
@@ -334,11 +334,11 @@ Q1.15 格式为 16 位 = 1 位符号 + 15 位小数，表示范围为 $[-1,\ +1-
 
 \subsection{系统吞吐与延迟模型}
 
-\textbf{单块时间}（含启动与历史填充）：$T_{\text{block}}(N)=N/2+T_{\text{head}}$。实测 $N=256$ 时 182 拍，得 $T_{\text{head}}\approx 54$ 拍（核复位、历史填零、排空）。\textbf{连续模式}（CONT，块间保留历史）：$T_{\text{cont}}(N)=N/2+9$，实测 64/128 拍长对应 41/73 拍，与非连续模式相比省去每块约 45 拍的填充开销。\textbf{全链延迟}（$N=256$）：$765=282_{\text{搬入}}+182_{\text{计算}}+282_{\text{搬出}}$（拍，长笔；短笔 burst8 对照 935 拍），@70\,MHz 约 10.9\,$\mu$s——端到端延迟与块内吞吐是两套指标，本设计分别优化。
+\textbf{单块时间}（含启动与历史填充）：四核快链 $T_{\text{cont}}(N)=N/4+12$，实测 $N=256$ 时单/双/四核 $=$ 309 / 181 / \textbf{76} 拍（四核即 $N/4$ 拍稳态 $+$ 约 12 拍排空/填充）。\textbf{全链延迟}（$N=256$，双核与总线口径）：$765=282_{\text{搬入}}+182_{\text{计算}}+282_{\text{搬出}}$（拍，长笔），@70\,MHz 约 10.9\,$\mu$s——端到端延迟与块内吞吐是两套指标，本设计分别优化。
 
-\textbf{流式吞吐}：打包后每个样本只需 0.5 次总线字事务（读）+ 0.5 次（写），即每样本 1 次字事务；32 位单口总线架构下每拍至多 1 次事务，因此理论吞吐上限略低于 1 样本/拍（计入每块约十几拍的启动/排空固定开销后约 0.97）。实测流式 510 样本/块用 575 拍（$\approx 0.88$ 样本/拍），达到架构上限的约 90\%，缺口为块间摩擦，已在第四轮优化中冻结（详见第 7 章）。
+\textbf{流式吞吐}：打包后每个样本只需 0.5 次总线字事务（读）+ 0.5 次（写），即每样本 1 次字事务；32 位单口总线架构下每拍至多 1 次事务，因此理论吞吐上限略低于 1 样本/拍（计入每块约十几拍的启动/排空固定开销后约 0.97）。实测流式 510 样本/块用 575 拍（$\approx 0.88$ 样本/拍），达到架构上限的约 90\%，缺口为块间摩擦，已在第四轮优化中冻结（详见第 7 章）。该分析为 32 位数据面口径；\textbf{64 位数据面把每拍事务提升到 8\,B，供数上限 $\approx$3.9 样本/拍，与四核 8\,B/拍需求基本对齐。}
 
-\textbf{两个口径并存说明}：0.88 样本/拍为硬件数据面口径（tb\_perf，CPU 不参与数据搬运）；固件流式演示（CPU 全程调度、含自检与周期统计）为 3990 拍/2040 样本 $\approx 0.51$ 样本/拍。两个数字各标注使用场景，不做混用。
+\textbf{两个口径并存说明}：0.88 样本/拍为 32 位硬件数据面口径（tb\_perf，CPU 不参与数据搬运）；固件流式演示（CPU 全程调度、含自检与周期统计）为 64 位双时钟 971 拍/508 样本 $\approx 0.52$ 样本/拍（单时钟口径 0.51）。两个数字各标注使用场景，不做混用。
 
 \subsection{固件调度与时序契约}
 
@@ -384,18 +384,20 @@ for kk = 0 .. K-1:
 \toprule
 子系统 & 主要源文件 & 行数 & 功能要点 \\
 \midrule
-CPU 子系统 & \texttt{m0\_wrap.v} + 固件 & 91 + 720 & 时钟/复位对齐、中断引出；驱动与演示固件 \\
-AHB→AXI 桥 & \texttt{ahb2axi.v} & 222 & 两相流水→五通道事务翻译 \\
-AXI Crossbar & \texttt{axi\_crossbar.v} & 558 & 译码 / 轮询仲裁 / ID 回路由 \\
-SRAM 控制器 & \texttt{axi\_sram\_ctrl.v} & 150 & 64 KB 推断 BRAM、字节使能、SLVERR \\
-DMA 控制器 & \texttt{dma6.v} & 559 & 6 通道、长笔、链式、4 KB 拆分、错误安全 \\
-FIR 包壳 & \texttt{fir\_wrap.v} & 385 & 寄存器、双页缓冲、打包、启动锁存 \\
-FIR 核族 & \texttt{filt\_fir*.v} 等 8 文件 & 1628 & 双引擎 41 lane $\times$2、级联求和、舍入饱和（含浮点格式流水线备用件） \\
-AXI→APB 桥 & \texttt{axi2apb.v} & 208 & APB3 相位转换、PSLVERR 透传 \\
-UART & \texttt{uart.v} & 224 & 8N1、16 级收发 FIFO、可配波特率 \\
-顶层集成 & \texttt{soc\_top.v} & 562 & 例化、时钟复位、中断/触发聚合 \\
+CPU 子系统 & \texttt{m0\_wrap.v} + 固件 & 77 + 645 & 时钟/复位对齐、中断引出；驱动与演示固件（含演示数据表） \\
+AHB→AXI 桥 & \texttt{ahb2axi.v} & 205 & 两相流水→五通道事务翻译 \\
+AXI Crossbar & \texttt{axi\_crossbar.v} & 519 & 译码 / 轮询仲裁 / ID 回路由 \\
+SRAM 控制器 & \texttt{axi\_sram\_ctrl.v} & 143 & 64 KB 推断 BRAM、字节使能、SLVERR \\
+DMA 控制器 & \texttt{dma6.v} & 566 & 6 通道、长笔、链式、4 KB 拆分、错误安全 \\
+FIR 包壳 & \texttt{fir\_wrap.v} & 387 & 寄存器、双页缓冲、打包、启动锁存 \\
+FIR 核族 & \texttt{filt\_fir*.v} 等 9 文件 & 1812 & 核族 41 lane$\times$1/2/4（单/双/四引擎）、两级汇总树、级联求和、舍入饱和（含浮点格式流水线备用件） \\
+AXI→APB 桥 & \texttt{axi2apb.v} & 196 & APB3 相位转换、PSLVERR 透传 \\
+UART & \texttt{uart.v} & 204 & 8N1、16 级收发 FIFO、可配波特率 \\
+顶层集成 & \texttt{soc\_top.v} & 566 & 例化、时钟复位、中断/触发聚合 \\
 异步 AXI 桥（双时钟） & \texttt{axi\_async\_bridge.v} + \texttt{async\_fifo.v} & 153 + 70 & 五通道格雷码异步 FIFO、W 通道 AW 门控、2FF 同步 \\
-顶层集成（双时钟） & \texttt{soc\_top\_dual.v} & 662 & 双时钟划分、桥例化、中断跨域同步 \\
+顶层集成（双时钟） & \texttt{soc\_top\_dual.v} & 667 & 双时钟划分、桥例化、中断跨域同步 \\
+AXI 64 位合并器 & \texttt{axi\_merge64.v} & 353 & 32 位 CPU 与 64 位 DMA 双主接入 64 位从口（单拍装配与组合授权） \\
+顶层集成（64 位数据面） & \texttt{soc\_top\_dual64.v} $+$ \texttt{soc\_top\_board64.v} & 840 $+$ 40 & 64 位 SRAM/FIR/DMA 通路、板级 70/126\,MHz 分频与复位保持 \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -680,7 +682,7 @@ AXI 主端（数据） & \texttt{m\_*} 全五通道（含 m\_awid / m\_arid） &
   \node[sw] (c0) {CPU 配置 ch\_in\\(软件触发)};
   \node[box, right=10mm of c0] (in) {ch\_in 搬入\\SRAM $\to$ FIR};
   \node[sw, right=10mm of in] (c1) {CPU 点火 FIR\\(软件写 CTRL)};
-  \node[box, right=10mm of c1] (fir) {FIR 双引擎\\计算};
+  \node[box, right=10mm of c1] (fir) {FIR 四引擎\\计算};
   \node[hw, right=10mm of fir] (out) {ch\_out 搬出\\FIR $\to$ SRAM};
   \draw[arr] (c0) -- (in);
   \draw[arr] (in) -- node[above, font=\scriptsize, align=center]{done\\（中断/轮询）} (c1);
@@ -700,10 +702,10 @@ AXI 主端（数据） & \texttt{m\_*} 全五通道（含 m\_awid / m\_arid） &
 y[n]=\sum_{i=0}^{40} b[i]\cdot\bigl(x[n-i]+x[n-(81-i)]\bigr)
 \end{equation}
 
-其中配对加法在 DSP48E1 的预加法器内完成，不额外消耗逻辑资源。奇偶相位各由一套 41 条 lane 的引擎承担，两条引擎共享系数槽、以 1 个样本的相位差并行工作，稳态吞吐 2 样本/拍，数据通路如图~\ref{fig:firengine} 所示。
-\textbf{级联与求和}：每条引擎的 41 lane 按每 8 个 DSP 一组经 PCOUT$\to$PCIN 串联成级联链（级联宽度 48 位），共 6 段；段间以两级求和树合并至扩展累加宽度，最后进入唯一的舍入-饱和输出级。级联结构把 41 路宽加法器的组合路径消化为“链内线性、链间树形”，是 70\,MHz 下维持时序收敛的关键。
+其中配对加法在 DSP48E1 的预加法器内完成，不额外消耗逻辑资源。最终采用\textbf{四相位四引擎}：4 条 mod-4 历史链、4 套 41 条 lane 的引擎（共 164 个乘加）共享系数槽、以 1 个样本的相位差并行工作，峰值吞吐 4 样本/拍（块级实测快链 3.37），数据通路如图~\ref{fig:firengine} 所示。
+\textbf{级联与求和}：每条引擎的 41 lane 按每 8 个 DSP 一组经 PCOUT$\to$PCIN 串联成级联链（级联宽度 48 位），共 6 段；段间以\textbf{两级汇总树}（前段与后段各寄存一级，末级仅 2 输入相加）合并至扩展累加宽度，最后进入唯一的舍入-饱和输出级。级联结构把 41 路宽加法器的组合路径消化为“链内线性、链间树形”，是 70/130\,MHz 下维持时序收敛的关键。
 
-\textbf{历史链与取数}：even/odd 两条历史链各 42 深（保存 $x[2t-2j]$、$x[2t+1-2j]$）；lane $i$ 的两操作数按偶数/奇数索引分别从两条链抽取，写入口每拍同时压入新样本对——链深与相位配对完全由索引逻辑（生成块）决定，无额外重排逻辑。
+\textbf{历史链与取数}：四核按 mod-4 组织 4 条历史链（各 $\lceil 82/4\rceil+2=23$ 深），链 $r$ 保存 $x[4t{+}r{-}4j]$；lane $i$ 的两操作数按相位索引从对应链抽取，写入口每拍同时压入 4 个新样本——链深与相位配对完全由索引逻辑（生成块）决定，无额外重排逻辑。
 \begin{figure}[htbp]
 \centering
 \resizebox{\textwidth}{!}{%
@@ -711,12 +713,12 @@ y[n]=\sum_{i=0}^{40} b[i]\cdot\bigl(x[n-i]+x[n-(81-i)]\bigr)
     font=\small,
     box/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, inner sep=3pt, fill=green!5},
     arr/.style={-{Stealth[length=2.2mm]}, thick}]
-  \node[box] (in)  {输入字 32\,bit\\$\{x[2t{+}1],\,x[2t]\}$};
-  \node[box, right=8mm of in] (h) {奇/偶历史链\\（各 42 深）};
-  \node[box, right=9mm of h, yshift=12mm] (ea) {引擎 A（41 lane）\\$\Rightarrow y[2t{-}2]$};
-  \node[box, right=9mm of h, yshift=-12mm] (eb) {引擎 B（41 lane）\\$\Rightarrow y[2t{-}1]$};
-  \node[box, right=11mm of ea, yshift=-12mm] (s) {级联 6 段 $\to$ 求和树\\$\to$ 舍入 $\cdot$ 饱和};
-  \node[box, right=9mm of s] (o) {输出字 32\,bit\\$\{y[2t{-}1],\,y[2t{-}2]\}$};
+  \node[box] (in)  {输入字 64\,bit\\$\{x[4t{+}3]\ldots x[4t]\}$};
+  \node[box, right=8mm of in] (h) {mod-4 历史链\\（4 条，各 23 深）};
+  \node[box, right=9mm of h, yshift=12mm] (ea) {引擎 0/1（41 lane$\times$2）};
+  \node[box, right=9mm of h, yshift=-12mm] (eb) {引擎 2/3（41 lane$\times$2）};
+  \node[box, right=11mm of ea, yshift=-12mm] (s) {级联 6 段 $\to$ 两级汇总树\\$\to$ 舍入 $\cdot$ 饱和（$\times$4）};
+  \node[box, right=9mm of s] (o) {输出字 64\,bit\\$\{y[4t{+}3]\ldots y[4t]\}$};
   \draw[arr] (in) -- (h);
   \draw[arr] (h.east) |- (ea.west);
   \draw[arr] (h.east) |- (eb.west);
@@ -724,21 +726,21 @@ y[n]=\sum_{i=0}^{40} b[i]\cdot\bigl(x[n-i]+x[n-(81-i)]\bigr)
   \draw[arr] (eb.east) -| (s.south);
   \draw[arr] (s) -- (o);
 \end{tikzpicture}}
-\caption{FIR 双引擎数据通路：对称折叠后的 41 条 lane 分属奇偶两个相位引擎，稳态 2 样本/拍}
+\caption{FIR 四引擎数据通路：对称折叠后的 41 条 lane 分属四个相位引擎，峰值 4 样本/拍（块级实测 3.37）}
 \label{fig:firengine}
 \end{figure}
 
-除折叠与双引擎外，包壳（\texttt{fir\_wrap}，自研）完成总线侧适配，关键设计如下：
+除折叠与四引擎外，包壳（\texttt{fir\_wrap}，自研）完成总线侧适配，关键设计如下：
 
 \begin{itemize}
-  \item \textbf{32 位打包}：一个总线字承载 2 个样本（PACK 模式），总线带宽利用率翻倍；
+  \item \textbf{打包}：32 位字承载 2 个样本（PACK 模式）；四核版本以 64 位项承载 4 个样本，总线带宽利用率翻倍；
   \item \textbf{双页乒乓缓冲}：IN/OUT 各 2 页（256 字/页，页 1 映射于 \texttt{0x4000_2000} 窗口），DMA 搬运与计算可跨块重叠，构成流式数据面；
   \item \textbf{全定点 Q1.15}：输入/系数/输出均 15 位小数；输出级为“幅值四舍六入五成双 + 饱和”；
   \item 寄存器接口（\texttt{fir_wrap} 自研包壳）：CTRL（start / CONT / PACK / 页选择）/ STATUS / TAP_NUM / BLOCK_LEN + 41 系数 + IN/OUT_BUF（双页）；done 脉冲可直触 DMA；
   \item 块级独立性：每次启动先复位计算核（清历史）；启动沿以寄存延迟一拍锁存页/模式配置，保证与 CTRL 写严格一致。
 \end{itemize}
 
-\textbf{双页缓冲组织}：IN / OUT 各 512 字 $\times$ 32 位（两页各 256 字，1 字 = 2 个样本）；IN 缓冲 1 写 2 读（总线写、双引擎读）、OUT 缓冲 1 写 1 读，均推断为 LUTRAM——缓冲字宽与口数按“整字”组织是 RAM 推断成立的前提（半字寻址会退化为寄存器堆，详见 §5.5）。
+\textbf{双页缓冲组织}：IN / OUT 各 2 页（页 1 映射于 \texttt{0x4000\_2000} 窗口），缓冲按\textbf{64 位项}组织（四核 1 项 = 4 个样本；读/写口的 32 位访问半选装配）；IN 缓冲总线写、四引擎多读，OUT 缓冲引擎写、总线读，均推断为 LUTRAM——缓冲按“整项”组织是 RAM 推断成立的前提（半字寻址会退化为寄存器堆，详见 §5.5）。
 
 \textbf{启动时序}：块启动信号 \texttt{start\_d} 对 CTRL 写打一拍，页/模式配置与点火严格取自同一次写；每块启动先复位计算核（清历史），保证块间数值独立；CONT 模式跳过历史清零，块间保留。
 
@@ -914,10 +916,10 @@ FIFO 参数 & P\_AW/AR = 8 深、P\_W/R = 16 深、P\_B = 8 深 & 通道独立�
   \item \textbf{错误安全}：AXI 非 OKAY 响应或参数非法 → 置 err 并停止链式，不带错继续跑。
 \end{itemize}
 
-\subsection{FIR：对称折叠 + 双引擎 DSP 级联 + 打包乒乓数据面}
+\subsection{FIR：对称折叠 + 四引擎 DSP 级联 + 打包乒乓数据面}
 
 \begin{sloppypar}
-81 阶对称折叠为 41 乘加；双引擎 DSP48E1 级联链（段内 8 个 DSP 经 PCOUT→PCIN 串联，段间求和树）消化了 41 路并行的长组合路径，在 70\,MHz 下保持充分时序余量；稳态 2 样本/拍为命题“$\geq$1 样本/拍”要求的 2 倍；32 位打包 + 双页乒乓使搬运与计算跨块重叠，支撑流式吞吐 0.88 样本/拍。
+81 阶对称折叠为 41 乘加；四引擎 DSP48E1 级联链（$4\times41=164$ 个乘加，段内 8 个 DSP 经 PCOUT→PCIN 串联，段间两级汇总树）消化了 41 路并行的长组合路径，在 70/130\,MHz 下均保持时序余量；峰值 4 样本/拍（块级实测 3.37）为命题“$\geq$1 样本/拍”要求的 3.4 倍以上；64 位打包 + 双页乒乓使搬运与计算跨块重叠，供数上限提至 $\approx$3.9 样本/拍。
 \end{sloppypar}
 
 \subsection{定点数值一致性设计}
@@ -971,16 +973,16 @@ FIR 完成脉冲（1 拍）引出至顶层并接入 DMA 的 \texttt{ext_trig}：
 \midrule
 ① & 单元/模块验证 & 单个模块 + 专用 TB（20 个，见表~\ref{tab:tbs}） & 全部用例通过；协议断言、寄存器值、位级比对 \\
 ② & 集成验证（不含 CPU） & 总线 + FIR + DMA + SRAM 数据面（\texttt{tb_perf}） & 周期基准达标 + 数值与金标准一致 \\
-③ & 系统测试（含 CPU + C 驱动） & 真实固件镜像：\texttt{tb_m0_axi} / \texttt{tb_m0_sram} / \texttt{tb_soc_top} / \texttt{tb_soc_top_dual} / \texttt{tb_soc_top_dual64} & TB 独立解析固件输出：HELLO / FIR 三档 / STREAM / 回显全部 PASS \\
+③ & 系统测试（含 CPU + C 驱动） & 真实固件镜像：\texttt{tb_m0_axi} / \texttt{tb_m0_sram} / \texttt{tb_soc_top} / \texttt{tb_soc_top_dual} / \texttt{tb_soc_top_dual64} / \texttt{tb_soc_top_dual_quad} & TB 独立解析固件输出：HELLO / FIR 三档 / STREAM / 回显全部 PASS \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\subsection{测试台矩阵（25 个）}
+\subsection{测试台矩阵（29 个）}
 
 \begin{table}[htbp]
 \centering\small
-\caption{测试台矩阵与覆盖场景（v1.0 的 18 个：13 模块级 + 1 集成级 + 4 系统级；v1.1 新增 64 位数据面专项 7 个）}
+\caption{测试台矩阵与覆盖场景（v1.0 的 18 个：13 模块级 + 1 集成级 + 4 系统级；v1.1 新增四核吞吐 4 个与 64 位数据面 7 个）}
 \label{tab:tbs}
 \begin{tabularx}{\textwidth}{@{}l l L@{}}
 \toprule
@@ -1064,7 +1066,7 @@ FIR 完成脉冲（1 拍）引出至顶层并接入 DMA 的 \texttt{ext_trig}：
  & 非法参数 & err 置位、不挂死、不带错继续 \\
 \texttt{tb_fir} & 冲激响应 & 82 抽头逐点响应与金标准一致 \\
 \texttt{tb_fir_wrap} & 寄存器读写 / 系数装载 / 结果读出 & 读回一致、单块结果正确 \\
-\texttt{tb_fir_vec} / \texttt{\_cps1} & 满量程带符号向量回放（双引擎 / CPS=1） & 两种配置均与金标准逐位一致 \\
+\texttt{tb_fir_vec} / \texttt{\_cps1} & 满量程带符号向量回放（双核变体 / 单核 CPS=1） & 两种配置均与金标准逐位一致 \\
 \texttt{tb_fir_pack} & 打包块回放 & 与金标准逐位一致 \\
  & 双页读回对称 + 折叠探针（字 0 vs 字 128） & 页独立、无地址折叠 \\
 \texttt{tb_fir_cont} & CONT 连跑（块长 64 / 128） & 41 / 73 拍；数值与单块一致 \\
@@ -1073,7 +1075,7 @@ FIR 完成脉冲（1 拍）引出至顶层并接入 DMA 的 \texttt{ext_trig}：
  & P5 流式（打包+双页+长笔） & 0.88 样本/拍；对照短笔 0.77 \\
 \texttt{tb_soc_top} & HELLO + TAP\_NUM 自检 & 输出 HELLO OK；读出 82 \\
  & FIR 三档（N=64/128/256） & 误差全 0，FIR DEMO PASS \\
- & STREAM（4×510 乒乓 A/B） & 逐位一致，STREAM PASS \\
+ & STREAM（4$\times$508 乒乓 A/B） & 逐位一致，STREAM PASS \\
  & UART 回显与中断 & 3 字节一致、中断触发 \\
 \texttt{tb_async_bridge} & 双时钟 14.286 / 7.692\,ns 独立时钟 & 桥两侧握手与数据正确 \\
  & 32 拍长突发写 + 读回环 & 数据/顺序/LAST 与从侧内存一致 \\
@@ -1129,13 +1131,13 @@ FIR N=64  err=0
 FIR N=128 err=0
 FIR N=256 err=0
 FIR DEMO PASS
-STREAM cyc=3990 perblk=997
+STREAM cyc=3984 perblk=996
 STREAM err=0
 STREAM PASS
 ==== SOC TOP ALL PASS ====
 \end{verbatim}
 
-\textbf{误差 0 LSB（逐位一致）}，优于 0.1\% 验收要求两个数量级；UART 回显 3 字节与 UART 中断在同一次仿真中全部通过。其后新增的固件流式乒乓演示（\texttt{fir_stream}，4$\times$510 样本）以重叠调度与串行参考 A/B 双跑，结果逐位一致，TB 独立判定 \texttt{STREAM PASS}（吞吐数据见 §7.5）。
+\textbf{误差 0 LSB（逐位一致）}，优于 0.1\% 验收要求两个数量级；UART 回显 3 字节与 UART 中断在同一次仿真中全部通过。其后新增的固件流式乒乓演示（\texttt{fir_stream}，4$\times$508 样本）以重叠调度与串行参考 A/B 双跑，结果逐位一致，TB 独立判定 \texttt{STREAM PASS}（吞吐数据见 §7.5）。
 
 \begin{sloppypar}
 \textbf{双时钟配置结果}：同一完整固件在 \texttt{tb_soc_top_dual}（CPU 70\,MHz $+$ 数据 130\,MHz，双时钟源）上直测，HELLO / FIR 三档 / STREAM / UART 回显 / 中断全部一次通过（\texttt{SOC TOP ALL PASS}），判定逻辑与单时钟完全一致——跨域桥引入的附加延迟对固件调度不可见（第 7 章）。
@@ -1287,7 +1289,7 @@ CPU 域 70\,MHz & WNS $+$0.047\,ns；WHS $+$0.076\,ns \\
 数据域 130\,MHz & WNS $+$0.002\,ns（0 违例端点）；WHS $+$0.036\,ns \\
 资源 LUT / LUTRAM / FF & 11265（17.8\%）/ 1618 / 6950 \\
 Block RAM / DSP & 16 / 167（69.6\%） \\
-固件流式演示 STREAM & 3886 周期（32 位双时钟口径 4054，$-4.1\%$；CPU 70\,MHz 计数） \\
+固件流式演示 STREAM & 3885 周期（32 位双时钟口径 4054，$-4.1\%$；CPU 70\,MHz 计数） \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1363,8 +1365,8 @@ FIR 与系统吞吐实测：
 \toprule
 场景 & 实测 \\
 \midrule
-FIR 核单块（N=256，含启动开销） & 182 拍 \\
-FIR 连续模式（CONT，块长 64/128） & 41 / 73 拍 → 极限 1.75 样本/拍 \\
+FIR 核单块（N=256，含完整启动） & 182 拍（双核口径，历史填充 $+$ 排空） \\
+FIR 快链块（N=256，CONT 连续流）：单/双/四核 & 309 / 181 / \textbf{76} 拍 $\to$ 0.83 / 1.41 / \textbf{3.37} 样本/拍（峰值 4） \\
 单块全链延迟（N=256） & DMA 入 282 + FIR 182 + DMA 出 282 = \textbf{765 拍（10.9\,$\mu$s @70 MHz，长笔）} \\
 流式乒乓（打包 + 长笔，510 样本/块） & \textbf{575 拍/块 ≈ 0.88 样本/拍}（3060 样本长窗口 0.87） \\
 对照：流式 + 短笔 16 拍 & 656 拍/块 ≈ 0.77 样本/拍 \\
@@ -1372,13 +1374,13 @@ FIR 连续模式（CONT，块长 64/128） & 41 / 73 拍 → 极限 1.75 样本/
 \end{tabularx}
 \end{table}
 
-系统吞吐经过三轮迭代：0.39（非打包）→ 0.61（打包）→ 0.88（长笔 + 双页乒乓）样本/拍；当前已达 32 位单口总线架构上限（≈0.97 样本/拍）的约 90\%。
+系统吞吐经过三轮迭代：0.39（非打包）→ 0.61（打包）→ 0.88（长笔 + 双页乒乓，32 位硬件口径）样本/拍，已达 32 位单口总线架构上限（≈0.97）的约 90\%；四核 + 64 位数据面后供数上限提至 $\approx$3.9 样本/拍，核级峰值 4 样本/拍。
 
 \subsection{固件流式调度演示（tb_soc_top）}
 
 \begin{itemize}
-  \item \texttt{fir_stream}：双页乒乓 + CONT + 长笔的完整固件调度（4 块 $\times$ 510 样本），内置 SysTick 周期测量与 A/B 自证；
-  \item 实测（CPU 全程参与调度的演示口径）：3990 拍 / 2040 样本 ≈ 0.51 样本/拍（单块 997 拍）；硬件数据面口径为 0.88（见 §7.4）；
+  \item \texttt{fir_stream}：双页乒乓 + CONT + 长笔的完整固件调度（块长 508 样本，被 4 与 2 整除、避免尾部补样），内置 SysTick 周期测量与 A/B 自证；
+  \item 实测（CPU 全程参与调度的演示口径）：64 位双时钟配置 4 块共 3885 拍（971 拍/块 ≈ 0.52 样本/拍）；单时钟口径 3984 拍 / 2032 样本 ≈ 0.51；硬件数据面口径 0.88（32 位，见 §7.4）；
   \item 系统仿真时钟 70\,MHz（14.286\,ns）：HELLO、FIR 三档、STREAM A/B、UART 回显全部通过；
   \item A/B 双跑（重叠调度 vs 串行参考）结果逐位一致，TB 独立判定 \texttt{STREAM PASS}。
 \end{itemize}
@@ -1387,15 +1389,15 @@ FIR 连续模式（CONT，块长 64/128） & 41 / 73 拍 → 极限 1.75 样本/
 
 \begin{table}[htbp]
 \centering\small
-\caption{性能指标对照}
+\caption{决赛四项性能指标与资源（当前实测口径）}
 \begin{tabularx}{\textwidth}{@{}l L l@{}}
 \toprule
 指标 & 命题要求 & 本设计 \\
 \midrule
-FIR 吞吐 & $\geq$ 1 样本/拍 & 核 2.0 / 流式系统 0.88 样本/拍（2 倍）；双时钟频率 $\times$1.86；64 位版本全链再提速 4.1\% \\
-主频 & $\geq$ 25\,MHz & 基础 70\,MHz；双时钟 130\,MHz（5.2 倍）；64 位版本 130\,MHz 全收敛（0 违例） \\
-DMA 带宽 & — & 270\,MB/s（96.5\% 效率）；双时钟 32b 502\,MB/s；64 位数据面纯 DMA 1.02\,GB/s \\
-单块全链延迟 & — & 765 拍：10.9\,$\mu$s @70\,MHz；双时钟 5.9\,$\mu$s \\
+FIR 吞吐 & $\geq$ 1 样本/拍 & \textbf{3.37 样本/拍}（峰值 4.0；@130\,MHz $\approx$ 438\,MSa/s），四核快链块（N=256）实测；单/双核对照 0.83 / 1.41 \\
+主频 & $\geq$ 25\,MHz & 基础 70\,MHz；板级数据域 126\,MHz（130\,MHz 实现收敛，WNS 正值 0 违例） \\
+DMA 带宽 & — & 纯 DMA \textbf{1.02\,GB/s}（@130\,MHz，98\% 效率）；32 位版对照 502\,MB/s（双钟）/ 270\,MB/s（单钟） \\
+单块全链延迟 & — & 765 拍：10.9\,$\mu$s @70\,MHz；双时钟 5.9\,$\mu$s；64b 流式再快 4.1\% \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1405,11 +1407,11 @@ DMA 带宽 & — & 270\,MB/s（96.5\% 效率）；双时钟 32b 502\,MB/s；64 �
 \subsection{已完成（截至 2026-10-05）}
 
 \begin{itemize}
-  \item 全部自研模块 RTL 设计完成，25 个测试台通过（含全系统直测、双时钟全系统直测、64 位全系统直测与性能基准 \texttt{tb_perf}、纯 DMA 带宽专测 \texttt{tb\_dma\_bw}）；
+  \item 全部自研模块 RTL 设计完成，29 个测试台通过（含全系统直测、双时钟全系统直测、四核全系统直测、64 位全系统直测与性能基准 \texttt{tb_perf}、纯 DMA 带宽专测 \texttt{tb\_dma\_bw}）；
   \item C 驱动与全链含数验证：三种块长误差 0 LSB，\texttt{SOC TOP ALL PASS}；固件流式乒乓调度 A/B 自证 \texttt{STREAM PASS}；双时钟配置同固件直测亦全过；
-  \item 性能优化落地：DMA 长笔（270\,MB/s）、FIR 双引擎（2 样本/拍）、32 位打包 + 双页乒乓（系统 0.88 样本/拍）、UART FIFO（1\,Mbps）；
+  \item 性能优化落地：DMA 长笔（270\,MB/s）、FIR 引擎迭代至四核（峰值 4、实测 3.37 样本/拍）、64 位打包 + 双页乒乓、UART FIFO（1\,Mbps）；
   \item \textbf{双时钟域数据面}：130\,MHz 数据域实现收敛（WNS $+$0.001\,ns，0 违例）、带宽 502\,MB/s、全链约 5.9\,$\mu$s，桥与系统双层验证全绿（第 4.9/7.3 节）；
-  \item \textbf{64 位数据面（第二代，实施完成）}：自研 axi\_merge64 合并器 $+$ 64 位 SRAM/FIR/DMA 通路；纯 DMA 带宽专测 1.02\,GB/s（1.99$\times$）、系统 STREAM 3886 周期、130\,MHz 全收敛（0 违例）——见 §7.3；
+  \item \textbf{64 位数据面（第二代，实施完成）}：自研 axi\_merge64 合并器 $+$ 64 位 SRAM/FIR/DMA 通路；纯 DMA 带宽专测 1.02\,GB/s（1.99$\times$）、系统 STREAM 3885 周期、四核块级 3.37 样本/拍、130\,MHz 全收敛（0 违例）——见 §7.3；
   \item 综合 + 布局布线（单/双时钟两套配置均时序收敛，目标器件 -2）：0 错误 0 关键警告，资源/时序/性能见第 7 章；
   \item 全套文档：设计方案、寄存器/驱动手册、验收速查卡与本文档。
 \end{itemize}
@@ -1433,7 +1435,7 @@ DMA 带宽 & — & 270\,MB/s（96.5\% 效率）；双时钟 32b 502\,MB/s；64 �
 1 & 时钟/复位/UART bring-up & PC 串口可交互，回显 3 字节一致 \\
 2 & FIR 单块（N=64） & 与金标准误差 0 LSB \\
 3 & 全链含数（N=64/128/256） & 串口输出 FIR DEMO PASS \\
-4 & 流式乒乓（4$\times$510） & STREAM PASS + 周期统计与仿真一致 \\
+4 & 流式乒乓（4$\times$508） & STREAM PASS + 周期统计与仿真一致 \\
 5 & 6 通道 DMA 并发 + 性能复核 & 零差错；带宽/延迟与 §7 表比对 \\
 6 & 双时钟配置上板（可选进阶） & 与单时钟同判据；复核 502\,MB/s 口径；不可行时单时钟配置完整可用 \\
 \bottomrule
@@ -1442,9 +1444,9 @@ DMA 带宽 & — & 270\,MB/s（96.5\% 效率）；双时钟 32b 502\,MB/s；64 �
 
 \subsection{优化历程与冻结结论}
 
-\textbf{已实施优化}（均附回归与量化收益）：DMA 长笔（带宽效率 56\% → 96.5\%）；FIR 双引擎（1.0 → 2.0 样本/拍）；32 位打包 + 双页乒乓（系统吞吐 0.39 → 0.61 → 0.88 样本/拍）；UART FIFO 与 1\,Mbps；实现（目标器件 -2）收敛至 70\,MHz；\textbf{双时钟域数据面}（CPU 70\,MHz $+$ 数据 130\,MHz：带宽 270 $\to$ 502\,MB/s、延迟 10.9 $\to$ 5.9\,$\mu$s、LUT 增量约 630）。
+\textbf{已实施优化}（均附回归与量化收益）：DMA 长笔（带宽效率 56\% → 96.5\%）；FIR 引擎三级迭代（单核 0.83 → 双核 1.41 → \textbf{四核 3.37} 样本/拍，峰值 4）；打包 + 双页乒乓（系统吞吐 0.39 → 0.61 → 0.88 样本/拍，32 位口径）；UART FIFO 与 1\,Mbps；实现（目标器件 -2）收敛至 70\,MHz；\textbf{双时钟域数据面}（CPU 70\,MHz $+$ 数据 130\,MHz）；\textbf{64 位数据面}（纯 DMA 1.02\,GB/s、130\,MHz 全收敛）。
 
-\textbf{冻结结论}：流式系统 0.88 样本/拍已接近 32 位单口总线架构的理论上限（≈0.97）；FIR 核吞吐为命题要求的 2 倍；数据面提频已经由双时钟解耦方式完成（130\,MHz 收敛），单时钟口径再提频受 M0 核源码级路径限制（约 70\,MHz 封顶）。进一步显著提升（如 64 位数据通路、更换更高主频 CPU 核）需推翻已验证架构，初赛周期内投入产出比不足——性能优化冻结，资源转向板级验证与答辩准备。
+\textbf{冻结结论}：流式系统 0.88 样本/拍（32 位硬件口径）已接近 32 位单口总线架构的理论上限（≈0.97）；FIR 核吞吐 3.37 样本/拍（峰值 4）为命题要求的 3.4 倍以上；数据面提频由双时钟解耦完成（130\,MHz 收敛），位宽维度已由 64 位数据面完成（1.02\,GB/s、供数上限 $\approx$3.9 样本/拍对齐四核需求），单时钟口径再提频受 M0 核源码级路径限制（约 70\,MHz 封顶）。进一步显著提升需更换更高主频 CPU 核——性能优化冻结，资源转向板级验证与答辩准备。
 
 \textbf{后续候选}（视板级实测余量再定）：演示流程自动化、GPIO/交互扩展、（可选）FIR 浮点模式。
 
@@ -1600,7 +1602,7 @@ python bin2mem.py fw.bin fw.mem
 \begin{itemize}
   \item \texttt{src/axi/}：\texttt{ahb2axi}、\texttt{axi\_crossbar}、\texttt{axi\_sram\_ctrl}、\texttt{axi2apb}、\texttt{dma6}、\texttt{fir\_wrap}、\texttt{axi\_async\_bridge}、\texttt{async\_fifo}；
   \item \texttt{src/uart/}：\texttt{uart.v}；\texttt{src/soc/}：\texttt{soc\_top.v}（单时钟基础配置）、\texttt{soc\_top\_dual.v}（双时钟配置）、\texttt{m0\_wrap.v}；
-  \item \texttt{src/fir/}：\texttt{filt\_fir}（核族顶层）、\texttt{filt\_fir\_fixed\_core}（单引擎参数化）、\texttt{filt\_fir\_fixed\_core\_dual}（双引擎）、\texttt{fir\_dsp}（级联宏）及舍入/饱和/浮点转换模块；
+  \item \texttt{src/fir/}：\texttt{filt\_fir}（核族顶层）、\texttt{filt\_fir\_fixed\_core}（单引擎参数化）、\texttt{filt\_fir\_fixed\_core\_dual}（双引擎）、\texttt{filt\_fir\_fixed\_core\_quad}（四引擎）、\texttt{fir\_dsp}（级联宏）及舍入/饱和/浮点转换模块；
   \item \texttt{src/firmware/}：\texttt{startup.s}（向量表/启动）、\texttt{main.c}（Hello 与命令分发）、\texttt{fir\_hw/}（\texttt{fir\_regs.h}、\texttt{fir\_demo.c}、\texttt{fir\_stream.c}）、\texttt{dma\_hw/}（\texttt{dma\_regs.h}、\texttt{dma\_demo.c}）、\texttt{link.ld}、\texttt{bin2mem.py}；
   \item \texttt{src/sim/}：18 个测试台 + \texttt{model/axi\_ram.v}（共享从设备模型）+ \texttt{vec\_fir/}（金标准向量）。
 \end{itemize}
@@ -1657,7 +1659,7 @@ v0.95 & 2026-09-29 & 仿真/综合/实现全数据版 \\
 v0.96 & 2026-10-01 & 初赛提交扩展版：对齐赛题 9.1 结构，补充算法建模、体系结构与接口、详细设计、验证明细与附录 A--H \\
 v0.97 & 2026-10-01 & 主频 65 $\to$ 70\,MHz（phys\_opt 时序修复后收敛）；带宽/延迟/分频参数全量刷新（含长笔全链延迟重测 765 拍） \\
 v1.0 & 2026-10-02 & \textbf{初赛提交版}：双时钟域数据面并入——130\,MHz 实现收敛（WNS $+$0.001\,ns）、带宽 502\,MB/s、延迟约 5.9\,$\mu$s；新增 §4.9 异步桥设计、§5.8 双时钟创新、§7.3 双时钟实现数据；测试台矩阵 16 $\to$ 18、用例明细与案例表扩充；风险表增加双时钟行。上板数据回填后升版 v1.1 \\
-v1.1 & 2026-10-05 & \textbf{64 位数据面版}：第二代 64 位数据通路并入（自研 axi\_merge64 $+$ 64 位 SRAM/FIR/DMA）——纯 DMA 带宽 1.02\,GB/s（1.99$\times$）、系统 STREAM 3886、130\,MHz 全收敛（WNS $+$0.002\,ns，0 违例）；§7.3 扩充实现与带宽专测两表；测试台矩阵 18 $\to$ 25；板级 70/126\,MHz 构建、固件真实 UART 输出及作战手册 v2 就绪 \\
+v1.1 & 2026-10-05 & \textbf{64 位数据面版 + FIR 四核对齐}：第二代 64 位数据通路并入（自研 axi\_merge64 $+$ 64 位 SRAM/FIR/DMA）——纯 DMA 带宽 1.02\,GB/s（1.99$\times$）、系统 STREAM 3885、FIR 四核块级 3.37 样本/拍（峰值 4）、130\,MHz 全收敛（0 违例）；§7.3 扩充实现与带宽专测两表、决赛指标表刷新；测试台矩阵 18 $\to$ 29；板级 70/126\,MHz 构建、固件真实 UART 输出及作战手册 v2 就绪 \\
 \bottomrule
 \end{tabularx}
 \end{center}
