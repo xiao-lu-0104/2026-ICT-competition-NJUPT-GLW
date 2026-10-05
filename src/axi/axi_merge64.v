@@ -121,16 +121,23 @@ module axi_merge64 #(
   reg [3:0]  a_wstrb_r;
   reg [1:0]  a_bresp_r2, a_rresp_r2;
   reg a_awdone, a_wdone, a_ardone;
+  reg a_wack;               //A-side W beat consumed (covers same-edge AW+W handshake)
 
   //---- ownership ----
   reg wr_busy, wr_is_b, wr_rr;
   reg rd_busy, rd_is_b, rd_rr;
   reg b_awdone, b_ardone;   //B's current burst address accepted
 
-  wire a_wr_want = (aw_st == AW_ISSUE);
+  //hot path: AW+W (or AR) both present while this port is idle and wins arbitration:
+  //issue to the slave in the SAME cycle using the live bus signals, skipping the latch step
+  //(further latency cut for the CPU side; falls back to the latch path whenever B contends)
   wire b_wr_want = b_awvalid && !b_awdone;
-  wire a_rd_want = (ar_st == AR_ISSUE);
   wire b_rd_want = b_arvalid && !b_ardone;
+  wire a_wr_hot = (aw_st == AW_IDLE) && a_awvalid && a_wvalid && !wr_busy && (!b_wr_want || !wr_rr);
+  wire a_rd_hot = (ar_st == AR_IDLE) && a_arvalid && !rd_busy && (!b_rd_want || !rd_rr);
+
+  wire a_wr_want = (aw_st == AW_ISSUE) || a_wr_hot;
+  wire a_rd_want = (ar_st == AR_ISSUE) || a_rd_hot;
 
   //wr_rr / rd_rr act as "prefer B next" flags: the side that just won yields priority
   wire wr_grant_a = a_wr_want && !wr_busy && (!b_wr_want || !wr_rr);
@@ -143,9 +150,17 @@ module axi_merge64 #(
   wire sr_own_a = rd_busy && !rd_is_b;
   wire sr_own_b = rd_busy &&  rd_is_b;
 
+  //immediate ownership view: the winner drives the S bus in the award cycle itself
+  //("combinational pass-through"), saving the registered-grant latency on the
+  //latency-critical CPU single-beat accesses
+  wire s_own_a_now  = s_own_a  || wr_grant_a;
+  wire s_own_b_now  = s_own_b  || wr_grant_b;
+  wire sr_own_a_now = sr_own_a || rd_grant_a;
+  wire sr_own_b_now = sr_own_b || rd_grant_b;
+
   //---- A-side outputs ----
   assign a_awready = (aw_st == AW_IDLE);
-  assign a_wready  = (aw_st == AW_DATA);
+  assign a_wready  = a_wr_hot ? 1'b1 : (!a_wack && (aw_st != AW_IDLE));
   assign a_bid     = a_awid_r;
   assign a_bresp   = a_bresp_r2;
   assign a_bvalid  = (aw_st == AW_RSP);
@@ -156,39 +171,47 @@ module axi_merge64 #(
   assign a_rlast   = 1'b1;
   assign a_rvalid  = (ar_st == AR_RSP);
 
-  //---- B-side outputs (owned passthrough) ----
-  assign b_awready = s_own_b && s_awready;
-  assign b_wready  = s_own_b && s_wready;
+  //---- B-side outputs (owned passthrough, immediate view) ----
+  assign b_awready = s_own_b_now && s_awready;
+  assign b_wready  = s_own_b_now && s_wready;
   assign b_bid     = s_bid;
   assign b_bresp   = s_bresp;
-  assign b_bvalid  = s_own_b && s_bvalid;
-  assign b_arready = sr_own_b && s_arready;
+  assign b_bvalid  = s_own_b_now && s_bvalid;
+  assign b_arready = sr_own_b_now && s_arready;
   assign b_rid     = s_rid;
   assign b_rdata   = s_rdata;
   assign b_rresp   = s_rresp;
   assign b_rlast   = s_rlast;
-  assign b_rvalid  = sr_own_b && s_rvalid;
+  assign b_rvalid  = sr_own_b_now && s_rvalid;
 
   //---- S-side mux ----
-  assign s_awid    = s_own_b ? b_awid    : a_awid_r;
-  assign s_awaddr  = s_own_b ? b_awaddr  : a_awaddr_r;
-  assign s_awlen   = s_own_b ? b_awlen   : 8'd0;
-  assign s_awsize  = s_own_b ? b_awsize  : 3'b010;
-  assign s_awburst = s_own_b ? b_awburst : 2'b01;
-  assign s_awvalid = s_own_b ? (b_awvalid && !b_awdone) : (s_own_a && !a_awdone);
-  assign s_wdata   = s_own_b ? b_wdata   : (a_awaddr_r[2] ? {a_wdata_r, 32'h0} : {32'h0, a_wdata_r});
-  assign s_wstrb   = s_own_b ? b_wstrb   : (a_awaddr_r[2] ? {a_wstrb_r, 4'h0} : {4'h0, a_wstrb_r});
-  assign s_wlast   = s_own_b ? b_wlast   : 1'b1;
-  assign s_wvalid  = s_own_b ? b_wvalid  : (s_own_a && a_awdone && !a_wdone);
-  assign s_bready  = s_own_b ? b_bready  : (aw_st == AW_B);
+  //effective A-side signals: live in the hot cycle, cached otherwise
+  wire [P_IDW-1:0] a_awid_e   = a_wr_hot ? a_awid   : a_awid_r;
+  wire [31:0]      a_awaddr_e = a_wr_hot ? a_awaddr : a_awaddr_r;
+  wire [31:0]      a_wdata_e  = a_wr_hot ? a_wdata  : a_wdata_r;
+  wire [3:0]       a_wstrb_e  = a_wr_hot ? a_wstrb  : a_wstrb_r;
+  wire [P_IDW-1:0] a_arid_e   = a_rd_hot ? a_arid   : a_arid_r;
+  wire [31:0]      a_araddr_e = a_rd_hot ? a_araddr : a_araddr_r;
 
-  assign s_arid    = sr_own_b ? b_arid    : a_arid_r;
-  assign s_araddr  = sr_own_b ? b_araddr  : a_araddr_r;
-  assign s_arlen   = sr_own_b ? b_arlen   : 8'd0;
-  assign s_arsize  = sr_own_b ? b_arsize  : 3'b010;
-  assign s_arburst = sr_own_b ? b_arburst : 2'b01;
-  assign s_arvalid = sr_own_b ? (b_arvalid && !b_ardone) : (sr_own_a && !a_ardone);
-  assign s_rready  = sr_own_b ? b_rready  : (sr_own_a && (ar_st == AR_WAIT));
+  assign s_awid    = s_own_b_now ? b_awid    : a_awid_e;
+  assign s_awaddr  = s_own_b_now ? b_awaddr  : a_awaddr_e;
+  assign s_awlen   = s_own_b_now ? b_awlen   : 8'd0;
+  assign s_awsize  = s_own_b_now ? b_awsize  : 3'b010;
+  assign s_awburst = s_own_b_now ? b_awburst : 2'b01;
+  assign s_awvalid = s_own_b_now ? (b_awvalid && !b_awdone) : (s_own_a_now && (a_wr_hot || !a_awdone));
+  assign s_wdata   = s_own_b_now ? b_wdata   : (a_awaddr_e[2] ? {a_wdata_e, 32'h0} : {32'h0, a_wdata_e});
+  assign s_wstrb   = s_own_b_now ? b_wstrb   : (a_awaddr_e[2] ? {a_wstrb_e, 4'h0} : {4'h0, a_wstrb_e});
+  assign s_wlast   = s_own_b_now ? b_wlast   : 1'b1;
+  assign s_wvalid  = s_own_b_now ? b_wvalid  : (s_own_a_now && a_awdone && !a_wdone);
+  assign s_bready  = s_own_b_now ? b_bready  : (s_own_a_now && !a_wr_hot && a_awdone && a_wdone);
+
+  assign s_arid    = sr_own_b_now ? b_arid    : a_arid_e;
+  assign s_araddr  = sr_own_b_now ? b_araddr  : a_araddr_e;
+  assign s_arlen   = sr_own_b_now ? b_arlen   : 8'd0;
+  assign s_arsize  = sr_own_b_now ? b_arsize  : 3'b010;
+  assign s_arburst = sr_own_b_now ? b_arburst : 2'b01;
+  assign s_arvalid = sr_own_b_now ? (b_arvalid && !b_ardone) : (sr_own_a_now && (a_rd_hot || !a_ardone));
+  assign s_rready  = sr_own_b_now ? b_rready  : (sr_own_a_now && a_ardone);
 
   //---- write path ----
   always @(posedge clk or negedge reset_n) begin
@@ -201,6 +224,7 @@ module axi_merge64 #(
       a_bresp_r2 <= 2'b00;
       a_awdone <= 1'b0;
       a_wdone <= 1'b0;
+      a_wack <= 1'b0;
       wr_busy <= 1'b0;
       wr_is_b <= 1'b0;
       wr_rr <= 1'b0;
@@ -217,16 +241,28 @@ module axi_merge64 #(
         wr_busy <= 1'b0; wr_is_b <= 1'b0; b_awdone <= 1'b0;
       end
 
-      //handshake bookkeeping
-      if (s_own_a && s_awvalid && s_awready) a_awdone <= 1'b1;
-      if (s_own_a && a_awdone && s_wvalid && s_wready) a_wdone <= 1'b1;
-      if (s_own_b && s_awvalid && s_awready) b_awdone <= 1'b1;
+      //handshake bookkeeping (immediate ownership view: catches award-cycle handshakes)
+      if (s_own_a_now && s_awvalid && s_awready) a_awdone <= 1'b1;
+      if (s_own_a_now && a_awdone && s_wvalid && s_wready) a_wdone <= 1'b1;
+      if (s_own_b_now && s_awvalid && s_awready) b_awdone <= 1'b1;
+      if (a_wvalid && a_wready) a_wack <= 1'b1;   //A-side W consumed (possibly same edge as AW)
 
       case (aw_st)
         AW_IDLE: begin
-          if (a_awvalid) begin
+          if (a_wr_hot) begin
+            //hot: AW+W both present and the bus is ours this cycle; issue immediately
             a_awid_r <= a_awid;
             a_awaddr_r <= a_awaddr;
+            a_wdata_r <= a_wdata;
+            a_wstrb_r <= a_wstrb;
+            a_awdone <= s_awvalid && s_awready;   //may already handshake this cycle
+            a_wdone  <= 1'b0;
+            a_wack   <= 1'b1;                     //W consumed this very cycle
+            aw_st <= AW_ISSUE;
+          end else if (a_awvalid) begin
+            a_awid_r <= a_awid;
+            a_awaddr_r <= a_awaddr;
+            a_wack   <= 1'b0;
             aw_st <= AW_DATA;
           end
         end
@@ -240,10 +276,19 @@ module axi_merge64 #(
           end
         end
         AW_ISSUE: begin
-          if (s_own_a && a_awdone && a_wdone) aw_st <= AW_B;
+          if (s_own_a_now && a_awdone && a_wdone) begin
+            if (s_bvalid) begin          //slave already responding: complete right here
+              a_bresp_r2 <= s_bresp;
+              aw_st <= AW_RSP;
+              wr_busy <= 1'b0;
+              wr_is_b <= 1'b0;
+            end else begin
+              aw_st <= AW_B;
+            end
+          end
         end
         AW_B: begin
-          if (s_own_a && s_bvalid && s_bready) begin
+          if (s_own_a_now && s_bvalid && s_bready) begin
             a_bresp_r2 <= s_bresp;
             aw_st <= AW_RSP;
             wr_busy <= 1'b0;
@@ -282,12 +327,18 @@ module axi_merge64 #(
         rd_busy <= 1'b0; rd_is_b <= 1'b0; b_ardone <= 1'b0;
       end
 
-      if (sr_own_b && s_arvalid && s_arready) b_ardone <= 1'b1;
-      if (sr_own_a && s_arvalid && s_arready) a_ardone <= 1'b1;
+      if (sr_own_b_now && s_arvalid && s_arready) b_ardone <= 1'b1;
+      if (sr_own_a_now && s_arvalid && s_arready) a_ardone <= 1'b1;
 
       case (ar_st)
         AR_IDLE: begin
-          if (a_arvalid) begin
+          if (a_rd_hot) begin
+            //hot: AR present and the bus is ours this cycle; issue immediately
+            a_arid_r <= a_arid;
+            a_araddr_r <= a_araddr;
+            a_ardone <= s_arvalid && s_arready;   //may already handshake this cycle
+            ar_st <= AR_ISSUE;
+          end else if (a_arvalid) begin
             a_arid_r <= a_arid;
             a_araddr_r <= a_araddr;
             a_ardone <= 1'b0;
@@ -295,10 +346,18 @@ module axi_merge64 #(
           end
         end
         AR_ISSUE: begin
-          if (sr_own_a && a_ardone) ar_st <= AR_WAIT;
+          if (sr_own_a_now && a_ardone && s_rvalid && s_rready) begin
+            a_rdata_r <= a_araddr_r[2] ? s_rdata[63:32] : s_rdata[31:0];
+            a_rresp_r2 <= s_rresp;
+            ar_st <= AR_RSP;
+            rd_busy <= 1'b0;
+            rd_is_b <= 1'b0;
+          end else if (sr_own_a && a_ardone) begin
+            ar_st <= AR_WAIT;
+          end
         end
         AR_WAIT: begin
-          if (sr_own_a && s_rvalid && s_rready) begin
+          if (sr_own_a_now && s_rvalid && s_rready) begin
             a_rdata_r <= a_araddr_r[2] ? s_rdata[63:32] : s_rdata[31:0];
             a_rresp_r2 <= s_rresp;
             ar_st <= AR_RSP;

@@ -144,6 +144,21 @@ module tb_merge64;
 
   integer i, j, k;
   reg [63:0] r64;
+  reg [2:0] aw_st_q;
+  integer ev_n;
+  initial begin
+    aw_st_q = 3'd0;
+    ev_n = 0;
+  end
+  always @(posedge clk) begin
+    if ((dut.aw_st !== aw_st_q) && (ev_n < 300)) begin
+      ev_n = ev_n + 1;
+      $display("  [ws] t=%0t %0d->%0d awd=%b wd=%b wbb=%b hot=%b sbv=%b sbr=%b aa=%b arr=%b wr=%b", $time,
+               aw_st_q, dut.aw_st, dut.a_awdone, dut.a_wdone, dut.wr_busy, dut.a_wr_hot,
+               s_bvalid, s_bready, a_awvalid, a_awready, a_wready);
+    end
+    aw_st_q = dut.aw_st;
+  end
 
   //---- A single-beat write (32b) ----
   task a_wr32;
@@ -154,10 +169,12 @@ module tb_merge64;
       a_awvalid = 1; a_awaddr = a; a_awid = 0; a_awlen = 0; a_awsize = 3'b010; a_awburst = 2'b01;
       a_wvalid = 1; a_wdata = d; a_wstrb = 4'hF; a_wlast = 1;
       a_bready = 1;
-      while (!(a_awvalid && a_awready)) @(posedge clk);
-      @(negedge clk); a_awvalid = 0;
-      while (!(a_wvalid && a_wready)) @(posedge clk);
-      @(negedge clk); a_wvalid = 0;
+      fork
+        begin while (!(a_awvalid && a_awready)) @(posedge clk); end
+        begin while (!(a_wvalid  && a_wready )) @(posedge clk); end
+      join
+      @(negedge clk);
+      a_awvalid = 0; a_wvalid = 0;
       while (!a_bvalid) @(posedge clk);
       @(posedge clk); @(negedge clk); a_bready = 0;
     end
@@ -236,6 +253,7 @@ module tb_merge64;
     #150;
 
     $display("==== MERGE64 TB START ====");
+    $display("  [T1] A lane writes");
 
     //TEST1: A-side lane placement: write low lane @0x10, high lane @0x14
     a_wr32(32'h0000_0010, 32'hA5A5_1111);
@@ -258,6 +276,7 @@ module tb_merge64;
     end
 
     //TEST3: B write burst 8 beats @0x1000, data 64'h1000_0000+k
+    $display("  [T3] B write burst");
     b_wr_burst(32'h0000_1000, 8, 64'h0000_0000_1000_0000);
     for (j = 0; j < 8; j = j + 1) begin
       if (sram.mem[(32'h1000 >> 3) + j] !== (64'h0000_0000_1000_0000 + j)) begin
@@ -273,9 +292,11 @@ module tb_merge64;
     end
 
     //TEST4: B read burst returns what B wrote
+    $display("  [T4] B read burst");
     b_rd_burst_chk(32'h0000_1000, 8, 64'h0000_0000_1000_0000);
 
     //TEST5: mixed traffic: B writes 16 beats while A issues 4 single reads
+    $display("  [T5] mixed");
     fork
       b_wr_burst(32'h0000_2000, 16, 64'h0000_0000_2000_0000);
       begin
@@ -296,6 +317,7 @@ module tb_merge64;
     end
 
     //TEST6: B read burst while A writes
+    $display("  [T6] mixed 2");
     fork
       b_rd_burst_chk(32'h0000_2000, 16, 64'h0000_0000_2000_0000);
       begin
@@ -338,6 +360,12 @@ module tb_merge64;
              dut.ar_st, dut.a_ardone, dut.rd_busy, dut.rd_is_b, dut.b_ardone);
     $display("  s_arvalid=%b s_arready=%b s_rvalid=%b s_rready=%b s_rlast=%b",
              s_arvalid, s_arready, s_rvalid, s_rready, s_rlast);
+    $display("  wr: s_awvalid=%b s_awready=%b s_wvalid=%b s_wready=%b s_bvalid=%b s_bready=%b s_wlast=%b",
+             s_awvalid, s_awready, s_wvalid, s_wready, s_bvalid, s_bready, s_wlast);
+    $display("  wrA: a_awvalid=%b a_awready=%b a_wvalid=%b a_wready=%b a_wack=%b a_wr_hot=%b a_awaddr_e=%h a_wdata_e=%h",
+             a_awvalid, a_awready, a_wvalid, a_wready, dut.a_wack, dut.a_wr_hot, dut.a_awaddr_e, dut.a_wdata_e);
+    $display("  wrB: b_awvalid=%b b_awready=%b b_wvalid=%b b_wready=%b b_bvalid=%b b_bready=%b b_awdone=%b",
+             b_awvalid, b_awready, b_wvalid, b_wready, b_bvalid, b_bready, dut.b_awdone);
     $display("  b_arvalid=%b b_arready=%b b_rvalid=%b b_rready=%b b_rlast=%b",
              b_arvalid, b_arready, b_rvalid, b_rready, b_rlast);
     $finish;

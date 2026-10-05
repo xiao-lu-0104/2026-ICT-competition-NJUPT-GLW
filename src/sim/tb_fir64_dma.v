@@ -104,10 +104,12 @@ module tb_fir64_dma;
       @(negedge clk);
       a_awvalid = 1; a_awaddr = a; a_awid = 0; a_awlen = 0; a_awsize = 3'b010; a_awburst = 2'b01;
       a_wvalid = 1; a_wdata = d; a_wstrb = 4'hF; a_wlast = 1; a_bready = 1;
-      while (!(a_awvalid && a_awready)) @(posedge clk);
-      @(negedge clk); a_awvalid = 0;
-      while (!(a_wvalid && a_wready)) @(posedge clk);
-      @(negedge clk); a_wvalid = 0;
+      fork
+        begin while (!(a_awvalid && a_awready)) @(posedge clk); end
+        begin while (!(a_wvalid  && a_wready )) @(posedge clk); end
+      join
+      @(negedge clk);
+      a_awvalid = 0; a_wvalid = 0;
       while (!a_bvalid) @(posedge clk);
       @(posedge clk); @(negedge clk); a_bready = 0;
     end
