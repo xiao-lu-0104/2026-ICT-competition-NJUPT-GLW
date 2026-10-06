@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
 ----------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2022.2 (win64) Build 3671981 Fri Oct 14 05:00:03 MDT 2022
-| Date         : Mon Oct  5 12:19:57 2026
+| Date         : Wed Oct  7 00:46:40 2026
 | Host         : LAPTOP-MM1041TQ running 64-bit major release  (build 9200)
 | Command      : report_timing_summary -file E:/ICT/doc/wukong/board64_synth_timing.rpt
 | Design       : soc_top_board64
@@ -263,8 +263,8 @@ Slack (VIOLATED) :        -0.405ns  (required time - arrival time)
   Data Path Delay:        14.267ns  (logic 7.374ns (51.686%)  route 6.893ns (48.314%))
   Logic Levels:           17  (CARRY4=2 DSP48E1=2 LUT2=2 LUT4=2 LUT5=1 LUT6=8)
   Clock Path Skew:        -0.145ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    3.006ns = ( 17.292 - 14.286 ) 
-    Source Clock Delay      (SCD):    3.403ns
+    Destination Clock Delay (DCD):    3.004ns = ( 17.290 - 14.286 ) 
+    Source Clock Delay      (SCD):    3.400ns
     Clock Pessimism Removal (CPR):    0.251ns
   Clock Uncertainty:      0.322ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
     Total System Jitter     (TSJ):    0.071ns
@@ -274,77 +274,77 @@ Slack (VIOLATED) :        -0.405ns  (required time - arrival time)
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
                          (clock clkout0 rise edge)    0.000     0.000 r  
-    M21                                               0.000     0.000 r  clk50 (IN)
+    M22                                               0.000     0.000 r  clk50 (IN)
                          net (fo=0)                   0.000     0.000    clk50
-    M21                  IBUF (Prop_ibuf_I_O)         1.429     1.429 r  clk50_IBUF_inst/O
-                         net (fo=1, unplaced)         0.584     2.013    clkgen_inst0/clk50_IBUF
+    M22                  IBUF (Prop_ibuf_I_O)         1.427     1.427 r  clk50_IBUF_inst/O
+                         net (fo=1, unplaced)         0.584     2.011    clkgen_inst0/clk50_IBUF
                          MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
-                                                      0.077     2.090 r  clkgen_inst0/mmcm_inst0/CLKOUT0
-                         net (fo=1, unplaced)         0.647     2.738    clkgen_inst0/clkout0
-                         BUFG (Prop_bufg_I_O)         0.081     2.819 r  clkgen_inst0/bufg_clk/O
-                         net (fo=1267, unplaced)      0.584     3.403    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk
+                                                      0.077     2.088 r  clkgen_inst0/mmcm_inst0/CLKOUT0
+                         net (fo=1, unplaced)         0.647     2.735    clkgen_inst0/clkout0
+                         BUFG (Prop_bufg_I_O)         0.081     2.816 r  clkgen_inst0/bufg_clk/O
+                         net (fo=1267, unplaced)      0.584     3.400    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk
                          FDRE                                         r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/M6kax6_reg/C
   -------------------------------------------------------------------    -------------------
-                         FDRE (Prop_fdre_C_Q)         0.397     3.800 f  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/M6kax6_reg/Q
-                         net (fo=172, unplaced)       0.738     4.538    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/M6kax6
-                         LUT4 (Prop_lut4_I1_O)        0.252     4.790 f  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60_i_106/O
-                         net (fo=24, unplaced)        0.646     5.436    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60_i_106_n_0
-                         LUT5 (Prop_lut5_I1_O)        0.105     5.541 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0_i_65/O
-                         net (fo=1, unplaced)         0.347     5.888    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0_i_65_n_0
-                         LUT6 (Prop_lut6_I5_O)        0.105     5.993 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0_i_32/O
-                         net (fo=6, unplaced)         0.379     6.372    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0_i_32_n_0
-                         LUT2 (Prop_lut2_I1_O)        0.105     6.477 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0_i_13/O
-                         net (fo=2, unplaced)         0.647     7.124    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Mifpw6[6]
+                         FDRE (Prop_fdre_C_Q)         0.397     3.797 f  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/M6kax6_reg/Q
+                         net (fo=172, unplaced)       0.738     4.535    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/M6kax6
+                         LUT4 (Prop_lut4_I1_O)        0.252     4.787 f  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60_i_106/O
+                         net (fo=24, unplaced)        0.646     5.433    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60_i_106_n_0
+                         LUT5 (Prop_lut5_I1_O)        0.105     5.538 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0_i_65/O
+                         net (fo=1, unplaced)         0.347     5.885    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0_i_65_n_0
+                         LUT6 (Prop_lut6_I5_O)        0.105     5.990 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0_i_32/O
+                         net (fo=6, unplaced)         0.379     6.369    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0_i_32_n_0
+                         LUT2 (Prop_lut2_I1_O)        0.105     6.474 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0_i_13/O
+                         net (fo=2, unplaced)         0.647     7.122    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Mifpw6[6]
                          DSP48E1 (Prop_dsp48e1_A[6]_PCOUT[47])
-                                                      3.397    10.521 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0/PCOUT[47]
-                         net (fo=1, unplaced)         0.000    10.521    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0_n_106
+                                                      3.397    10.519 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0/PCOUT[47]
+                         net (fo=1, unplaced)         0.000    10.519    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__0_n_106
                          DSP48E1 (Prop_dsp48e1_PCIN[47]_P[0])
-                                                      1.271    11.792 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__1/P[0]
-                         net (fo=2, unplaced)         0.647    12.439    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__1_n_105
-                         LUT2 (Prop_lut2_I0_O)        0.105    12.544 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_i_9/O
-                         net (fo=1, unplaced)         0.000    12.544    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_i_9_n_0
+                                                      1.271    11.790 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__1/P[0]
+                         net (fo=2, unplaced)         0.647    12.437    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Affpw60__1_n_105
+                         LUT2 (Prop_lut2_I0_O)        0.105    12.542 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_i_9/O
+                         net (fo=1, unplaced)         0.000    12.542    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_i_9_n_0
                          CARRY4 (Prop_carry4_S[1]_CO[3])
-                                                      0.444    12.988 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_reg_i_6/CO[3]
-                         net (fo=1, unplaced)         0.000    12.988    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_reg_i_6_n_0
+                                                      0.444    12.986 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_reg_i_6/CO[3]
+                         net (fo=1, unplaced)         0.000    12.986    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/C9wpw6_reg_i_6_n_0
                          CARRY4 (Prop_carry4_CI_O[2])
-                                                      0.214    13.202 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ozopw6_reg_i_15/O[2]
-                         net (fo=1, unplaced)         0.584    13.786    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/p_1_in80_in
-                         LUT6 (Prop_lut6_I2_O)        0.244    14.030 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Txebx6_i_3/O
-                         net (fo=1, unplaced)         0.347    14.377    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Txebx6_i_3_n_0
-                         LUT6 (Prop_lut6_I2_O)        0.105    14.482 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Txebx6_i_2/O
-                         net (fo=2, unplaced)         0.358    14.840    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Txebx6_i_2_n_0
-                         LUT4 (Prop_lut4_I3_O)        0.105    14.945 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_42/O
-                         net (fo=1, unplaced)         0.782    15.727    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_42_n_0
-                         LUT6 (Prop_lut6_I0_O)        0.105    15.832 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_33/O
-                         net (fo=1, unplaced)         0.347    16.179    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_33_n_0
-                         LUT6 (Prop_lut6_I4_O)        0.105    16.284 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_28/O
-                         net (fo=2, unplaced)         0.358    16.642    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_28_n_0
-                         LUT6 (Prop_lut6_I2_O)        0.105    16.747 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_16/O
-                         net (fo=3, unplaced)         0.365    17.112    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_16_n_0
-                         LUT6 (Prop_lut6_I4_O)        0.105    17.217 f  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_5/O
-                         net (fo=1, unplaced)         0.347    17.564    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_5_n_0
-                         LUT6 (Prop_lut6_I3_O)        0.105    17.669 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_1/O
-                         net (fo=1, unplaced)         0.000    17.669    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Oxohu6
+                                                      0.214    13.200 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Ozopw6_reg_i_15/O[2]
+                         net (fo=1, unplaced)         0.584    13.784    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/p_1_in80_in
+                         LUT6 (Prop_lut6_I2_O)        0.244    14.028 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Txebx6_i_3/O
+                         net (fo=1, unplaced)         0.347    14.375    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Txebx6_i_3_n_0
+                         LUT6 (Prop_lut6_I2_O)        0.105    14.480 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Txebx6_i_2/O
+                         net (fo=2, unplaced)         0.358    14.838    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Txebx6_i_2_n_0
+                         LUT4 (Prop_lut4_I3_O)        0.105    14.943 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_42/O
+                         net (fo=1, unplaced)         0.782    15.725    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_42_n_0
+                         LUT6 (Prop_lut6_I0_O)        0.105    15.830 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_33/O
+                         net (fo=1, unplaced)         0.347    16.177    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_33_n_0
+                         LUT6 (Prop_lut6_I4_O)        0.105    16.282 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_28/O
+                         net (fo=2, unplaced)         0.358    16.640    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_28_n_0
+                         LUT6 (Prop_lut6_I2_O)        0.105    16.745 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_16/O
+                         net (fo=3, unplaced)         0.365    17.110    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_16_n_0
+                         LUT6 (Prop_lut6_I4_O)        0.105    17.215 f  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_5/O
+                         net (fo=1, unplaced)         0.347    17.562    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_5_n_0
+                         LUT6 (Prop_lut6_I3_O)        0.105    17.667 r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_i_1/O
+                         net (fo=1, unplaced)         0.000    17.667    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Oxohu6
                          FDRE                                         r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_reg/D
   -------------------------------------------------------------------    -------------------
 
                          (clock clkout0 rise edge)   14.286    14.286 r  
-    M21                                               0.000    14.286 r  clk50 (IN)
+    M22                                               0.000    14.286 r  clk50 (IN)
                          net (fo=0)                   0.000    14.286    clk50
-    M21                  IBUF (Prop_ibuf_I_O)         1.363    15.649 r  clk50_IBUF_inst/O
-                         net (fo=1, unplaced)         0.439    16.088    clkgen_inst0/clk50_IBUF
+    M22                  IBUF (Prop_ibuf_I_O)         1.361    15.647 r  clk50_IBUF_inst/O
+                         net (fo=1, unplaced)         0.439    16.086    clkgen_inst0/clk50_IBUF
                          MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
-                                                      0.073    16.161 r  clkgen_inst0/mmcm_inst0/CLKOUT0
-                         net (fo=1, unplaced)         0.615    16.776    clkgen_inst0/clkout0
-                         BUFG (Prop_bufg_I_O)         0.077    16.853 r  clkgen_inst0/bufg_clk/O
-                         net (fo=1267, unplaced)      0.439    17.292    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk
+                                                      0.073    16.159 r  clkgen_inst0/mmcm_inst0/CLKOUT0
+                         net (fo=1, unplaced)         0.615    16.774    clkgen_inst0/clkout0
+                         BUFG (Prop_bufg_I_O)         0.077    16.851 r  clkgen_inst0/bufg_clk/O
+                         net (fo=1267, unplaced)      0.439    17.290    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/clk
                          FDRE                                         r  core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_reg/C
-                         clock pessimism              0.251    17.543    
-                         clock uncertainty           -0.322    17.221    
-                         FDRE (Setup_fdre_C_D)        0.043    17.264    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_reg
+                         clock pessimism              0.251    17.541    
+                         clock uncertainty           -0.322    17.219    
+                         FDRE (Setup_fdre_C_D)        0.043    17.262    core_inst0/m0_wrap_inst0/CORTEXM0INTEGRATION_inst0/u_logic/Vgjpw6_reg
   -------------------------------------------------------------------
-                         required time                         17.264    
-                         arrival time                         -17.669    
+                         required time                         17.262    
+                         arrival time                         -17.667    
   -------------------------------------------------------------------
                          slack                                 -0.405    
 
@@ -365,46 +365,46 @@ Slack (MET) :             0.035ns  (arrival time - required time)
   Data Path Delay:        0.274ns  (logic 0.147ns (53.659%)  route 0.127ns (46.341%))
   Logic Levels:           0  
   Clock Path Skew:        0.145ns (DCD - SCD - CPR)
-    Destination Clock Delay (DCD):    1.392ns
-    Source Clock Delay      (SCD):    0.891ns
+    Destination Clock Delay (DCD):    1.390ns
+    Source Clock Delay      (SCD):    0.889ns
     Clock Pessimism Removal (CPR):    0.356ns
 
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
                          (clock clkout0 rise edge)    0.000     0.000 r  
-    M21                                               0.000     0.000 r  clk50 (IN)
+    M22                                               0.000     0.000 r  clk50 (IN)
                          net (fo=0)                   0.000     0.000    clk50
-    M21                  IBUF (Prop_ibuf_I_O)         0.266     0.266 r  clk50_IBUF_inst/O
-                         net (fo=1, unplaced)         0.114     0.380    clkgen_inst0/clk50_IBUF
+    M22                  IBUF (Prop_ibuf_I_O)         0.264     0.264 r  clk50_IBUF_inst/O
+                         net (fo=1, unplaced)         0.114     0.378    clkgen_inst0/clk50_IBUF
                          MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
-                                                      0.050     0.430 r  clkgen_inst0/mmcm_inst0/CLKOUT0
-                         net (fo=1, unplaced)         0.321     0.751    clkgen_inst0/clkout0
-                         BUFG (Prop_bufg_I_O)         0.026     0.777 r  clkgen_inst0/bufg_clk/O
-                         net (fo=1267, unplaced)      0.114     0.891    core_inst0/ahb2axi_inst0/clk
+                                                      0.050     0.428 r  clkgen_inst0/mmcm_inst0/CLKOUT0
+                         net (fo=1, unplaced)         0.321     0.749    clkgen_inst0/clkout0
+                         BUFG (Prop_bufg_I_O)         0.026     0.775 r  clkgen_inst0/bufg_clk/O
+                         net (fo=1267, unplaced)      0.114     0.889    core_inst0/ahb2axi_inst0/clk
                          FDCE                                         r  core_inst0/ahb2axi_inst0/r_addr_reg[4]/C
   -------------------------------------------------------------------    -------------------
-                         FDCE (Prop_fdce_C_Q)         0.147     1.038 r  core_inst0/ahb2axi_inst0/r_addr_reg[4]/Q
-                         net (fo=1, unplaced)         0.127     1.165    core_inst0/axi_async_bridge_inst0/u_ar/mem_r_reg_0_7_18_23/DIA0
+                         FDCE (Prop_fdce_C_Q)         0.147     1.036 r  core_inst0/ahb2axi_inst0/r_addr_reg[4]/Q
+                         net (fo=1, unplaced)         0.127     1.163    core_inst0/axi_async_bridge_inst0/u_ar/mem_r_reg_0_7_18_23/DIA0
                          RAMD32                                       r  core_inst0/axi_async_bridge_inst0/u_ar/mem_r_reg_0_7_18_23/RAMA/I
   -------------------------------------------------------------------    -------------------
 
                          (clock clkout0 rise edge)    0.000     0.000 r  
-    M21                                               0.000     0.000 r  clk50 (IN)
+    M22                                               0.000     0.000 r  clk50 (IN)
                          net (fo=0)                   0.000     0.000    clk50
-    M21                  IBUF (Prop_ibuf_I_O)         0.454     0.454 r  clk50_IBUF_inst/O
-                         net (fo=1, unplaced)         0.259     0.713    clkgen_inst0/clk50_IBUF
+    M22                  IBUF (Prop_ibuf_I_O)         0.452     0.452 r  clk50_IBUF_inst/O
+                         net (fo=1, unplaced)         0.259     0.711    clkgen_inst0/clk50_IBUF
                          MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT0)
-                                                      0.053     0.766 r  clkgen_inst0/mmcm_inst0/CLKOUT0
-                         net (fo=1, unplaced)         0.338     1.104    clkgen_inst0/clkout0
-                         BUFG (Prop_bufg_I_O)         0.029     1.133 r  clkgen_inst0/bufg_clk/O
-                         net (fo=1267, unplaced)      0.259     1.392    core_inst0/axi_async_bridge_inst0/u_ar/mem_r_reg_0_7_18_23/WCLK
+                                                      0.053     0.764 r  clkgen_inst0/mmcm_inst0/CLKOUT0
+                         net (fo=1, unplaced)         0.338     1.102    clkgen_inst0/clkout0
+                         BUFG (Prop_bufg_I_O)         0.029     1.131 r  clkgen_inst0/bufg_clk/O
+                         net (fo=1267, unplaced)      0.259     1.390    core_inst0/axi_async_bridge_inst0/u_ar/mem_r_reg_0_7_18_23/WCLK
                          RAMD32                                       r  core_inst0/axi_async_bridge_inst0/u_ar/mem_r_reg_0_7_18_23/RAMA/CLK
-                         clock pessimism             -0.356     1.036    
+                         clock pessimism             -0.356     1.034    
                          RAMD32 (Hold_ramd32_CLK_I)
-                                                      0.094     1.130    core_inst0/axi_async_bridge_inst0/u_ar/mem_r_reg_0_7_18_23/RAMA
+                                                      0.094     1.128    core_inst0/axi_async_bridge_inst0/u_ar/mem_r_reg_0_7_18_23/RAMA
   -------------------------------------------------------------------
-                         required time                         -1.130    
-                         arrival time                           1.165    
+                         required time                         -1.128    
+                         arrival time                           1.163    
   -------------------------------------------------------------------
                          slack                                  0.035    
 
@@ -450,8 +450,8 @@ Slack (VIOLATED) :        -2.482ns  (required time - arrival time)
   Data Path Delay:        9.811ns  (logic 2.860ns (29.151%)  route 6.951ns (70.849%))
   Logic Levels:           17  (CARRY4=1 LUT2=2 LUT3=3 LUT4=2 LUT5=4 LUT6=5)
   Clock Path Skew:        -0.145ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    3.006ns = ( 10.943 - 7.937 ) 
-    Source Clock Delay      (SCD):    3.403ns
+    Destination Clock Delay (DCD):    3.004ns = ( 10.941 - 7.937 ) 
+    Source Clock Delay      (SCD):    3.400ns
     Clock Pessimism Removal (CPR):    0.251ns
   Clock Uncertainty:      0.297ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
     Total System Jitter     (TSJ):    0.071ns
@@ -461,74 +461,74 @@ Slack (VIOLATED) :        -2.482ns  (required time - arrival time)
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
                          (clock clkout1 rise edge)    0.000     0.000 r  
-    M21                                               0.000     0.000 r  clk50 (IN)
+    M22                                               0.000     0.000 r  clk50 (IN)
                          net (fo=0)                   0.000     0.000    clk50
-    M21                  IBUF (Prop_ibuf_I_O)         1.429     1.429 r  clk50_IBUF_inst/O
-                         net (fo=1, unplaced)         0.584     2.013    clkgen_inst0/clk50_IBUF
+    M22                  IBUF (Prop_ibuf_I_O)         1.427     1.427 r  clk50_IBUF_inst/O
+                         net (fo=1, unplaced)         0.584     2.011    clkgen_inst0/clk50_IBUF
                          MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
-                                                      0.077     2.090 r  clkgen_inst0/mmcm_inst0/CLKOUT1
-                         net (fo=1, unplaced)         0.647     2.738    clkgen_inst0/clkout1
-                         BUFG (Prop_bufg_I_O)         0.081     2.819 r  clkgen_inst0/bufg_clk_fast/O
-                         net (fo=7392, unplaced)      0.584     3.403    core_inst0/dma6_inst0/clk_fast
+                                                      0.077     2.088 r  clkgen_inst0/mmcm_inst0/CLKOUT1
+                         net (fo=1, unplaced)         0.647     2.735    clkgen_inst0/clkout1
+                         BUFG (Prop_bufg_I_O)         0.081     2.816 r  clkgen_inst0/bufg_clk_fast/O
+                         net (fo=7392, unplaced)      0.584     3.400    core_inst0/dma6_inst0/clk_fast
                          FDCE                                         r  core_inst0/dma6_inst0/e_wb_reg[7]/C
   -------------------------------------------------------------------    -------------------
-                         FDCE (Prop_fdce_C_Q)         0.397     3.800 r  core_inst0/dma6_inst0/e_wb_reg[7]/Q
-                         net (fo=10, unplaced)        0.668     4.468    core_inst0/dma6_inst0/e_wb_reg_n_0_[7]
-                         LUT4 (Prop_lut4_I1_O)        0.252     4.720 r  core_inst0/dma6_inst0/wr_st[1]_i_19/O
-                         net (fo=1, unplaced)         0.347     5.067    core_inst0/dma6_inst0/wr_st[1]_i_19_n_0
-                         LUT6 (Prop_lut6_I5_O)        0.105     5.172 r  core_inst0/dma6_inst0/wr_st[1]_i_12/O
-                         net (fo=4, unplaced)         0.352     5.524    core_inst0/dma6_inst0/wr_st[1]_i_12_n_0
-                         LUT6 (Prop_lut6_I1_O)        0.105     5.629 r  core_inst0/dma6_inst0/wr_st[1]_i_5/O
-                         net (fo=1, unplaced)         0.258     5.887    core_inst0/dma6_inst0/wr_st[1]_i_5_n_0
+                         FDCE (Prop_fdce_C_Q)         0.397     3.797 r  core_inst0/dma6_inst0/e_wb_reg[7]/Q
+                         net (fo=10, unplaced)        0.668     4.465    core_inst0/dma6_inst0/e_wb_reg_n_0_[7]
+                         LUT4 (Prop_lut4_I1_O)        0.252     4.717 r  core_inst0/dma6_inst0/wr_st[1]_i_19/O
+                         net (fo=1, unplaced)         0.347     5.064    core_inst0/dma6_inst0/wr_st[1]_i_19_n_0
+                         LUT6 (Prop_lut6_I5_O)        0.105     5.169 r  core_inst0/dma6_inst0/wr_st[1]_i_12/O
+                         net (fo=4, unplaced)         0.352     5.521    core_inst0/dma6_inst0/wr_st[1]_i_12_n_0
+                         LUT6 (Prop_lut6_I1_O)        0.105     5.626 r  core_inst0/dma6_inst0/wr_st[1]_i_5/O
+                         net (fo=1, unplaced)         0.258     5.884    core_inst0/dma6_inst0/wr_st[1]_i_5_n_0
                          CARRY4 (Prop_carry4_DI[0]_CO[2])
-                                                      0.489     6.376 f  core_inst0/dma6_inst0/wr_st_reg[1]_i_2/CO[2]
-                         net (fo=6, unplaced)         0.381     6.757    core_inst0/dma6_inst0/wr_st_reg[1]_i_2_n_1
-                         LUT5 (Prop_lut5_I0_O)        0.252     7.009 f  core_inst0/dma6_inst0/i___24_i_10/O
-                         net (fo=2, unplaced)         0.358     7.367    core_inst0/dma6_inst0/i___24_i_10_n_0
-                         LUT6 (Prop_lut6_I3_O)        0.105     7.472 f  core_inst0/dma6_inst0/i___24_i_8/O
-                         net (fo=5, unplaced)         0.375     7.847    core_inst0/axi_merge64_fir/b_wr_want
-                         LUT3 (Prop_lut3_I0_O)        0.105     7.952 r  core_inst0/axi_merge64_fir/i___16_i_13/O
-                         net (fo=2, unplaced)         0.358     8.310    core_inst0/axi_merge64_fir/i___16_i_13_n_0
-                         LUT6 (Prop_lut6_I5_O)        0.105     8.415 r  core_inst0/axi_merge64_fir/i___16_i_8/O
-                         net (fo=127, unplaced)       0.453     8.868    core_inst0/axi_merge64_fir/a_wr_hot
-                         LUT5 (Prop_lut5_I3_O)        0.105     8.973 f  core_inst0/axi_merge64_fir/wr_is_b_i_3__0/O
-                         net (fo=2, unplaced)         0.358     9.331    core_inst0/axi_merge64_fir/wr_grant_b
-                         LUT3 (Prop_lut3_I2_O)        0.105     9.436 f  core_inst0/axi_merge64_fir/i___10_i_2/O
-                         net (fo=130, unplaced)       0.453     9.889    core_inst0/axi_sram_ctrl_inst0/dm_w_busy_reg
-                         LUT5 (Prop_lut5_I3_O)        0.105     9.994 f  core_inst0/axi_sram_ctrl_inst0/dm_w_busy_i_3/O
-                         net (fo=3, unplaced)         0.365    10.359    core_inst0/axi_sram_ctrl_inst0/b_valid_reg_1
-                         LUT3 (Prop_lut3_I1_O)        0.105    10.464 f  core_inst0/axi_sram_ctrl_inst0/wr_err_r_i_8/O
-                         net (fo=1, unplaced)         0.347    10.811    core_inst0/axi_sram_ctrl_inst0/dm_bvalid
-                         LUT6 (Prop_lut6_I5_O)        0.105    10.916 r  core_inst0/axi_sram_ctrl_inst0/wr_err_r_i_5/O
-                         net (fo=2, unplaced)         0.358    11.274    core_inst0/axi_sram_ctrl_inst0/dm_werr_b_reg_0
-                         LUT2 (Prop_lut2_I0_O)        0.105    11.379 r  core_inst0/axi_sram_ctrl_inst0/wr_st[0]_i_2/O
-                         net (fo=3, unplaced)         0.365    11.744    core_inst0/dma6_inst0/wr_fin_reg_0
-                         LUT2 (Prop_lut2_I1_O)        0.105    11.849 r  core_inst0/dma6_inst0/e_wb[8]_i_3/O
-                         net (fo=2, unplaced)         0.358    12.207    core_inst0/dma6_inst0/e_wb[8]_i_3_n_0
-                         LUT5 (Prop_lut5_I1_O)        0.105    12.312 r  core_inst0/dma6_inst0/e_wb[8]_i_1/O
-                         net (fo=10, unplaced)        0.390    12.702    core_inst0/dma6_inst0/e_wb[8]_i_1_n_0
-                         LUT4 (Prop_lut4_I2_O)        0.105    12.807 r  core_inst0/dma6_inst0/e_wleft[8]_i_1/O
-                         net (fo=9, unplaced)         0.407    13.214    core_inst0/dma6_inst0/e_wleft[8]_i_1_n_0
+                                                      0.489     6.373 f  core_inst0/dma6_inst0/wr_st_reg[1]_i_2/CO[2]
+                         net (fo=6, unplaced)         0.381     6.754    core_inst0/dma6_inst0/wr_st_reg[1]_i_2_n_1
+                         LUT5 (Prop_lut5_I0_O)        0.252     7.006 f  core_inst0/dma6_inst0/i___24_i_10/O
+                         net (fo=2, unplaced)         0.358     7.364    core_inst0/dma6_inst0/i___24_i_10_n_0
+                         LUT6 (Prop_lut6_I3_O)        0.105     7.469 f  core_inst0/dma6_inst0/i___24_i_8/O
+                         net (fo=5, unplaced)         0.375     7.844    core_inst0/axi_merge64_fir/b_wr_want
+                         LUT3 (Prop_lut3_I0_O)        0.105     7.949 r  core_inst0/axi_merge64_fir/i___16_i_13/O
+                         net (fo=2, unplaced)         0.358     8.307    core_inst0/axi_merge64_fir/i___16_i_13_n_0
+                         LUT6 (Prop_lut6_I5_O)        0.105     8.412 r  core_inst0/axi_merge64_fir/i___16_i_8/O
+                         net (fo=127, unplaced)       0.453     8.865    core_inst0/axi_merge64_fir/a_wr_hot
+                         LUT5 (Prop_lut5_I3_O)        0.105     8.970 f  core_inst0/axi_merge64_fir/wr_is_b_i_3__0/O
+                         net (fo=2, unplaced)         0.358     9.328    core_inst0/axi_merge64_fir/wr_grant_b
+                         LUT3 (Prop_lut3_I2_O)        0.105     9.433 f  core_inst0/axi_merge64_fir/i___10_i_2/O
+                         net (fo=130, unplaced)       0.453     9.886    core_inst0/axi_sram_ctrl_inst0/dm_w_busy_reg
+                         LUT5 (Prop_lut5_I3_O)        0.105     9.991 f  core_inst0/axi_sram_ctrl_inst0/dm_w_busy_i_3/O
+                         net (fo=3, unplaced)         0.365    10.356    core_inst0/axi_sram_ctrl_inst0/b_valid_reg_1
+                         LUT3 (Prop_lut3_I1_O)        0.105    10.461 f  core_inst0/axi_sram_ctrl_inst0/wr_err_r_i_8/O
+                         net (fo=1, unplaced)         0.347    10.808    core_inst0/axi_sram_ctrl_inst0/dm_bvalid
+                         LUT6 (Prop_lut6_I5_O)        0.105    10.913 r  core_inst0/axi_sram_ctrl_inst0/wr_err_r_i_5/O
+                         net (fo=2, unplaced)         0.358    11.271    core_inst0/axi_sram_ctrl_inst0/dm_werr_b_reg_0
+                         LUT2 (Prop_lut2_I0_O)        0.105    11.376 r  core_inst0/axi_sram_ctrl_inst0/wr_st[0]_i_2/O
+                         net (fo=3, unplaced)         0.365    11.741    core_inst0/dma6_inst0/wr_fin_reg_0
+                         LUT2 (Prop_lut2_I1_O)        0.105    11.846 r  core_inst0/dma6_inst0/e_wb[8]_i_3/O
+                         net (fo=2, unplaced)         0.358    12.204    core_inst0/dma6_inst0/e_wb[8]_i_3_n_0
+                         LUT5 (Prop_lut5_I1_O)        0.105    12.309 r  core_inst0/dma6_inst0/e_wb[8]_i_1/O
+                         net (fo=10, unplaced)        0.390    12.699    core_inst0/dma6_inst0/e_wb[8]_i_1_n_0
+                         LUT4 (Prop_lut4_I2_O)        0.105    12.804 r  core_inst0/dma6_inst0/e_wleft[8]_i_1/O
+                         net (fo=9, unplaced)         0.407    13.211    core_inst0/dma6_inst0/e_wleft[8]_i_1_n_0
                          FDCE                                         r  core_inst0/dma6_inst0/e_wleft_reg[0]/CE
   -------------------------------------------------------------------    -------------------
 
                          (clock clkout1 rise edge)    7.937     7.937 r  
-    M21                                               0.000     7.937 r  clk50 (IN)
+    M22                                               0.000     7.937 r  clk50 (IN)
                          net (fo=0)                   0.000     7.937    clk50
-    M21                  IBUF (Prop_ibuf_I_O)         1.363     9.300 r  clk50_IBUF_inst/O
-                         net (fo=1, unplaced)         0.439     9.739    clkgen_inst0/clk50_IBUF
+    M22                  IBUF (Prop_ibuf_I_O)         1.361     9.297 r  clk50_IBUF_inst/O
+                         net (fo=1, unplaced)         0.439     9.736    clkgen_inst0/clk50_IBUF
                          MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
-                                                      0.073     9.812 r  clkgen_inst0/mmcm_inst0/CLKOUT1
-                         net (fo=1, unplaced)         0.615    10.427    clkgen_inst0/clkout1
-                         BUFG (Prop_bufg_I_O)         0.077    10.504 r  clkgen_inst0/bufg_clk_fast/O
-                         net (fo=7392, unplaced)      0.439    10.943    core_inst0/dma6_inst0/clk_fast
+                                                      0.073     9.809 r  clkgen_inst0/mmcm_inst0/CLKOUT1
+                         net (fo=1, unplaced)         0.615    10.425    clkgen_inst0/clkout1
+                         BUFG (Prop_bufg_I_O)         0.077    10.502 r  clkgen_inst0/bufg_clk_fast/O
+                         net (fo=7392, unplaced)      0.439    10.941    core_inst0/dma6_inst0/clk_fast
                          FDCE                                         r  core_inst0/dma6_inst0/e_wleft_reg[0]/C
-                         clock pessimism              0.251    11.194    
-                         clock uncertainty           -0.297    10.897    
-                         FDCE (Setup_fdce_C_CE)      -0.165    10.732    core_inst0/dma6_inst0/e_wleft_reg[0]
+                         clock pessimism              0.251    11.192    
+                         clock uncertainty           -0.297    10.895    
+                         FDCE (Setup_fdce_C_CE)      -0.165    10.730    core_inst0/dma6_inst0/e_wleft_reg[0]
   -------------------------------------------------------------------
-                         required time                         10.732    
-                         arrival time                         -13.214    
+                         required time                         10.730    
+                         arrival time                         -13.211    
   -------------------------------------------------------------------
                          slack                                 -2.482    
 
@@ -549,46 +549,46 @@ Slack (MET) :             0.035ns  (arrival time - required time)
   Data Path Delay:        0.274ns  (logic 0.147ns (53.659%)  route 0.127ns (46.341%))
   Logic Levels:           0  
   Clock Path Skew:        0.145ns (DCD - SCD - CPR)
-    Destination Clock Delay (DCD):    1.392ns
-    Source Clock Delay      (SCD):    0.891ns
+    Destination Clock Delay (DCD):    1.390ns
+    Source Clock Delay      (SCD):    0.889ns
     Clock Pessimism Removal (CPR):    0.356ns
 
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
                          (clock clkout1 rise edge)    0.000     0.000 r  
-    M21                                               0.000     0.000 r  clk50 (IN)
+    M22                                               0.000     0.000 r  clk50 (IN)
                          net (fo=0)                   0.000     0.000    clk50
-    M21                  IBUF (Prop_ibuf_I_O)         0.266     0.266 r  clk50_IBUF_inst/O
-                         net (fo=1, unplaced)         0.114     0.380    clkgen_inst0/clk50_IBUF
+    M22                  IBUF (Prop_ibuf_I_O)         0.264     0.264 r  clk50_IBUF_inst/O
+                         net (fo=1, unplaced)         0.114     0.378    clkgen_inst0/clk50_IBUF
                          MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
-                                                      0.050     0.430 r  clkgen_inst0/mmcm_inst0/CLKOUT1
-                         net (fo=1, unplaced)         0.321     0.751    clkgen_inst0/clkout1
-                         BUFG (Prop_bufg_I_O)         0.026     0.777 r  clkgen_inst0/bufg_clk_fast/O
-                         net (fo=7392, unplaced)      0.114     0.891    core_inst0/uart_inst0/clk_fast
+                                                      0.050     0.428 r  clkgen_inst0/mmcm_inst0/CLKOUT1
+                         net (fo=1, unplaced)         0.321     0.749    clkgen_inst0/clkout1
+                         BUFG (Prop_bufg_I_O)         0.026     0.775 r  clkgen_inst0/bufg_clk_fast/O
+                         net (fo=7392, unplaced)      0.114     0.889    core_inst0/uart_inst0/clk_fast
                          FDCE                                         r  core_inst0/uart_inst0/rx_sh_reg[0]/C
   -------------------------------------------------------------------    -------------------
-                         FDCE (Prop_fdce_C_Q)         0.147     1.038 r  core_inst0/uart_inst0/rx_sh_reg[0]/Q
-                         net (fo=1, unplaced)         0.127     1.165    core_inst0/uart_inst0/rx_mem_reg_0_15_0_5/DIA0
+                         FDCE (Prop_fdce_C_Q)         0.147     1.036 r  core_inst0/uart_inst0/rx_sh_reg[0]/Q
+                         net (fo=1, unplaced)         0.127     1.163    core_inst0/uart_inst0/rx_mem_reg_0_15_0_5/DIA0
                          RAMD32                                       r  core_inst0/uart_inst0/rx_mem_reg_0_15_0_5/RAMA/I
   -------------------------------------------------------------------    -------------------
 
                          (clock clkout1 rise edge)    0.000     0.000 r  
-    M21                                               0.000     0.000 r  clk50 (IN)
+    M22                                               0.000     0.000 r  clk50 (IN)
                          net (fo=0)                   0.000     0.000    clk50
-    M21                  IBUF (Prop_ibuf_I_O)         0.454     0.454 r  clk50_IBUF_inst/O
-                         net (fo=1, unplaced)         0.259     0.713    clkgen_inst0/clk50_IBUF
+    M22                  IBUF (Prop_ibuf_I_O)         0.452     0.452 r  clk50_IBUF_inst/O
+                         net (fo=1, unplaced)         0.259     0.711    clkgen_inst0/clk50_IBUF
                          MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
-                                                      0.053     0.766 r  clkgen_inst0/mmcm_inst0/CLKOUT1
-                         net (fo=1, unplaced)         0.338     1.104    clkgen_inst0/clkout1
-                         BUFG (Prop_bufg_I_O)         0.029     1.133 r  clkgen_inst0/bufg_clk_fast/O
-                         net (fo=7392, unplaced)      0.259     1.392    core_inst0/uart_inst0/rx_mem_reg_0_15_0_5/WCLK
+                                                      0.053     0.764 r  clkgen_inst0/mmcm_inst0/CLKOUT1
+                         net (fo=1, unplaced)         0.338     1.102    clkgen_inst0/clkout1
+                         BUFG (Prop_bufg_I_O)         0.029     1.131 r  clkgen_inst0/bufg_clk_fast/O
+                         net (fo=7392, unplaced)      0.259     1.390    core_inst0/uart_inst0/rx_mem_reg_0_15_0_5/WCLK
                          RAMD32                                       r  core_inst0/uart_inst0/rx_mem_reg_0_15_0_5/RAMA/CLK
-                         clock pessimism             -0.356     1.036    
+                         clock pessimism             -0.356     1.034    
                          RAMD32 (Hold_ramd32_CLK_I)
-                                                      0.094     1.130    core_inst0/uart_inst0/rx_mem_reg_0_15_0_5/RAMA
+                                                      0.094     1.128    core_inst0/uart_inst0/rx_mem_reg_0_15_0_5/RAMA
   -------------------------------------------------------------------
-                         required time                         -1.130    
-                         arrival time                           1.165    
+                         required time                         -1.128    
+                         arrival time                           1.163    
   -------------------------------------------------------------------
                          slack                                  0.035    
 
