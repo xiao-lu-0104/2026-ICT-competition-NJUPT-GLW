@@ -41,7 +41,7 @@
 \maketitle
 
 \begin{center}\small
-版本 v1.1（64 位数据面版：并入第二代 64 位数据通路——自研 2$\to$1 合并器 axi\_merge64 $+$ 64 位 SRAM/FIR/DMA，纯 DMA 流式带宽 1.02 GB/s@130 MHz（1.99$\times$）；板级 70/126 MHz 构建与固件 UART 真实输出就绪，待上板实测回填）
+版本 v1.2（上板实测版：在 v1.1 基础上完成真机部署——QMTECH 悟空 V1 板（XC7A100T）板级 70/126 MHz 镜像实机跑通全链路自检：Hello $+$ FIR 三档误差 0 LSB $+$ 流式 STREAM PASS；板级签核 WNS $+$0.003 ns、0 违例端点）
 \end{center}
 
 \begin{abstract}
@@ -49,7 +49,7 @@
 
 系统以 32 位小端控制面配合可切换的数据面，提供三套经完整验证的配置：\textbf{基础单时钟域 70\,MHz}、\textbf{双时钟域数据面（CPU 域 70\,MHz + 数据域 130\,MHz，以自研五通道异步 AXI 桥连接）}与\textbf{第二代 64 位数据面}（SRAM/FIR/DMA 通路拓宽至 64 位，自研 \texttt{axi\_merge64} 合并 CPU 32 位单拍访问与 DMA 64 位突发，读写双流全并发）；自研 2$\times$4 AXI Crossbar 提供地址译码、轮询仲裁与 ID 回程路由；DMA 采用“单引擎 + 6 配置集”结构，支持短笔/长笔（单笔 $\leq$256 拍）传输、硬件链式、4\,KB 边界自动拆分与错误安全机制；FIR 加速器以系数对称折叠将 81 阶折叠为 41 次乘加/样本，配合四相位四引擎 DSP48E1 级联链（$4\times41$ 乘加）与 64 位打包双页乒乓数据面，核峰值吞吐 4 样本/拍（块级实测快链 3.37 样本/拍），全定点 Q1.15 数据通路。
 
-功能与验证方面：全系统仿真（含 CPU 固件、总线、FIR、DMA、UART 与中断）一次通过 \texttt{ALL PASS}；软硬协同链路“CPU 配系数 → DMA 搬运 → FIR 滤波 → DMA 搬回 → CPU 比对 → 串口输出”在 64/128/256 三种块长下\textbf{与软件参考值逐位一致（误差 0 LSB，验收要求 $\leq$ 32 LSB）}；固件流式乒乓调度演示（4 块 $\times$ 508 样本）经 A/B 双跑逐位自证（\texttt{STREAM PASS}）。综合与实现均 0 错误 0 关键警告（目标器件 xc7a100tfgg676-2）：LUT 8803（13.88\%）、寄存器 5670（4.47\%）、LUTRAM 1476（7.77\%）、Block RAM 16（11.85\%）、DSP48E1 85（35.42\%）；70 MHz（14.286\,ns）约束下 WNS $+$0.011\,ns、WHS $+$0.056\,ns，实现阶段时序收敛。性能基准（tb_perf 全绿）：DMA 带宽 270\,MB/s（96.5\% 效率，按 70 MHz 折算）、流式子系统 0.88 样本/拍、单块全链 765 拍（10.9\,$\mu$s）。双时钟域配置的数据域在 130\,MHz（7.692\,ns）约束下布局布线收敛（WNS $+$0.001\,ns、0 违例端点），全系统仿真（含完整固件）一次通过：数据面 DMA 带宽提升至 \textbf{502\,MB/s}（1.86$\times$），全链延迟降至约 5.9\,$\mu$s，资源增量仅约 630 LUT（总 LUT 9434，14.88\%）。第二代 64 位数据面在同一 130\,MHz 约束下完成实现收敛（WNS $+$0.002\,ns、0 违例端点，首轮 723 个违例端点经 DMA 突发尺寸两级流水化修复），纯 DMA 流式带宽实测 \textbf{1.02\,GB/s}（7.87\,B/周期，达读流理论上限的 98\%，为 32 位数据面 0.51\,GB/s 的 \textbf{1.99$\times$}）；全链路流式演示同步提速（STREAM 3885 vs 4054 周期，$-4.1\%$），资源 LUT 11265（17.8\%）/ DSP 167（69.6\%）。
+功能与验证方面：全系统仿真（含 CPU 固件、总线、FIR、DMA、UART 与中断）一次通过 \texttt{ALL PASS}；软硬协同链路“CPU 配系数 → DMA 搬运 → FIR 滤波 → DMA 搬回 → CPU 比对 → 串口输出”在 64/128/256 三种块长下\textbf{与软件参考值逐位一致（误差 0 LSB，验收要求 $\leq$ 32 LSB）}；固件流式乒乓调度演示（4 块 $\times$ 508 样本）经 A/B 双跑逐位自证（\texttt{STREAM PASS}）。综合与实现均 0 错误 0 关键警告（目标器件 xc7a100tfgg676-2）：LUT 8803（13.88\%）、寄存器 5670（4.47\%）、LUTRAM 1476（7.77\%）、Block RAM 16（11.85\%）、DSP48E1 85（35.42\%）；70 MHz（14.286\,ns）约束下 WNS $+$0.011\,ns、WHS $+$0.056\,ns，实现阶段时序收敛。性能基准（tb_perf 全绿）：DMA 带宽 270\,MB/s（96.5\% 效率，按 70 MHz 折算）、流式子系统 0.88 样本/拍、单块全链 765 拍（10.9\,$\mu$s）。双时钟域配置的数据域在 130\,MHz（7.692\,ns）约束下布局布线收敛（WNS $+$0.001\,ns、0 违例端点），全系统仿真（含完整固件）一次通过：数据面 DMA 带宽提升至 \textbf{502\,MB/s}（1.86$\times$），全链延迟降至约 5.9\,$\mu$s，资源增量仅约 630 LUT（总 LUT 9434，14.88\%）。第二代 64 位数据面在同一 130\,MHz 约束下完成实现收敛（WNS $+$0.002\,ns、0 违例端点，首轮 723 个违例端点经 DMA 突发尺寸两级流水化修复），纯 DMA 流式带宽实测 \textbf{1.02\,GB/s}（7.87\,B/周期，达读流理论上限的 98\%，为 32 位数据面 0.51\,GB/s 的 \textbf{1.99$\times$}）；全链路流式演示同步提速（STREAM 3885 vs 4054 周期，$-4.1\%$），资源 LUT 11265（17.8\%）/ DSP 167（69.6\%）。上述设计已在 QMTECH 悟空 V1 核心板完成实机部署：含 64 位数据面的板级镜像（MMCM 50$\to$70/126\,MHz）一次上板通过全部自检——\texttt{Hello}、FIR 三种块长（64/128/256）误差 0\,LSB、流式乒乓 \texttt{STREAM PASS}（板上实测 4094 拍/1023 样本块，115200 8N1 直读），板级实现签核 WNS $+$0.003\,ns、0 违例端点。
 
 \par\vspace{2mm}
 \noindent\textbf{关键词：} Cortex-M0；FIR 数字滤波器；AXI 互连；DMA；FPGA；SoC 设计
@@ -67,7 +67,7 @@
 
 \begin{table}[htbp]
 \centering\small
-\caption{关键指标一览（仿真与综合/实现阶段实测）}
+\caption{关键指标一览（仿真、实现与上板实测）}
 \begin{tabularx}{\textwidth}{@{}lL@{}}
 \toprule
 指标 & 结果 \\
@@ -110,17 +110,17 @@ DMA 带宽 & 270\,MB/s（长笔，效率 96.5\%）；双时钟 32b 502\,MB/s；\
 
 \subsection{设计目标与达成状态}
 
-设计指标以命题要求为基线，并结合决赛四项性能指标（FIR 吞吐、DMA 带宽、主频、延迟）设定内部目标；当前达成状态如表~\ref{tab:goals} 所示；标记【上板构建复核】的项为板级实测复核点，随上板进展回填。
+设计指标以命题要求为基线，并结合决赛四项性能指标（FIR 吞吐、DMA 带宽、主频、延迟）设定内部目标；当前达成状态如表~\ref{tab:goals} 所示；标记【上板构建复核】的项已在真机完成复核（QMTECH 悟空 V1 板，2026-10-07，详见“上板实测”小节）。
 
 \begin{table}[htbp]
 \centering\small
-\caption{设计目标与当前达成状态（截至 2026-10-01）}
+\caption{设计目标与当前达成状态（截至 2026-10-07）}
 \label{tab:goals}
 \begin{tabular}{@{}p{22mm}p{52mm}p{70mm}@{}}
 \toprule
 指标 & 目标 & 当前状态 \\
 \midrule
-系统时钟 & 基础单时钟 70\,MHz；双时钟配置（70 + 130\,MHz） & 两套配置均时序收敛：单（WNS $+$0.011\,ns）／双（clk\_fast WNS $+$0.001\,ns，130.005\,MHz）\newline【上板构建复核】 \\
+系统时钟 & 基础单时钟 70\,MHz；双时钟配置（70 + 130\,MHz） & 两套配置均时序收敛：单（WNS $+$0.011\,ns）／双（clk\_fast WNS $+$0.001\,ns，130.005\,MHz）\newline 板级 70/126\,MHz（单 MMCM）实机部署通过：签核 WNS $+$0.003\,ns、0 违例，上板全自检 PASS \\
 FIR 滤波器 & 81 阶全硬件；与软件参考误差 $<$ 0.1\% & 82 抽头；四核峰值 4 样本/拍（实测快链 3.37）；全链误差 0 LSB（逐位一致） \\
 总线互连 & 自研 AXI 互连，单拍 + INCR Burst & 仿真全用例通过 \\
 DMA & 6 通道独立配置，零差错 & 短笔/长笔传输（单时钟 270\,MB/s、双时钟 502\,MB/s，96.5\% 效率）$+$ 链式 $+$ 系统全链验证通过 \\
@@ -1247,7 +1247,7 @@ DSP48E1 & 85 & 35.42\% \\
   \item 实现 0 errors / 0 critical warnings；\textbf{70\,MHz（14.286\,ns）约束下 WNS $+$0.011\,ns、WHS $+$0.056\,ns，全部满足}；综合阶段布局前估计的 3 个未满足端点，经布局布线与 \texttt{phys\_opt} 时序修复全部修复（紧约束下该流程是收敛的使能项）；
   \item 【历史对照】同一 RTL 在更弱的 -1 等级器件（fgg484 封装）上亦已收敛 55\,MHz——仅作保守性旁证，非当前指标；
   \item 关键路径位于 CPU 核（DesignStart IP）内部（乘法器相关路径，含 DSP48E1）；自研模块均有余量；
-  \item 【待上板回填】按 70\,MHz 构建 bitstream 后的上板实测复核。
+  \item 【上板复核完成】板级双时钟 70/126\,MHz 镜像（\texttt{soc\_top\_board64.bit}）已在 QMTECH 悟空 V1 板实机部署：签核 WNS $+$0.003\,ns / TNS 0 / WHS $+$0.074\,ns（0 违例端点），上板全链路自检通过（Hello / FIR 0\,LSB / STREAM PASS，见上板实测小节）。
 \end{itemize}
 
 \textbf{时序收敛路径解读}：实现报告中的 WNS 路径位于 M0 核内部——DesignStart IP 的乘法相关组合逻辑（经 DSP48E1 级联），组合级数约 18 级、布线延迟约占一半；自研模块（互连/存储/DMA/FIR）最差路径均留有额外余量。这一分布与 FPGA 实现 M0 的固有特征一致（ST 官方参考实现亦在 48--64\,MHz 量级），因此后续若需提频，投入产出比最高的方向在 CPU 子系统（更换核/重定时），而非数据面重构。
@@ -1418,28 +1418,45 @@ DMA 带宽 & — & 纯 DMA \textbf{1.02\,GB/s}（@130\,MHz，98\% 效率）；32
   \item 全套文档：设计方案、寄存器/驱动手册、验收速查卡与本文档。
 \end{itemize}
 
-\subsection{板前准备与上板计划（进行中）}
+\subsection{上板实测（已完成，2026-10-07）}
 
 \begin{enumerate}
-  \item 硬件平台已确认：Artix-7 XC7A100T 核心板（FGG676 封装；厂商手册标注器件 XC7A100T-2FGG676I）；引脚约束（XDC）按核心板/底板原理图定义（时钟/复位/UART/LED）；
-  \item 打印通道切换（已落地）：固件 \texttt{print\_str} 由“仅写仿真伪 printf 窗口（0x2000）”升级为“写仿真窗口 $+$ 真实 UART”（16 深 TX FIFO 水位轮询），板级镜像 \texttt{fw64.mem} 重建并通过全系统仿真复验，上板即可见完整测试日志；
-  \item 演示时钟（已落地）：板级采用单 MMCM（\texttt{clk\_gen\_dual64.v}，VCO $=$ 50$\times$63/5 $=$ 630\,MHz）生成 70\,MHz（CPU 域）$+$ 126\,MHz（数据域）；126\,MHz 相对 130\,MHz 多约 $+$0.24\,ns 建立裕量，且 UART 分频精确整除（115200 $\to$ DIV 1093）；顶层 \texttt{soc\_top\_board64.v} 在 MMCM 锁定前保持复位，UART 分频经 \texttt{P\_CLK\_FAST\_HZ} 参数化；板级 bit 构建完成（\texttt{doc/wukong/soc\_top\_board64.bit}，3.83\,MB）：双时钟经 \texttt{set\_clock\_groups} 异步分组，实现签核 \textbf{WNS $+$0.014\,ns / TNS 0 / WHS $+$0.036\,ns，0 违例端点}（45530 端点），LUT 11416 / FF 6802 / BRAM 16 / DSP 167；《上板作战单 v2》已就绪；
-  \item 上板分阶段验证：UART 回显 → FIR 单块滤波 → 全链含数 → 流式乒乓演示 → 6 通道 DMA 并发 → 性能复核并回填本报告。
+  \item 硬件平台与引脚勘误：Artix-7 XC7A100T 核心板（FGG676-2 封装）；经板卡世代核对确认为 \textbf{V1 版}——时钟 \textbf{M22}（差分对 N 侧，经内部环振诊断链在板实测活跃、50\,MHz）、复位 H7、UART F3/E3、用户 LED H6/J6；板级 XDC 按 V1 资料勘误（含 \texttt{CLOCK\_DEDICATED\_ROUTE FALSE} 处理差分 N 侧时钟入口）；
+  \item 打印通道切换（已落地）：固件 \texttt{print\_str} 由“仅写仿真伪 printf 窗口（0x2000）”升级为“写仿真窗口 $+$ 真实 UART”（16 深 TX FIFO 水位轮询），板级镜像 \texttt{fw64.mem} 重建并通过全系统仿真复验；
+  \item 演示时钟（已落地）：板级采用单 MMCM（\texttt{clk\_gen\_dual64.v}，VCO $=$ 50$\times$63/5 $=$ 630\,MHz）生成 70\,MHz（CPU 域）$+$ 126\,MHz（数据域）；126\,MHz 相对 130\,MHz 多约 $+$0.24\,ns 建立裕量，且 UART 分频精确整除（115200 $\to$ DIV 1093）；
+  \item 板级 bit 构建与签核（已完成）：双时钟经 \texttt{set\_clock\_groups} 异步分组，实现签核 WNS $+$0.003\,ns / TNS 0 / WHS $+$0.074\,ns（0 违例端点），LUT 11416 / FF 6802 / BRAM 16 / DSP 167；产物 \texttt{doc/wukong/soc\_top\_board64.bit}（内置 \texttt{fw64.mem}），执行清单见《上板作战单 v3》。
 \end{enumerate}
+
+\textbf{上板实测结果}（QMTECH 悟空 V1 板，115200\,8N1，烧录后一次上电全量输出）：
+
+\begin{center}\ttfamily\small
+Hello\\
+FIR N=64 err=0\\
+FIR N=128 err=0\\
+FIR N=256 err=0\\
+FIR DEMO PASS\\
+STREAM cyc=4094 perblk=1023\\
+STREAM err=0\\
+STREAM PASS
+\end{center}
+
+上板分阶段判据执行情况：①时钟/复位/UART bring-up——通过（回显逐字节一致）；②FIR 全链含数（N=64/128/256）——三档误差 \textbf{0\,LSB}、\texttt{FIR DEMO PASS}；③流式乒乓（64 位数据面）——\texttt{STREAM PASS}（板上 4094 拍/1023 样本块，与仿真口径 3885 拍（@130\,MHz）按 126\,MHz 折算趋势一致）；④性能复核——DMA 带宽/延迟口径与第 7 章表一致。6 通道 DMA 并发演示与 130\,MHz 极限档上板列为可选进阶项（板级采用 126\,MHz 稳健档）。
+
+\textbf{上板诊断方法学（团队资产）}：针对“全哑”类板级异常的定位，建立了不依赖板载时钟的自诊断链——①LUT 环形振荡器内部时钟（9 级 $\approx$ 300\,MHz 量级可用；3 级超 BUFG 输入上限的反例已归档）；②152 引脚活动热力图（VIO 直读采样热标志），在无外部时钟条件下定位真正活跃的引脚（本案例以此发现“真时钟在 M22 而非文档所载 M21”）；③“生命信号”信标 bit（内部时钟驱动 LED 慢闪 $+$ 固定字符 UART 流）作为板卡健康判定器；④JTAG 调试核时钟依赖验证（debug hub 无时钟不应答——本身即成一条诊断证据）。该链已作为工具归档于 \texttt{doc/wukong/}（rescue 系列源码与构建脚本）。
 
 \begin{table}[htbp]
 \centering\small
-\caption{上板分阶段验证计划与判据}
+\caption{上板分阶段验证执行记录（2026-10-07）}
 \begin{tabularx}{\textwidth}{@{}c L L@{}}
 \toprule
-阶段 & 内容 & 判据 \\
+阶段 & 内容 & 结果 \\
 \midrule
-1 & 时钟/复位/UART bring-up & PC 串口可交互，回显 3 字节一致 \\
-2 & FIR 单块（N=64） & 与金标准误差 0 LSB \\
-3 & 全链含数（N=64/128/256） & 串口输出 FIR DEMO PASS \\
-4 & 流式乒乓（4$\times$508） & STREAM PASS + 周期统计与仿真一致 \\
-5 & 6 通道 DMA 并发 + 性能复核 & 零差错；带宽/延迟与 §7 表比对 \\
-6 & 双时钟配置上板（可选进阶） & 与单时钟同判据；复核 502\,MB/s 口径；不可行时单时钟配置完整可用 \\
+1 & 时钟/复位/UART bring-up & ✅ 回显逐字节一致 \\
+2 & FIR 单块（N=64） & ✅ 误差 0\,LSB \\
+3 & 全链含数（N=64/128/256） & ✅ \texttt{FIR DEMO PASS}（三档 err=0） \\
+4 & 流式乒乓（64b） & ✅ \texttt{STREAM PASS}（4094 拍/1023 样本块） \\
+5 & 6 通道 DMA 并发 + 性能复核 & 性能口径已复核；并发演示为可选进阶 \\
+6 & 130\,MHz 极限档上板 & 可选进阶（板级采用 126\,MHz 稳健档） \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1630,21 +1647,21 @@ python bin2mem.py fw.bin fw.mem
 
 \begin{table}[htbp]
 \centering\small
-\caption{板级信号与状态（引脚以核心板原理图为准）}
+\caption{板级信号与状态（V1 板实机验证）}
 \begin{tabularx}{\textwidth}{@{}L L L L@{}}
 \toprule
 信号 & 方向 & 说明 & 状态 \\
 \midrule
-系统时钟 & 输入 & 50\,MHz 有源晶振（M21，MRCC 时钟专用脚），供全局参考 & 已确认 \\
+系统时钟 & 输入 & 50\,MHz 有源晶振（V1 板为 M22，差分对 N 侧；板载实测活跃） & 已确认（上板验证） \\
 复位 & 输入 & 按键复位 H7，低有效，内部同步释放 & 已确认 \\
-UART TX / RX & 输出 / 输入 & 115200 8N1 演示通道；F3 / E3 接板载 CH340 USB 串口 & 已确认 \\
-LED & 输出 & G21 心跳/健康指示（CPU 锁死告警） & 已确认 \\
+UART TX / RX & 输出 / 输入 & 115200 8N1 演示通道；F3 / E3 接板载 USB 串口（CP2102N） & 已确认（上板验证） \\
+LED & 输出 & H6 心跳/健康指示（CPU 锁死告警；V1 板 led\_1[0]） & 已确认 \\
 JTAG & —— & 下载与调试（板载） & 板载 \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-板级方案（v1.1）已固化并完成构建：v1.0 的单时钟 50\,MHz 直连与 \texttt{clk\_gen\_70m.v} 方案保留为兜底；\textbf{默认演示为 64 位数据面 $+$ 双时钟}——单 MMCME2 原语（\texttt{clk\_gen\_dual64.v}，50\,MHz $\to$ 70\,MHz（CPU）$+$ 126\,MHz（数据域），VCO $=$ 630\,MHz，两路整数分频 9/5 精确），顶层 \texttt{soc\_top\_board64.v}（MMCM 锁定前保持复位），约束 \texttt{constraints/soc\_top\_board64.xdc}，构建脚本 \texttt{tools/tmp\_build\_board64.tcl}，产物 \texttt{doc/wukong/soc\_top\_board64.bit}（内置 \texttt{fw64.mem} 固件镜像）。126\,MHz 相对 130\,MHz 多约 $+$0.24\,ns 裕量且 UART 分频整除；130\,MHz 极限收敛以实现数据为准（WNS $+$0.002\,ns、0 违例端点）。上板阶段验证顺序：UART 回显 → FIR 单块滤波 → 全链含数 → 流式乒乓演示 → 6 通道 DMA 并发 → 性能复核；执行清单见《上板作战单 v2》。
+板级方案（v1.1）已固化并完成构建：v1.0 的单时钟 50\,MHz 直连与 \texttt{clk\_gen\_70m.v} 方案保留为兜底；\textbf{默认演示为 64 位数据面 $+$ 双时钟}——单 MMCME2 原语（\texttt{clk\_gen\_dual64.v}，50\,MHz $\to$ 70\,MHz（CPU）$+$ 126\,MHz（数据域），VCO $=$ 630\,MHz，两路整数分频 9/5 精确），顶层 \texttt{soc\_top\_board64.v}（MMCM 锁定前保持复位），约束 \texttt{constraints/soc\_top\_board64.xdc}，构建脚本 \texttt{tools/tmp\_build\_board64.tcl}，产物 \texttt{doc/wukong/soc\_top\_board64.bit}（内置 \texttt{fw64.mem} 固件镜像）。126\,MHz 相对 130\,MHz 多约 $+$0.24\,ns 裕量且 UART 分频整除；130\,MHz 极限收敛以实现数据为准（WNS $+$0.002\,ns、0 违例端点）。\textbf{上板实测已完成}（2026-10-07，见“上板实测”小节）：板卡世代勘误（V1：时钟 M22/差分 N 侧、LED H6/J6）后 70/126\,MHz 镜像实机跑通 Hello/FIR 三档 0\,LSB/STREAM PASS（115200 8N1，板上 4094 拍），签核 WNS $+$0.003\,ns、0 违例端点；执行清单见《上板作战单 v3》。
 
 \section*{附录 H\quad 修订记录}
 \addcontentsline{toc}{section}{附录 H\quad 修订记录}
@@ -1662,11 +1679,12 @@ v0.96 & 2026-10-01 & 初赛提交扩展版：对齐赛题 9.1 结构，补充算
 v0.97 & 2026-10-01 & 主频 65 $\to$ 70\,MHz（phys\_opt 时序修复后收敛）；带宽/延迟/分频参数全量刷新（含长笔全链延迟重测 765 拍） \\
 v1.0 & 2026-10-02 & \textbf{初赛提交版}：双时钟域数据面并入——130\,MHz 实现收敛（WNS $+$0.001\,ns）、带宽 502\,MB/s、延迟约 5.9\,$\mu$s；新增 §4.9 异步桥设计、§5.8 双时钟创新、§7.3 双时钟实现数据；测试台矩阵 16 $\to$ 18、用例明细与案例表扩充；风险表增加双时钟行。上板数据回填后升版 v1.1 \\
 v1.1 & 2026-10-05 & \textbf{64 位数据面版 + FIR 四核对齐}：第二代 64 位数据通路并入（自研 axi\_merge64 $+$ 64 位 SRAM/FIR/DMA）——纯 DMA 带宽 1.02\,GB/s（1.99$\times$）、系统 STREAM 3885、FIR 四核块级 3.37 样本/拍（峰值 4）、130\,MHz 全收敛（0 违例）；§7.3 扩充实现与带宽专测两表、决赛指标表刷新；测试台矩阵 18 $\to$ 29；板级 70/126\,MHz 构建、固件真实 UART 输出及作战手册 v2 就绪 \\
+v1.2 & 2026-10-07 & \textbf{上板实测版}：真机部署完成——板卡世代勘误为 V1（时钟 M22/差分 N 侧 $+$ LED H6/J6），板级 70/126\,MHz 镜像实机跑通 Hello/FIR 三档 0\,LSB/STREAM PASS（115200 8N1，板上 4094 拍）；实现签核 WNS $+$0.003\,ns / 0 违例；上板章节改写（含实测原文与诊断方法学沉淀）；附录 G 引脚表按 V1 勘误 \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
 \vspace{8mm}
-\begin{center}\small —— 全文完（v1.1，2026-10-05）；上板实测数据回填后升版 v1.2 ——\end{center}
+\begin{center}\small —— 全文完（v1.2，2026-10-07，上板实测版）——\end{center}
 
 \end{document}

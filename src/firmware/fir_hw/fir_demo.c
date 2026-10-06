@@ -72,7 +72,9 @@ static void print_result(uint32_t n, uint32_t err)
 static uint32_t out_buf[256]   __attribute__((aligned(8)));
 static uint32_t pack_buf[128]  __attribute__((aligned(8)));
 
-static int run_one(uint32_t n)
+/* run one block through the full chain (dma in -> core -> dma out -> compare)
+   and return the max |hw - golden| error; exported so perf/fault demos reuse it */
+int fir_run_one_check(uint32_t n)
 {
   uint32_t nwords = n >> 1;      /* PACK layout: two samples per bus word */
   uint32_t err = 0;
@@ -131,11 +133,11 @@ void fir_demo(void)
 
   fir_load_coeffs(fir_demo_coeff);
 
-  if (run_one(64u) != 0)
+  if (fir_run_one_check(64u) != 0)
     ok = 0;
-  if (run_one(128u) != 0)
+  if (fir_run_one_check(128u) != 0)
     ok = 0;
-  if (run_one(256u) != 0)
+  if (fir_run_one_check(256u) != 0)
     ok = 0;
 
   if (ok)
