@@ -107,15 +107,15 @@ DMA 带宽 & 270\,MB/s（长笔，效率 96.5\%）；双时钟 32b 502\,MB/s；\
 
 \subsection{设计目标与达成状态}
 
-设计以命题要求为基线，并结合决赛四项性能指标（FIR 吞吐、DMA 带宽、主频、延迟）设定设计目标；当前达成状态如表~\ref{tab:goals} 所示，板级相关指标已在真机完成复核（QMTECH 悟空 V1 板，2026-10-07，详见“上板实测”小节）。
+设计以命题要求为基线，并结合决赛四项性能指标（FIR 吞吐、DMA 带宽、主频、延迟）设定设计目标；达成情况如表~\ref{tab:goals} 所示，板级相关指标已在真机完成复核（QMTECH 悟空 V1 板，详见“上板实测”小节）。
 
 \begin{table}[htbp]
 \centering\small
-\caption{设计目标与当前达成状态（截至 2026-10-07）}
+\caption{设计目标与达成状态}
 \label{tab:goals}
 \begin{tabular}{@{}p{22mm}p{52mm}p{70mm}@{}}
 \toprule
-指标 & 目标 & 当前状态 \\
+指标 & 目标 & 达成情况 \\
 \midrule
 系统时钟 & 基础单时钟 70\,MHz；双时钟配置（70 + 130\,MHz） & 两套配置均时序收敛：单（WNS $+$0.011\,ns）／双（clk\_fast WNS $+$0.001\,ns，130.005\,MHz）\newline 板级 70/126\,MHz（单 MMCM）实机部署通过：签核 WNS $+$0.003\,ns、0 违例，上板全自检 PASS；130 性能档对比实测通过（演示配置） \\
 FIR 滤波器 & 81 阶全硬件；与软件参考误差 $<$ 0.1\% & 82 抽头；四核峰值 4 样本/拍（实测快链 3.37）；全链误差 0 LSB（逐位一致） \\
@@ -1401,7 +1401,7 @@ DMA 带宽 & — & 纯 DMA \textbf{1.02\,GB/s}（@130\,MHz，98\% 效率）；32
 
 \section{当前进展与后续计划}
 
-\subsection{已完成（截至 2026-10-05）}
+\subsection{已完成的主要工作}
 
 \begin{itemize}
   \item 全部自研模块 RTL 设计完成，29 个测试台通过（含全系统直测、双时钟全系统直测、四核全系统直测、64 位全系统直测与性能基准 \texttt{tb_perf}、纯 DMA 带宽专测 \texttt{tb\_dma\_bw}）；
@@ -1413,7 +1413,7 @@ DMA 带宽 & — & 纯 DMA \textbf{1.02\,GB/s}（@130\,MHz，98\% 效率）；32
   \item 全套文档：设计方案、寄存器/驱动手册、验收速查卡与本文档。
 \end{itemize}
 
-\subsection{上板实测（2026-10-07）}
+\subsection{上板实测}
 
 \begin{enumerate}
   \item 硬件平台与引脚核对：Artix-7 XC7A100T 核心板（FGG676-2）；经板卡资料核对与板上实测复核确定引脚：系统时钟 \textbf{M22}（差分对 N 侧，50\,MHz）、复位 H7、UART F3/E3、用户 LED H6/J6；板级 XDC 按此修正（含差分 N 侧时钟入口的 \texttt{CLOCK\_DEDICATED\_ROUTE} 处理）；
@@ -1439,7 +1439,7 @@ STREAM PASS
 
 \begin{table}[htbp]
 \centering\small
-\caption{上板分阶段验证执行记录（2026-10-07）}
+\caption{上板分阶段验证执行记录}
 \begin{tabularx}{\textwidth}{@{}c L L@{}}
 \toprule
 阶段 & 内容 & 结果 \\
@@ -1454,11 +1454,11 @@ STREAM PASS
 \end{tabularx}
 \end{table}
 
-\textbf{130\,MHz 性能档对比实测}（2026-10-07 补测）：与 126\,MHz 签核档共用同一份 RTL 与固件镜像，仅替换 MMCM 配置（VCO $=$ 1300\,MHz（$50\times52/2$）；分频 18.5 与 10 得 70.270\,MHz（CPU 域）与 130.000\,MHz（数据域）；UART 分频自动 1128，仍 115200）。全部判据复测通过，量化对比见表~\ref{tab:130cmp}（SysTick 硬件计数，CPU 域口径）。
+\textbf{130\,MHz 性能档对比实测}：与 126\,MHz 签核档共用同一份 RTL 与固件镜像，仅替换 MMCM 配置（VCO $=$ 1300\,MHz（$50\times52/2$）；分频 18.5 与 10 得 70.270\,MHz（CPU 域）与 130.000\,MHz（数据域）；UART 分频自动 1128，仍 115200）。全部判据复测通过，量化对比见表~\ref{tab:130cmp}（SysTick 硬件计数，CPU 域口径）。
 
 \begin{table}[htbp]
 \centering\small
-\caption{126\,MHz 签核档与 130\,MHz 性能档板级对比（同一 V1 板与固件，2026-10-07）}
+\caption{126\,MHz 签核档与 130\,MHz 性能档板级对比（同一 V1 板与固件）}
 \label{tab:130cmp}
 \begin{tabularx}{\textwidth}{@{}L c c L@{}}
 \toprule
