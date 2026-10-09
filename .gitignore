@@ -11,6 +11,7 @@ doc/报告/*
 !doc/报告/*.md
 !doc/报告/*.tex
 !doc/报告/*.pdf
+!doc/报告/*.pptx
 !doc/赛题/
 doc/赛题/*
 !doc/赛题/3*.pdf
