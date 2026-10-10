@@ -463,7 +463,7 @@ APB3（桥$\leftrightarrow$UART） & 32 位，SETUP/ACCESS & PREADY/PSLVERR 完�
 中断 & DMA6$\to$IRQ0--5，UART$\to$IRQ6 & 电平保持，W1C 清除；M0 IRQ 高有效 \\
 触发链 & FIR done $\to$ ext\_trig & DMA 触发源 2（外部事件），硬件接力 \\
 固件镜像 & \texttt{fw.mem}（32 位字流） & 仿真 \texttt{\$readmemh} 与上板初始化同格式 \\
-板级引脚 & 时钟 / 复位 / UART TX/RX / 预留 GPIO & 已按厂商资料核对（附录 G） \\
+板级引脚 & 时钟 / 复位 / UART RX/TX / LED & 引脚分配见附录 G \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -941,7 +941,7 @@ FIR 完成脉冲（1 拍）引出至顶层并接入 DMA 的 \texttt{ext_trig}：
 
 \subsection{软硬件接口手册化}
 
-寄存器定义、寄存器表、C 驱动样例与验收标准先行成文（《FIR 使用手册与 C 对接》《DMA 使用手册与总线对接》），RTL 与固件按同一契约并行开发，联调一次通过；驱动分层（寄存器宏 → 基本函数 → demo 流程），可直接复用于后续应用。
+寄存器定义、寄存器表、C 驱动样例与验收标准先行成文，RTL 与固件按同一契约并行开发，联调一次通过；驱动分层（寄存器宏 → 基本函数 → demo 流程），可直接复用于后续应用。
 
 \subsection{双时钟域数据面：异步桥 $+$ 130\,MHz 极限收敛}
 
@@ -1410,13 +1410,13 @@ DMA 带宽 & — & 纯 DMA \textbf{1.02\,GB/s}（@130\,MHz，98\% 效率）；32
   \item \textbf{双时钟域数据面}：130\,MHz 数据域实现收敛（WNS $+$0.001\,ns，0 违例）、带宽 502\,MB/s、全链约 5.9\,$\mu$s，桥与系统双层验证全部通过（第 4.9/7.3 节）；
   \item \textbf{64 位数据面（第二代）}：自研 axi\_merge64 合并器 $+$ 64 位 SRAM/FIR/DMA 通路；纯 DMA 带宽专测 1.02\,GB/s（1.99$\times$）、系统 STREAM 3885 周期、四核块级 3.37 样本/拍、130\,MHz 全收敛（0 违例）——见 §7.3；
   \item 综合 + 布局布线（单/双时钟两套配置均时序收敛，目标器件 -2）：0 错误 0 关键警告，资源/时序/性能见第 7 章；
-  \item 全套文档：设计方案、寄存器/驱动手册、验收速查卡与本文档。
+  \item 全套文档：设计方案、寄存器/驱动手册与本文档。
 \end{itemize}
 
 \subsection{上板实测}
 
 \begin{enumerate}
-  \item 硬件平台与引脚核对：Artix-7 XC7A100T 核心板（FGG676-2）；经板卡资料核对与板上实测复核确定引脚：系统时钟 \textbf{M22}（差分对 N 侧，50\,MHz）、复位 H7、UART F3/E3、用户 LED H6/J6；板级 XDC 按此修正（含差分 N 侧时钟入口的 \texttt{CLOCK\_DEDICATED\_ROUTE} 处理）；
+  \item 硬件平台与引脚核对：Artix-7 XC7A100T 核心板（FGG676-2）；经板卡资料核对与板上实测复核确定引脚：系统时钟 \textbf{M22}（差分对 N 侧，50\,MHz）、复位 H7、UART F3/E3、用户 LED H6；板级 XDC 按此修正（含差分 N 侧时钟入口的 \texttt{CLOCK\_DEDICATED\_ROUTE} 处理）；
   \item 打印通道：固件 \texttt{print\_str} 同时写仿真打印窗口（0x2000）与真实 UART（16 深 TX FIFO 水位轮询）；板级镜像 \texttt{fw64.mem} 通过全系统仿真复验；
   \item 演示时钟：单 MMCM（\texttt{clk\_gen\_dual64\_130.v}，VCO $=$ 1300\,MHz）生成 70.27\,MHz（CPU 域）$+$ 130.000\,MHz（数据域），UART 分频整除（DIV 1128）；
   \item 板级构建：双时钟经 \texttt{set\_clock\_groups} 异步分组；LUT 11431 / FF 7031 / BRAM 16 / DSP 167；产物 \texttt{doc/wukong/soc\_top\_board64\_130m.bit}（内置 \texttt{fw64.mem}）。
@@ -1493,7 +1493,7 @@ FIR N=256 端到端（CPU 逐笔） & 97237 拍 & 97655 拍（$+0.4\%$） & \tex
 风险 & 对策 \\
 \midrule
 板级时序与仿真差异 & 已按板级 70.27/130\,MHz 构建并实机验证；极端环境可通过降频重建保证收敛 \\
-板卡引脚/电平差异 & 已按厂商资料与板上实测逐项复核完成（时钟 M22、LED H6/J6、UART F3/E3、复位 H7），实机验证通过 \\
+板卡引脚/电平差异 & 已按厂商资料与板上实测逐项复核完成（时钟 M22、LED H6、UART F3/E3、复位 H7），实机验证通过 \\
 双时钟配置上板 & 已落地：单 MMCM 生成 70.27/130\,MHz；跨域约束按 §4.9 随 XDC 发布；基础单时钟配置依然可用 \\
 后续优化引入回归 & 每项优化后全量回归（模块 TB + 全系统 TB）再提交 \\
 \bottomrule
@@ -1642,39 +1642,37 @@ python bin2mem.py fw.bin fw.mem
 \textbf{C 驱动分层}：寄存器层（\texttt{*\_regs.h} 地址与位域宏）→ 功能层（初始化、单块滤波、流式调度函数）→ 演示层（\texttt{fir\_demo} 全链自检、\texttt{fir\_stream} 流式 A/B 演示）；应用开发仅依赖功能层接口，寄存器手册（附录 A）与源码一一对应。
 
 \newpage
-\section*{附录 F\quad 代码与文档规范}
-\addcontentsline{toc}{section}{附录 F\quad 代码与文档规范}
-\markboth{附录 F\quad 代码与文档规范}{附录 F\quad 代码与文档规范}
+\section*{附录 F\quad 代码规范}
+\addcontentsline{toc}{section}{附录 F\quad 代码规范}
+\markboth{附录 F\quad 代码规范}{附录 F\quad 代码规范}
 
 \begin{itemize}
   \item \textbf{参数命名}：模块参数统一 \texttt{P\_} 前缀大写（如 \texttt{P\_IDW}、\texttt{P\_CLK\_FRE}），单行参数展开为多行、每行一个；
   \item \textbf{端口格式}：方向/类型/位宽/名字四段式，三列对齐（\texttt{input   wire [w] name}），模块端口表以 \texttt{) (} 闭合；
   \item \textbf{注释规范}：文件头注明功能、时钟/复位语义；功能区块以单行注释开头；修改点的背景在提交信息中可追溯；
-  \item \textbf{一致性与可审查性}：RTL 与 TB 同风格；行尾无多余空白；缩进两空格；寄存器命名带前缀便于检索；
-  \item \textbf{文档配套}：寄存器手册、驱动样例与验收标准随 RTL 同步维护（《FIR 使用手册与 C 对接》《DMA 使用手册与总线对接》《验收速查卡》）。
+  \item \textbf{一致性与可审查性}：RTL 与 TB 同风格；行尾无多余空白；缩进两空格；寄存器命名带前缀便于检索。
 \end{itemize}
 
-\section*{附录 G\quad 引脚与上板计划}
-\addcontentsline{toc}{section}{附录 G\quad 引脚与上板计划}
-\markboth{附录 G\quad 引脚与上板计划}{附录 G\quad 引脚与上板计划}
+\section*{附录 G\quad 引脚分配}
+\addcontentsline{toc}{section}{附录 G\quad 引脚分配}
+\markboth{附录 G\quad 引脚分配}{附录 G\quad 引脚分配}
 
 \begin{table}[htbp]
 \centering\small
-\caption{板级信号与状态}
+\caption{板级引脚分配}
 \begin{tabularx}{\textwidth}{@{}L L L L@{}}
 \toprule
-信号 & 方向 & 说明 & 状态 \\
+信号 & FPGA 引脚 & 方向 & 说明 \\
 \midrule
-系统时钟 & 输入 & 50\,MHz 有源晶振（M22，差分对 N 侧） & 已确认 \\
-复位 & 输入 & 按键复位 H7，低有效，内部同步释放 & 已确认 \\
-UART TX / RX & 输出 / 输入 & 115200 8N1 演示通道；F3 / E3 接板载 USB 串口（CP2102N） & 已确认 \\
-LED & 输出 & H6 心跳/健康指示（CPU 锁死告警） & 已确认 \\
-JTAG & —— & 下载与调试（板载） & 板载 \\
+系统时钟 & M22 & 输入 & 50\,MHz 有源晶振，差分对 N 侧 \\
+复位 & H7 & 输入 & 按键复位，低有效，内部同步释放 \\
+UART RX & F3 & 输入 & 板载 USB 串口（CP2102N） \\
+UART TX & E3 & 输出 & 板载 USB 串口（CP2102N） \\
+LED & H6 & 输出 & 心跳/健康指示（CPU 锁死告警） \\
+JTAG & —— & —— & 板载下载与调试 \\
 \bottomrule
 \end{tabularx}
 \end{table}
-
-板级实现：演示镜像为 \textbf{64 位数据面 $+$ 双时钟}——单 MMCME2 原语（\texttt{clk\_gen\_dual64\_130.v}：50\,MHz $\to$ 70.27\,MHz（CPU 域）$+$ 130.000\,MHz（数据域），VCO $=$ 1300\,MHz），顶层 \texttt{soc\_top\_board64.v}（MMCM 锁定前保持复位），约束 \texttt{constraints/soc\_top\_board64.xdc}，构建脚本 \texttt{tools/tmp\_build\_board64\_130m.tcl}，产物 \texttt{doc/wukong/soc\_top\_board64\_130m.bit}（内置 \texttt{fw64.mem}）。板级实测结果见“上板实测”小节：全功能与自检演示逐项通过（对比数据见表~\ref{tab:130cmp}）。
 
 \begin{center}\small —— 全文完 ——\end{center}
 
