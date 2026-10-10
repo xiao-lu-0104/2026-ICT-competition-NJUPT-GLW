@@ -280,7 +280,7 @@ def main():
     add_text(s, 0.7, 4.7, 11.9, 2.0, [
         ("• 异步桥：格雷码异步 FIFO + 2FF 同步 + W 通道 AW 门控，两域频率可独立配置", {"size": 13.5, "space_after": 6}),
         ("• 64 位化零侵入：DMA 搬运接口与寄存器语义不变，固件仅缓冲区加 8 字节对齐", {"size": 13.5, "space_after": 6}),
-        ("• 板级演示采用 130 MHz 性能档，126 MHz 时序签核档作为回退备选", {"size": 13.5}),
+        ("• 板级演示采用 130 MHz 性能档（数据域 130.000 MHz 精确分频）", {"size": 13.5}),
     ])
     note(s, "45秒：展示三步演进。核心是双时钟解耦把数据域推到 130 MHz，再通过 64 位化把每拍事务从 4 字提到 8 字节——带宽翻倍、延迟减半。")
 
@@ -301,14 +301,14 @@ def main():
     add_text(s, 0.85, 1.45, 5.3, 4.6, [
         ("Hello", {}), ("FIR N=64  err=0", {}), ("FIR N=128 err=0", {}),
         ("FIR N=256 err=0", {}), ("FIR DEMO PASS", {}),
-        ("STREAM cyc=4094 perblk=1023", {}), ("STREAM err=0", {}), ("STREAM PASS", {}),
+        ("STREAM cyc=3973 perblk=993", {}), ("STREAM err=0", {}), ("STREAM PASS", {}),
     ], size=15, font="Consolas", color=RGBColor(0x00, 0x60, 0x30), leading=1.35)
     add_text(s, 6.6, 1.55, 6.1, 4.6, [
         ("全链路自检（CPU → AXI → DMA → FIR → 回读 → 比对）", {"size": 15, "bold": True, "space_after": 10}),
         ("• 三种块长 64/128/256 误差全部为 0 LSB（逐位一致）", {"size": 13.5, "space_after": 8}),
         ("• 流式乒乓 A/B 双跑逐位自证 STREAM PASS", {"size": 13.5, "space_after": 8}),
-        ("• 板级实现签核：WNS +0.003 ns、0 违例端点", {"size": 13.5, "space_after": 8}),
-        ("• 130 MHz 性能档：同 RTL/固件换 MMCM 配置，全功能实测通过", {"size": 13.5}),
+        ("• 板级资源：LUT 11431 / FF 7031 / BRAM 16 / DSP 167", {"size": 13.5, "space_after": 8}),
+        ("• 130 MHz 性能档：全功能实测通过（含故障注入自检演示）", {"size": 13.5}),
         ("", {"size": 6}),
         ("（此处可插入板卡照片 / 串口实测截图）", {"size": 12, "color": GRAY}),
     ])

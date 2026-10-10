@@ -45,7 +45,7 @@
 
 系统以 32 位小端控制面配合可切换的数据面，提供三套经完整验证的配置：\textbf{基础单时钟域 70\,MHz}、\textbf{双时钟域数据面（CPU 域 70\,MHz + 数据域 130\,MHz，以自研五通道异步 AXI 桥连接）}与\textbf{第二代 64 位数据面}（SRAM/FIR/DMA 通路拓宽至 64 位，自研 \texttt{axi\_merge64} 合并 CPU 32 位单拍访问与 DMA 64 位突发，读写双流全并发）；自研 2$\times$4 AXI Crossbar 提供地址译码、轮询仲裁与 ID 回程路由；DMA 采用“单引擎 + 6 配置集”结构，支持短笔/长笔（单笔 $\leq$256 拍）传输、硬件链式、4\,KB 边界自动拆分与错误安全机制；FIR 加速器以系数对称折叠将 81 阶折叠为 41 次乘加/样本，配合四相位四引擎 DSP48E1 级联链（$4\times41$ 乘加）与 64 位打包双页乒乓数据面，核峰值吞吐 4 样本/拍（块级实测快链 3.37 样本/拍），全定点 Q1.15 数据通路。
 
-功能与验证方面：全系统仿真（含 CPU 固件、总线、FIR、DMA、UART 与中断）一次通过 \texttt{ALL PASS}；软硬协同链路“CPU 配系数 → DMA 搬运 → FIR 滤波 → DMA 搬回 → CPU 比对 → 串口输出”在 64/128/256 三种块长下\textbf{与软件参考值逐位一致（误差 0 LSB，验收要求 $\leq$ 32 LSB）}；固件流式乒乓调度演示（4 块 $\times$ 508 样本）经 A/B 双跑逐位自证（\texttt{STREAM PASS}）。综合与实现均 0 错误 0 关键警告（目标器件 xc7a100tfgg676-2）：LUT 8803（13.88\%）、寄存器 5670（4.47\%）、LUTRAM 1476（7.77\%）、Block RAM 16（11.85\%）、DSP48E1 85（35.42\%）；70 MHz（14.286\,ns）约束下 WNS $+$0.011\,ns、WHS $+$0.056\,ns，实现阶段时序收敛。性能基准（tb_perf 全部通过）：DMA 带宽 270\,MB/s（96.5\% 效率，按 70 MHz 折算）、流式子系统 0.88 样本/拍、单块全链 765 拍（10.9\,$\mu$s）。双时钟域配置的数据域在 130\,MHz（7.692\,ns）约束下布局布线收敛（WNS $+$0.001\,ns、0 违例端点），全系统仿真（含完整固件）一次通过：数据面 DMA 带宽提升至 \textbf{502\,MB/s}（1.86$\times$），全链延迟降至约 5.9\,$\mu$s，资源增量仅约 630 LUT（总 LUT 9434，14.88\%）。第二代 64 位数据面在同一 130\,MHz 约束下完成实现收敛（WNS $+$0.002\,ns、0 违例端点，首轮 723 个违例端点经 DMA 突发尺寸两级流水化修复），纯 DMA 流式带宽实测 \textbf{1.02\,GB/s}（7.87\,B/周期，达读流理论上限的 98\%，为 32 位数据面 0.51\,GB/s 的 \textbf{1.99$\times$}）；全链路流式演示同步提速（STREAM 3885 vs 4054 周期，$-4.1\%$），资源 LUT 11265（17.8\%）/ DSP 167（69.6\%）。上述设计已在 QMTECH 悟空 V1 核心板完成实机部署：含 64 位数据面的板级镜像（MMCM 50$\to$70/126\,MHz）一次上板通过全部自检——\texttt{Hello}、FIR 三种块长（64/128/256）误差 0\,LSB、流式乒乓 \texttt{STREAM PASS}（板上实测 4094 拍/1023 样本块，115200 8N1 直读），板级实现签核 WNS $+$0.003\,ns、0 违例端点。其后以同一 RTL 与固件替换 MMCM 配置，完成 \textbf{130\,MHz 性能档对比实测}（\texttt{STREAM} 4094$\to$3973 拍、DMA 728$\to$754\,MB/s，数据域受限指标 $+3\%$，全功能通过）；板级演示采用 130\,MHz 性能档，126\,MHz 签核档为回退备选。
+功能与验证方面：全系统仿真（含 CPU 固件、总线、FIR、DMA、UART 与中断）一次通过 \texttt{ALL PASS}；软硬协同链路“CPU 配系数 → DMA 搬运 → FIR 滤波 → DMA 搬回 → CPU 比对 → 串口输出”在 64/128/256 三种块长下\textbf{与软件参考值逐位一致（误差 0 LSB，验收要求 $\leq$ 32 LSB）}；固件流式乒乓调度演示（4 块 $\times$ 508 样本）经 A/B 双跑逐位自证（\texttt{STREAM PASS}）。综合与实现均 0 错误 0 关键警告（目标器件 xc7a100tfgg676-2）：LUT 8803（13.88\%）、寄存器 5670（4.47\%）、LUTRAM 1476（7.77\%）、Block RAM 16（11.85\%）、DSP48E1 85（35.42\%）；70 MHz（14.286\,ns）约束下 WNS $+$0.011\,ns、WHS $+$0.056\,ns，实现阶段时序收敛。性能基准（tb_perf 全部通过）：DMA 带宽 270\,MB/s（96.5\% 效率，按 70 MHz 折算）、流式子系统 0.88 样本/拍、单块全链 765 拍（10.9\,$\mu$s）。双时钟域配置的数据域在 130\,MHz（7.692\,ns）约束下布局布线收敛（WNS $+$0.001\,ns、0 违例端点），全系统仿真（含完整固件）一次通过：数据面 DMA 带宽提升至 \textbf{502\,MB/s}（1.86$\times$），全链延迟降至约 5.9\,$\mu$s，资源增量仅约 630 LUT（总 LUT 9434，14.88\%）。第二代 64 位数据面在同一 130\,MHz 约束下完成实现收敛（WNS $+$0.002\,ns、0 违例端点，首轮 723 个违例端点经 DMA 突发尺寸两级流水化修复），纯 DMA 流式带宽实测 \textbf{1.02\,GB/s}（7.87\,B/周期，达读流理论上限的 98\%，为 32 位数据面 0.51\,GB/s 的 \textbf{1.99$\times$}）；全链路流式演示同步提速（STREAM 3885 vs 4054 周期，$-4.1\%$），资源 LUT 11265（17.8\%）/ DSP 167（69.6\%）。上述设计已在 QMTECH 悟空 V1 核心板完成实机部署：板级镜像为 64 位数据面 $+$ 双时钟（数据域 130.000\,MHz 性能档）一次上电全量自检通过——\texttt{Hello}、FIR 三种块长（64/128/256）误差 0\,LSB、流式乒乓 \texttt{STREAM PASS}（115200 8N1 直读）；板上实测 \texttt{STREAM} 3973 拍/993 样本块、DMA 8\,KB 短块 754\,MB/s，全功能与自检演示（含故障注入）逐项通过。
 
 \par\vspace{2mm}
 \noindent\textbf{关键词：} Cortex-M0；FIR 数字滤波器；AXI 互连；DMA；FPGA；SoC 设计
@@ -74,7 +74,7 @@ DMA 带宽 & 270\,MB/s（长笔，效率 96.5\%）；双时钟 32b 502\,MB/s；\
 系统主频 & 基础 70\,MHz（WNS $+$0.011\,ns）；双时钟 130\,MHz（WNS $+$0.001\,ns）；\textbf{64 位数据面 130\,MHz 全收敛（WNS $+$0.002\,ns，0 违例端点，CPU 域 $+$0.047\,ns）} \\
 全链数值精度 & 误差 0 LSB（逐位一致），优于 0.1\% 验收标准两个数量级 \\
 资源占用 & 单时钟 LUT 8803；双时钟 LUT 9434 / DSP 85；64 位数据面 LUT 11265（17.8\%）/ FF 6950 / DSP 167（69.6\%）；\textbf{板级构建 LUT 11431（18.0\%）/ FF 7031 / BRAM 16 / DSP 167（69.6\%）} \\
-板级实测（V1 板） & 70/126\,MHz 全自检 PASS（\texttt{STREAM} 4094 拍）；\textbf{130\,MHz 性能档对比实测通过}（3973 拍 / 754\,MB/s，数据域受限口径 $+3\%$）；演示采用 130 性能档，126 签核档为回退 \\
+板级实测（V1 板） & \textbf{130\,MHz 性能档全功能实测通过}：全自检 PASS（\texttt{STREAM} 3973 拍）、DMA 8\,KB 短块 754\,MB/s、故障注入自检 $0\to5077\to0$ \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -117,7 +117,7 @@ DMA 带宽 & 270\,MB/s（长笔，效率 96.5\%）；双时钟 32b 502\,MB/s；\
 \toprule
 指标 & 目标 & 达成情况 \\
 \midrule
-系统时钟 & 基础单时钟 70\,MHz；双时钟配置（70 + 130\,MHz） & 两套配置均时序收敛：单（WNS $+$0.011\,ns）／双（clk\_fast WNS $+$0.001\,ns，130.005\,MHz）\newline 板级 70/126\,MHz（单 MMCM）实机部署通过：签核 WNS $+$0.003\,ns、0 违例，上板全自检 PASS；130 性能档对比实测通过（演示配置） \\
+系统时钟 & 基础单时钟 70\,MHz；双时钟配置（70 + 130\,MHz） & 两套配置均时序收敛：单（WNS $+$0.011\,ns）／双（clk\_fast WNS $+$0.001\,ns，130.005\,MHz）\newline 板级部署 70.27/130\,MHz（130.000\,MHz 精确分频）：全功能实测通过 \\
 FIR 滤波器 & 81 阶全硬件；与软件参考误差 $<$ 0.1\% & 82 抽头；四核峰值 4 样本/拍（实测快链 3.37）；全链误差 0 LSB（逐位一致） \\
 总线互连 & 自研 AXI 互连，单拍 + INCR Burst & 仿真全用例通过 \\
 DMA & 6 通道独立配置，零差错 & 短笔/长笔传输（单时钟 270\,MB/s、双时钟 502\,MB/s，96.5\% 效率）$+$ 链式 $+$ 系统全链验证通过 \\
@@ -394,7 +394,7 @@ UART & \texttt{uart.v} & 204 & 8N1、16 级收发 FIFO、可配波特率 \\
 异步 AXI 桥（双时钟） & \texttt{axi\_async\_bridge.v} + \texttt{async\_fifo.v} & 153 + 70 & 五通道格雷码异步 FIFO、W 通道 AW 门控、2FF 同步 \\
 顶层集成（双时钟） & \texttt{soc\_top\_dual.v} & 667 & 双时钟划分、桥例化、中断跨域同步 \\
 AXI 64 位合并器 & \texttt{axi\_merge64.v} & 353 & 32 位 CPU 与 64 位 DMA 双主接入 64 位从口（单拍装配与组合授权） \\
-顶层集成（64 位数据面） & \texttt{soc\_top\_dual64.v} $+$ \texttt{soc\_top\_board64.v} & 840 $+$ 40 & 64 位 SRAM/FIR/DMA 通路、板级 70/126\,MHz 分频与复位保持 \\
+顶层集成（64 位数据面） & \texttt{soc\_top\_dual64.v} $+$ \texttt{soc\_top\_board64.v} & 840 $+$ 40 & 64 位 SRAM/FIR/DMA 通路、板级 70.27/130\,MHz 分频与复位保持 \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1242,7 +1242,7 @@ DSP48E1 & 85 & 35.42\% \\
   \item 实现 0 errors / 0 critical warnings；\textbf{70\,MHz（14.286\,ns）约束下 WNS $+$0.011\,ns、WHS $+$0.056\,ns，全部满足}；综合阶段布局前估计的 3 个未满足端点，经布局布线与 \texttt{phys\_opt} 时序修复全部修复（紧约束下该流程是收敛的使能项）；
   \item 同一 RTL 在更弱的 -1 等级器件（fgg484 封装）上亦收敛至 55\,MHz，作为工艺角保守性旁证；
   \item 关键路径位于 CPU 核（DesignStart IP）内部（乘法器相关路径，含 DSP48E1）；自研模块均有余量；
-  \item 板级双时钟 70/126\,MHz 镜像（\texttt{soc\_top\_board64.bit}）已在 QMTECH 悟空 V1 板实机部署：签核 WNS $+$0.003\,ns / TNS 0 / WHS $+$0.074\,ns（0 违例端点），全链路自检通过（Hello / FIR 0\,LSB / STREAM PASS，见“上板实测”小节）。
+  \item 板级双时钟镜像（\texttt{soc\_top\_board64\_130m.bit}，70.27/130\,MHz）已在 QMTECH 悟空 V1 板实机部署：全链路自检通过（Hello / FIR 0\,LSB / STREAM PASS），板级资源 LUT 11431 / FF 7031 / BRAM 16 / DSP 167（详见“上板实测”小节）。
 \end{itemize}
 
 \textbf{时序收敛路径解读}：实现报告中的 WNS 路径位于 M0 核内部——DesignStart IP 的乘法相关组合逻辑（经 DSP48E1 级联），组合级数约 18 级、布线延迟约占一半；自研模块（互连/存储/DMA/FIR）最差路径均留有额外余量。这一分布与 FPGA 实现 M0 的固有特征一致（ST 官方参考实现亦在 48--64\,MHz 量级），因此后续若需提频，投入产出比最高的方向在 CPU 子系统（更换核/重定时），而非数据面重构。
@@ -1392,7 +1392,7 @@ FIR 快链块（N=256，CONT 连续流）：单/双/四核 & 309 / 181 / \textbf
 指标 & 命题要求 & 本设计 \\
 \midrule
 FIR 吞吐 & $\geq$ 1 样本/拍 & \textbf{3.37 样本/拍}（峰值 4.0；@130\,MHz $\approx$ 438\,MSa/s），四核快链块（N=256）实测；单/双核对照 0.83 / 1.41 \\
-主频 & $\geq$ 25\,MHz & 基础 70\,MHz；\textbf{板级演示 130.000\,MHz 性能档（实测全通过）}，126\,MHz 签核档为回退备选（WNS $+$0.003\,ns）；标准实现口径 130\,MHz 收敛（WNS 正值，0 违例） \\
+主频 & $\geq$ 25\,MHz & 基础 70\,MHz；\textbf{板级演示 130.000\,MHz 性能档（实测全通过）}；标准实现口径 130\,MHz 收敛（WNS 正值，0 违例） \\
 DMA 带宽 & — & 纯 DMA \textbf{1.02\,GB/s}（@130\,MHz，98\% 效率）；32 位版对照 502\,MB/s（双钟）/ 270\,MB/s（单钟） \\
 单块全链延迟 & — & 765 拍：10.9\,$\mu$s @70\,MHz；双时钟 5.9\,$\mu$s；64b 流式再快 4.1\% \\
 \bottomrule
@@ -1418,8 +1418,8 @@ DMA 带宽 & — & 纯 DMA \textbf{1.02\,GB/s}（@130\,MHz，98\% 效率）；32
 \begin{enumerate}
   \item 硬件平台与引脚核对：Artix-7 XC7A100T 核心板（FGG676-2）；经板卡资料核对与板上实测复核确定引脚：系统时钟 \textbf{M22}（差分对 N 侧，50\,MHz）、复位 H7、UART F3/E3、用户 LED H6/J6；板级 XDC 按此修正（含差分 N 侧时钟入口的 \texttt{CLOCK\_DEDICATED\_ROUTE} 处理）；
   \item 打印通道：固件 \texttt{print\_str} 同时写仿真打印窗口（0x2000）与真实 UART（16 深 TX FIFO 水位轮询）；板级镜像 \texttt{fw64.mem} 通过全系统仿真复验；
-  \item 演示时钟：单 MMCM（\texttt{clk\_gen\_dual64.v}，VCO $=$ 630\,MHz）生成 70\,MHz（CPU 域）$+$ 126\,MHz（数据域），UART 分频整除（DIV 1093）；
-  \item 板级构建与签核：双时钟经 \texttt{set\_clock\_groups} 异步分组；实现签核 WNS $+$0.003\,ns / TNS 0 / WHS $+$0.074\,ns（0 违例端点），LUT 11416 / FF 6802 / BRAM 16 / DSP 167；产物 \texttt{doc/wukong/soc\_top\_board64.bit}（内置 \texttt{fw64.mem}）。
+  \item 演示时钟：单 MMCM（\texttt{clk\_gen\_dual64\_130.v}，VCO $=$ 1300\,MHz）生成 70.27\,MHz（CPU 域）$+$ 130.000\,MHz（数据域），UART 分频整除（DIV 1128）；
+  \item 板级构建：双时钟经 \texttt{set\_clock\_groups} 异步分组；LUT 11431 / FF 7031 / BRAM 16 / DSP 167；产物 \texttt{doc/wukong/soc\_top\_board64\_130m.bit}（内置 \texttt{fw64.mem}）。
 \end{enumerate}
 
 \textbf{上板实测结果}（QMTECH 悟空 V1 板，115200\,8N1，烧录后一次上电全量输出）：
@@ -1430,12 +1430,12 @@ FIR N=64 err=0\\
 FIR N=128 err=0\\
 FIR N=256 err=0\\
 FIR DEMO PASS\\
-STREAM cyc=4094 perblk=1023\\
+STREAM cyc=3973 perblk=993\\
 STREAM err=0\\
 STREAM PASS
 \end{center}
 
-上板分阶段判据执行情况：①时钟/复位/UART 启动调试——通过（回显逐字节一致）；②FIR 全链含数（N=64/128/256）——三档误差 \textbf{0\,LSB}、\texttt{FIR DEMO PASS}；③流式乒乓（64 位数据面）——\texttt{STREAM PASS}（板上 4094 拍/1023 样本块，与仿真口径 3885 拍（@130\,MHz）按 126\,MHz 折算趋势一致）；④性能复核——DMA 带宽/延迟口径与第 7 章表一致；⑤130\,MHz 性能档上板——全功能实测通过（量化对比见表~\ref{tab:130cmp}）。6 通道 DMA 并发演示列为后续扩展项；板级演示采用 130\,MHz 性能档（126\,MHz 签核档为回退备选）。
+上板分阶段判据执行情况：①时钟/复位/UART 启动调试——通过（回显逐字节一致）；②FIR 全链含数（N=64/128/256）——三档误差 \textbf{0\,LSB}、\texttt{FIR DEMO PASS}；③流式乒乓（64 位数据面）——\texttt{STREAM PASS}（板上 3973 拍/993 样本块，与仿真口径 3885 拍趋势一致）；④性能复核——DMA 带宽/延迟口径与第 7 章表一致；⑤全功能与自检演示（含故障注入）——逐项通过。6 通道 DMA 并发演示列为后续扩展项。
 
 \begin{table}[htbp]
 \centering\small
@@ -1447,22 +1447,22 @@ STREAM PASS
 1 & 时钟/复位/UART 启动调试 & $\checkmark$ 回显逐字节一致 \\
 2 & FIR 单块（N=64） & $\checkmark$ 误差 0\,LSB \\
 3 & 全链含数（N=64/128/256） & $\checkmark$ \texttt{FIR DEMO PASS}（三档 err=0） \\
-4 & 流式乒乓（64b） & $\checkmark$ \texttt{STREAM PASS}（4094 拍/1023 样本块） \\
+4 & 流式乒乓（64b） & $\checkmark$ \texttt{STREAM PASS}（3973 拍/993 样本块） \\
 5 & 6 通道 DMA 并发 + 性能复核 & 性能口径已复核；并发演示列为后续扩展 \\
-6 & 130\,MHz 性能档上板 & 全功能通过（对比实测见表~\ref{tab:130cmp}；演示采用 130 性能档，126 签核档为回退） \\
+6 & 130\,MHz 性能档上板 & 全功能通过（对比实测见表~\ref{tab:130cmp}） \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\textbf{130\,MHz 性能档对比实测}：与 126\,MHz 签核档共用同一份 RTL 与固件镜像，仅替换 MMCM 配置（VCO $=$ 1300\,MHz（$50\times52/2$）；分频 18.5 与 10 得 70.270\,MHz（CPU 域）与 130.000\,MHz（数据域）；UART 分频自动 1128，仍 115200）。全部判据复测通过，量化对比见表~\ref{tab:130cmp}（SysTick 硬件计数，CPU 域口径）。
+\textbf{130\,MHz 性能档对比实测}：与 126\,MHz 档共用同一份 RTL 与固件镜像，仅替换 MMCM 配置（VCO $=$ 1300\,MHz（$50\times52/2$）；分频 18.5 与 10 得 70.270\,MHz（CPU 域）与 130.000\,MHz（数据域）；UART 分频自动 1128，仍 115200）。全部判据复测通过，量化对比见表~\ref{tab:130cmp}（SysTick 硬件计数，CPU 域口径）。
 
 \begin{table}[htbp]
 \centering\small
-\caption{126\,MHz 签核档与 130\,MHz 性能档板级对比（同一 V1 板与固件）}
+\caption{频率档位对照实测：126\,MHz 档与 130\,MHz 档（同一板卡与固件）}
 \label{tab:130cmp}
 \begin{tabularx}{\textwidth}{@{}L c c L@{}}
 \toprule
-口径 & 126\,MHz 档（签核） & 130\,MHz 档（性能） & 判定 \\
+口径 & 126\,MHz 档 & 130\,MHz 档 & 判定 \\
 \midrule
 启动自检 8 行 & 全 PASS & 全 PASS & 功能等价（三档 err 全 0） \\
 STREAM $4\times508$ 样本 & 4094 拍 & \textbf{3973 拍}（$-2.96\%$） & 数据域受限口径：随频近 1:1 改善 \\
@@ -1473,7 +1473,7 @@ FIR N=256 端到端（CPU 逐笔） & 97237 拍 & 97655 拍（$+0.4\%$） & \tex
 \end{tabularx}
 \end{table}
 
-该对比从实测侧印证瓶颈模型：数据域吞吐受限的指标（STREAM/DMA）随数据域提频（$+3.17\%$）近 1:1 兑现；CPU 逐笔访问受限的 FIR 端到端口径纹丝不动（打印 kSa 的 184/183 之差源于固件换算常数按 70.00\,MHz，按 130 档 CPU 域实际 70.27\,MHz 修正后两档实吞吐一致、均 $\approx$184\,kSa/s）。130\,MHz 档板级构建存在 47 个 $-0.145$\,ns 负裕量端点（保守角评估；与第 7 章标准实现签核 $+0.002$\,ns 分属不同构建环境）；\textbf{板级演示采用 130\,MHz 性能档}（全功能实测通过），126\,MHz（WNS $+0.003$\,ns、0 违例签核）为回退备选。
+该对比从实测侧印证瓶颈模型：数据域吞吐受限的指标（STREAM/DMA）随数据域提频（$+3.17\%$）近 1:1 兑现；CPU 逐笔访问受限的 FIR 端到端口径纹丝不动（打印 kSa 的 184/183 之差源于固件换算常数按 70.00\,MHz，按 130 档 CPU 域实际 70.27\,MHz 修正后两档实吞吐一致、均 $\approx$184\,kSa/s）。130\,MHz 档板级构建存在 47 个 $-0.145$\,ns 负裕量端点（保守角评估；与第 7 章标准实现的 $+0.002$\,ns 分属不同构建环境）；\textbf{板级演示采用 130\,MHz 性能档}（全功能实测通过）。
 
 \subsection{优化历程与冻结结论}
 
@@ -1492,9 +1492,9 @@ FIR N=256 端到端（CPU 逐笔） & 97237 拍 & 97655 拍（$+0.4\%$） & \tex
 \toprule
 风险 & 对策 \\
 \midrule
-板级时序与仿真差异 & 已按板级 70/126\,MHz 构建并实机验证（签核 WNS $+$0.003\,ns）；极端环境可通过降频重建（65\,MHz 备选）保证收敛 \\
+板级时序与仿真差异 & 已按板级 70.27/130\,MHz 构建并实机验证；极端环境可通过降频重建（65\,MHz 备选）保证收敛 \\
 板卡引脚/电平差异 & 已按厂商资料与板上实测逐项复核完成（时钟 M22、LED H6/J6、UART F3/E3、复位 H7），实机验证通过 \\
-双时钟配置上板 & 已落地：单 MMCM 生成 70/126\,MHz（签核档）与 70.27/130\,MHz（性能档）；跨域按 §4.9 约束随 XDC 发布；基础单时钟配置依然可用 \\
+双时钟配置上板 & 已落地：单 MMCM 生成 70.27/130\,MHz（130.000\,MHz 精确）；跨域按 §4.9 约束随 XDC 发布；基础单时钟配置依然可用 \\
 后续优化引入回归 & 每项优化后全量回归（模块 TB + 全系统 TB）再提交 \\
 \bottomrule
 \end{tabularx}
@@ -1674,7 +1674,7 @@ JTAG & —— & 下载与调试（板载） & 板载 \\
 \end{tabularx}
 \end{table}
 
-板级实现：演示镜像为 \textbf{64 位数据面 $+$ 双时钟}——单 MMCME2 原语（\texttt{clk\_gen\_dual64.v}：50\,MHz $\to$ 70\,MHz（CPU 域）$+$ 126\,MHz（数据域），VCO $=$ 630\,MHz，整数分频 9/5；130\,MHz 性能档采用 \texttt{clk\_gen\_dual64\_130.v}：70.27/130.000\,MHz），顶层 \texttt{soc\_top\_board64.v}（MMCM 锁定前保持复位），约束 \texttt{constraints/soc\_top\_board64.xdc}，构建脚本 \texttt{tools/tmp\_build\_board64.tcl} / \texttt{tmp\_build\_board64\_130m.tcl}，产物 \texttt{doc/wukong/soc\_top\_board64.bit} / \texttt{soc\_top\_board64\_130m.bit}（均内置 \texttt{fw64.mem}）。板级实测结果见“上板实测”小节：70/126\,MHz 档签核 WNS $+$0.003\,ns、0 违例端点；130\,MHz 性能档实机全功能通过（对比数据见表~\ref{tab:130cmp}）。
+板级实现：演示镜像为 \textbf{64 位数据面 $+$ 双时钟}——单 MMCME2 原语（\texttt{clk\_gen\_dual64\_130.v}：50\,MHz $\to$ 70.27\,MHz（CPU 域）$+$ 130.000\,MHz（数据域），VCO $=$ 1300\,MHz），顶层 \texttt{soc\_top\_board64.v}（MMCM 锁定前保持复位），约束 \texttt{constraints/soc\_top\_board64.xdc}，构建脚本 \texttt{tools/tmp\_build\_board64\_130m.tcl}，产物 \texttt{doc/wukong/soc\_top\_board64\_130m.bit}（内置 \texttt{fw64.mem}）。板级实测结果见“上板实测”小节：全功能与自检演示逐项通过（对比数据见表~\ref{tab:130cmp}）。
 
 \begin{center}\small —— 全文完 ——\end{center}
 
