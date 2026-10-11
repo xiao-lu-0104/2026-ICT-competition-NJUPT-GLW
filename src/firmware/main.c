@@ -78,18 +78,88 @@ static void print_kv(const char *k, unsigned int v)
   print_str(l);
 }
 
-/* 8 KB SRAM->SRAM long-burst copy (same DMA configuration as the stream demo) */
-static void dma_8k_bench(void)
+/* 8 KB SRAM->SRAM copy with a configurable burst setting; the 4 KB boundary
+   auto-split inside dma6 applies to every mode, so the same length compares fair */
+static void dma_8k_sweep(unsigned int cfg)
 {
   unsigned int p = DMA_CH(0u);
+  unsigned int spin = 40000000u;      /* deadline guard: a demo must never hang */
+
   DMA_SRC(p) = 0x0000A000u;
   DMA_DST(p) = 0x0000B000u;
   DMA_LEN(p) = 8192u;                 /* bytes; 4 KB boundary auto-split inside dma6 */
   DMA_STATUS(p) = DMA_ST_DONE | DMA_ST_ERR;
-  DMA_CTRL(p) = DMA_CTRL_START | DMA_CTRL_IEN | DMA_CTRL_BURST16 |
-                DMA_CTRL_SINC | DMA_CTRL_DINC | DMA_CTRL_LONG;
-  while (!(DMA_STATUS(p) & (DMA_ST_DONE | DMA_ST_ERR))) { }
+  DMA_CTRL(p) = DMA_CTRL_START | DMA_CTRL_IEN | DMA_CTRL_SINC | DMA_CTRL_DINC | cfg;
+  while (!(DMA_STATUS(p) & (DMA_ST_DONE | DMA_ST_ERR)) && --spin) { }
   DMA_STATUS(p) = DMA_ST_DONE | DMA_ST_ERR;
+}
+
+static void burst_line(const char *name, unsigned int cfg)
+{
+  char l[64];
+  char *p = l;
+  unsigned int t0, cyc;
+
+  syst_run();
+  t0 = SYST_CVR;
+  dma_8k_sweep(cfg);
+  cyc = syst_stop(t0);
+
+  p = ap_str(p, "  ");
+  p = ap_str(p, name);
+  p = ap_str(p, " cyc=");
+  p = ap_u32(p, cyc);
+  p = ap_str(p, " MBps=");
+  p = ap_u32(p, (8192u * 70u) / cyc);
+  *p = '\0';
+  print_str(l);
+}
+
+/* pure-FIR-core re-trigger loop: preload one 508-sample block once, then fire
+   back-to-back CONT blocks -- no dma, no per-sample cpu work. Measures the
+   fastest cadence the M0 + register interface can drive the core. */
+#define FC_BLK   508u
+#define FC_K     100u
+#define FC_SRC   0x0000C000u          /* scratch SRAM, outside image/stack/demo buffers */
+
+static void fir_core_bench(void)
+{
+  volatile uint32_t *src = (volatile uint32_t *)FC_SRC;
+  uint32_t lfsr = 0xACE1u;
+  unsigned int w, k, t0, cyc;
+
+  for (w = 0u; w < (FC_BLK / 2u); w++)
+  {
+    uint32_t x0, x1;
+    lfsr = (lfsr >> 1) ^ ((0u - (lfsr & 1u)) & 0xB400u);
+    x0 = (((lfsr >> 4) & 0x1FFFu) - 0x1000u) & 0xFFFFu;
+    lfsr = (lfsr >> 1) ^ ((0u - (lfsr & 1u)) & 0xB400u);
+    x1 = (((lfsr >> 4) & 0x1FFFu) - 0x1000u) & 0xFFFFu;
+    src[w] = (x1 << 16) | x0;         /* word = {x[2w+1], x[2w]}, PACK layout */
+  }
+
+  FIR_BLEN = FC_BLK;
+  FIR_CTRL = FIR_CTRL_PACK;           /* the dma write below must use the PACK layout */
+  if (dma_copy(0, FC_SRC, FIR_IN_BUF, (FC_BLK / 2u) * 4u) != 0)
+  {
+    print_str("FIRCORE DMA FAIL");
+    return;
+  }
+
+  fir_run((int)FC_BLK);               /* first block: CONT=0 resets history */
+  if (fir_wait_done(200000) != 0) { print_str("FIRCORE TIMEOUT"); return; }
+
+  syst_run();
+  t0 = SYST_CVR;
+  for (k = 0u; k < FC_K; k++)
+  {
+    FIR_CTRL = FIR_CTRL_START | FIR_CTRL_CONT | FIR_CTRL_PACK;   /* page0, keep history */
+    if (fir_wait_done(200000) != 0) { print_str("FIRCORE TIMEOUT"); break; }
+  }
+  cyc = syst_stop(t0);
+
+  print_kv("  cpu_cycles=", cyc);
+  print_kv("  MSa_per_s=", (FC_BLK * FC_K * 70u) / cyc);   /* samples x 70 MHz / cycles */
 }
 
 /* 'p': measured performance report -- every number comes from on-chip counters */
@@ -97,15 +167,16 @@ static void perf_demo(void)
 {
   unsigned int t0, cyc;
 
-  print_str("PERF DMA 8KB SRAM->SRAM (BURST16|LONG):");
-  syst_run();
-  t0 = SYST_CVR;
-  dma_8k_bench();
-  cyc = syst_stop(t0);
-  print_kv("  cpu_cycles=", cyc);
-  print_kv("  MBps=", (8192u * 70u) / cyc);           /* 8192 B x 70 MHz / cycles */
+  print_str("PERF DMA 8KB SRAM->SRAM burst sweep (CPU=70MHz):");
+  burst_line("BURST1 (single) ", 0u);
+  burst_line("BURST4          ", DMA_CTRL_BURST4);
+  burst_line("BURST8          ", DMA_CTRL_BURST8);
+  burst_line("BURST16|LONG    ", DMA_CTRL_BURST16 | DMA_CTRL_LONG);
 
-  print_str("PERF FIR N=256 end-to-end (dma-in + core + dma-out + compare):");
+  print_str("PERF FIRCORE 508x100 re-trigger (no dma, no per-sample cpu):");
+  fir_core_bench();
+
+  print_str("PERF FIR N=256 end-to-end (incl cpu per-sample, worst case):");
   syst_run();
   t0 = SYST_CVR;
   fir_run_one_check(256u);
@@ -140,7 +211,7 @@ static void fault_demo(void)
 
 static void help_line(void)
 {
-  print_str("CMDS: p=perf report | e=fault-inject demo | h=help | any other key echoes");
+  print_str("CMDS: p=perf+burst sweep | e=fault-inject demo | h=help | any other key echoes");
 }
 
 int main(void)
