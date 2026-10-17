@@ -687,9 +687,9 @@ AXI 主端（数据） & \texttt{m\_*} 全五通道（含 m\_awid / m\_arid） &
   \node[box, right=10mm of c1] (fir) {FIR 四引擎\\计算};
   \node[hw, right=10mm of fir] (out) {ch\_out 搬出\\FIR $\to$ SRAM};
   \draw[arr] (c0) -- (in);
-  \draw[arr] (in) -- node[above, font=\scriptsize, align=center]{done\\（中断/轮询）} (c1);
+  \draw[arr] (in) -- node[above = 14pt, font=\scriptsize, align=center]{done\\（中断/轮询）} (c1);
   \draw[arr] (c1) -- (fir);
-  \draw[arr] (fir) -- node[above, font=\scriptsize, align=center]{done $\to$ ext\_trig\\（硬件触发）} (out);
+  \draw[arr] (fir) -- node[above = 14pt, font=\scriptsize, align=center]{done $\to$ ext\_trig\\（硬件触发）} (out);
 \end{tikzpicture}}
 \caption{“搬入→点火→计算→搬出”接力链：绿色段（结果搬运）由 FIR 完成脉冲硬件触发，CPU 不参与}
 \label{fig:chain}
@@ -948,7 +948,7 @@ FIR 完成脉冲（1 拍）引出至顶层并接入 DMA 的 \texttt{ext_trig}：
 
 寄存器定义、寄存器表、C 驱动样例与验收标准先行成文，RTL 与固件按同一契约并行开发，联调一次通过；驱动分层（寄存器宏 → 基本函数 → demo 流程），可直接复用于后续应用。
 
-\subsection{双时钟域数据面：异步桥 $+$ 130\,MHz 极限收敛}
+\subsection{双时钟域数据面}
 
 面向带宽与延迟两项核心指标，在不改动任何从属模块接口的前提下，把 \textbf{CPU 域与数据域的时钟解耦}：CPU 域维持 70\,MHz（M0 源码级时序封顶），数据域（Crossbar、SRAM、FIR、DMA、UART）提升至 \textbf{130\,MHz}，两域以自研五通道异步 AXI 桥相接。由此：
 

@@ -69,8 +69,12 @@ static void print_result(uint32_t n, uint32_t err)
   print_str(line);
 }
 
-static uint32_t out_buf[256]   __attribute__((aligned(8)));
-static uint32_t pack_buf[128]  __attribute__((aligned(8)));
+/* dma landing buffers live in scratch SRAM (outside the image) so the firmware
+   image keeps clear of the 0x2000 sim-print window; see link.ld budget */
+#define FIR_OUT_BUF_ADDR   0x0000D000u
+#define FIR_PACK_BUF_ADDR  0x0000D800u
+static uint32_t * const out_buf  = (uint32_t *)FIR_OUT_BUF_ADDR;
+static uint32_t * const pack_buf = (uint32_t *)FIR_PACK_BUF_ADDR;
 
 /* run one block through the full chain (dma in -> core -> dma out -> compare)
    and return the max |hw - golden| error; exported so perf/fault demos reuse it */
@@ -119,6 +123,35 @@ int fir_run_one_check(uint32_t n)
 
   print_result(n, err);
   return (err <= 32u) ? 0 : -1;
+}
+
+/* run one block through the full chain (dma in -> core -> dma out) with a custom
+   input buffer; unpacked results land in out[] (int16). returns 0 on success.
+   exported for the 'w' square-wave demo in main.c */
+int fir_run_custom(const int16_t *in, int16_t *out, uint32_t n)
+{
+  uint32_t nwords = n >> 1;
+  uint32_t j, w;
+
+  for (w = 0; w < nwords; w++)
+    pack_buf[w] = ((uint16_t)in[2*w + 1] << 16) | (uint16_t)in[2*w];
+
+  FIR_CTRL = FIR_CTRL_PACK;      /* layout for the IN_BUF DMA writes below */
+
+  if (dma_copy(0, (uint32_t)pack_buf, FIR_IN_BUF, nwords * 4u) != 0)
+    return -1;
+
+  fir_run((int)n);
+  if (fir_wait_done(1000000) != 0)
+    return -1;
+
+  if (dma_copy(1, FIR_OUT_BUF, (uint32_t)out_buf, nwords * 4u) != 0)
+    return -1;
+
+  for (j = 0; j < n; j++)
+    out[j] = (j & 1u) ? (int16_t)(out_buf[j >> 1] >> 16)
+                      : (int16_t)(out_buf[j >> 1] & 0xFFFFu);
+  return 0;
 }
 
 void fir_demo(void)

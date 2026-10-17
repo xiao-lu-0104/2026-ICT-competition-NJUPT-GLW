@@ -1,5 +1,6 @@
 #include "fir_hw/fir_demo.h"
 #include "fir_hw/fir_stream.h"
+#include "fir_hw/fir_wave_data.h"
 #include "dma_hw/dma_demo.h"
 #include "dma_hw/dma_regs.h"
 
@@ -9,7 +10,7 @@ static void uart_putc(char c)
   volatile unsigned int *uart_data = (volatile unsigned int *)0x40010000;
   volatile unsigned int *uart_status = (volatile unsigned int *)0x40010004;
 
-  while (*uart_status & 8u);          /* wait until the TX FIFO has room */
+  while (*uart_status & 8u);
   *uart_data = (unsigned int)(unsigned char)c;
 }
 
@@ -30,8 +31,6 @@ void print_str(const char *s)
   addr[i + 1] = '\0';
   uart_putc('\n');
 }
-
-/* ====================== on-board measurement & demo commands ====================== */
 
 /* SysTick: 24-bit down counter on the CPU clock (70 MHz domain) */
 #define SYST_CSR  (*(volatile unsigned int *)0xE000E010u)
@@ -68,6 +67,12 @@ static char *ap_u32(char *p, unsigned int v)
   return p;
 }
 
+static char *ap_i16(char *p, int v)
+{
+  if (v < 0) { *p++ = '-'; v = -v; }
+  return ap_u32(p, (unsigned int)v);
+}
+
 static void print_kv(const char *k, unsigned int v)
 {
   char l[48];
@@ -87,7 +92,7 @@ static void dma_8k_sweep(unsigned int cfg)
 
   DMA_SRC(p) = 0x0000A000u;
   DMA_DST(p) = 0x0000B000u;
-  DMA_LEN(p) = 8192u;                 /* bytes; 4 KB boundary auto-split inside dma6 */
+  DMA_LEN(p) = 8192u;
   DMA_STATUS(p) = DMA_ST_DONE | DMA_ST_ERR;
   DMA_CTRL(p) = DMA_CTRL_START | DMA_CTRL_IEN | DMA_CTRL_SINC | DMA_CTRL_DINC | cfg;
   while (!(DMA_STATUS(p) & (DMA_ST_DONE | DMA_ST_ERR)) && --spin) { }
@@ -153,7 +158,7 @@ static void fir_core_bench(void)
   t0 = SYST_CVR;
   for (k = 0u; k < FC_K; k++)
   {
-    FIR_CTRL = FIR_CTRL_START | FIR_CTRL_CONT | FIR_CTRL_PACK;   /* page0, keep history */
+    FIR_CTRL = FIR_CTRL_START | FIR_CTRL_CONT | FIR_CTRL_PACK;
     if (fir_wait_done(200000) != 0) { print_str("FIRCORE TIMEOUT"); break; }
   }
   cyc = syst_stop(t0);
@@ -209,9 +214,54 @@ static void fault_demo(void)
   print_str("FAULT DEMO DONE");
 }
 
+/* 'w': square-wave demo -- feeds a 12-sample-period square wave through the real
+   FIR chain (dma in -> core -> dma out) from scratch buffers, checks the result
+   against the offline golden model (bit-exact), then dumps "in,out" CSV lines for
+   the host plot script (tools/plot_serial_wave.py): square in, fundamental sine out. */
+#define WAVE_IN   0x0000C000u
+#define WAVE_OUT  0x0000C400u
+
+static void wave_demo(void)
+{
+  int16_t *w_in  = (int16_t *)WAVE_IN;
+  int16_t *w_out = (int16_t *)WAVE_OUT;
+  unsigned int n;
+  unsigned int err = 0u;
+
+  print_str("WAVE N=256 P=12 A=16000");
+  for (n = 0u; n < FIR_WAVE_N; n++)
+    w_in[n] = (int16_t)fir_wave_in[n];
+
+  if (fir_run_custom(w_in, w_out, FIR_WAVE_N) != 0)
+  {
+    print_str("WAVE FAIL");
+    return;
+  }
+
+  for (n = 0u; n < FIR_WAVE_N; n++)
+  {
+    int d = (int)w_out[n] - (int)(int16_t)fir_wave_expect[n];
+    if (d < 0) d = -d;
+    if ((unsigned int)d > err) err = (unsigned int)d;
+  }
+  print_kv("WAVE ERR=", err);
+
+  for (n = 0u; n < FIR_WAVE_N; n++)
+  {
+    char l[24];
+    char *p = l;
+    p = ap_i16(p, w_in[n]);
+    *p++ = ',';
+    p = ap_i16(p, w_out[n]);
+    *p = '\0';
+    print_str(l);
+  }
+  print_str("WAVE DONE");
+}
+
 static void help_line(void)
 {
-  print_str("CMDS: p=perf+burst sweep | e=fault-inject demo | h=help | any other key echoes");
+  print_str("CMDS: p=perf+burst sweep | e=fault-inject demo | w=square->sine wave | h=help | any other key echoes");
 }
 
 int main(void)
@@ -244,6 +294,7 @@ int main(void)
       unsigned int c = *uart_data & 0xFF;
       if ((c == 'p') || (c == 'P'))                   perf_demo();
       else if ((c == 'e') || (c == 'E'))              fault_demo();
+      else if ((c == 'w') || (c == 'W'))              wave_demo();
       else if ((c == 'h') || (c == 'H') || (c == '?')) help_line();
       else
       {
