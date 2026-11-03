@@ -13,6 +13,9 @@ doc/报告/*
 !doc/报告/*.pdf
 !doc/报告/*.pptx
 !doc/报告/*.docx
+!doc/报告/figures/
+doc/报告/figures/*
+!doc/报告/figures/*.png
 !doc/赛题/
 doc/赛题/*
 !doc/赛题/3*.pdf
@@ -20,6 +23,9 @@ doc/赛题/*
 doc/wukong/*
 !doc/wukong/*.rpt
 !doc/wukong/*.md
+!doc/决赛/
+doc/决赛/*
+!doc/决赛/*.md
 
 # ---- 完整 ARM 交付包（vendor，版权限制，不进库）----
 vendor/
