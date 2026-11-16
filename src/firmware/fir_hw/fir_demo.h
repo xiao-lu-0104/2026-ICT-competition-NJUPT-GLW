@@ -7,6 +7,7 @@
 void fir_load_coeffs(const uint32_t *c);
 const uint32_t *fir_demo_coeff_get(void);
 int fir_run_one_check(uint32_t n);
+int fir_run_one_check_quiet(uint32_t n);
 int fir_run_custom(const int16_t *in, int16_t *out, uint32_t n);
 void fir_run(int n);
 int fir_wait_done(int spin_max);

@@ -3,15 +3,23 @@
 #include "fir_hw/fir_wave_data.h"
 #include "dma_hw/dma_demo.h"
 #include "dma_hw/dma_regs.h"
+#include "platform_config.h"
+#ifdef FW_SCHED_SELFTEST
+#include "fir_hw/fir_sched.h"
+#endif
 
 /* UART @ 0x40010000: +0x0 data, +0x4 status (b0=tx_busy, b1=rx_vld, b3=tx_full, 16-deep TX FIFO) */
 static void uart_putc(char c)
 {
+#ifdef FW_SIM_PRINT_ONLY
+  (void)c;
+#else
   volatile unsigned int *uart_data = (volatile unsigned int *)0x40010000;
   volatile unsigned int *uart_status = (volatile unsigned int *)0x40010004;
 
   while (*uart_status & 8u);
   *uart_data = (unsigned int)(unsigned char)c;
+#endif
 }
 
 /* write the line into the sim print buffer (0x2000) AND push it out of the real UART */
@@ -32,7 +40,7 @@ void print_str(const char *s)
   uart_putc('\n');
 }
 
-/* SysTick: 24-bit down counter on the CPU clock (70 MHz domain) */
+/* SysTick: 24-bit down counter on the CPU clock selected in platform_config.h. */
 #define SYST_CSR  (*(volatile unsigned int *)0xE000E010u)
 #define SYST_RVR  (*(volatile unsigned int *)0xE000E014u)
 #define SYST_CVR  (*(volatile unsigned int *)0xE000E018u)
@@ -83,48 +91,101 @@ static void print_kv(const char *k, unsigned int v)
   print_str(l);
 }
 
-/* 8 KB SRAM->SRAM copy with a configurable burst setting; the 4 KB boundary
-   auto-split inside dma6 applies to every mode, so the same length compares fair */
-static void dma_8k_sweep(unsigned int cfg)
-{
-  unsigned int p = DMA_CH(0u);
-  unsigned int spin = 40000000u;      /* deadline guard: a demo must never hang */
+/* Test regions are disjoint and outside image, stack and live UART buffers.
+   Reinitialize each mode; poison the destination and guard both adjacent words. */
+#define PERF_SRC   0x00006000u
+#define PERF_DST   0x0000A000u
+#define PERF_BYTES FW_PERF_BYTES
+#define PERF_GUARD 0x6AC395F0u
 
-  DMA_SRC(p) = 0x0000A000u;
-  DMA_DST(p) = 0x0000B000u;
-  DMA_LEN(p) = 8192u;
-  DMA_STATUS(p) = DMA_ST_DONE | DMA_ST_ERR;
-  DMA_CTRL(p) = DMA_CTRL_START | DMA_CTRL_IEN | DMA_CTRL_SINC | DMA_CTRL_DINC | cfg;
-  while (!(DMA_STATUS(p) & (DMA_ST_DONE | DMA_ST_ERR)) && --spin) { }
-  DMA_STATUS(p) = DMA_ST_DONE | DMA_ST_ERR;
+static unsigned int perf_pattern(unsigned int i)
+{
+  return 0xA53C69D2u ^ (i * 0x01020409u) ^ (i << 17);
 }
 
-static void burst_line(const char *name, unsigned int cfg)
+static void dma_bench_prepare(void)
+{
+  volatile unsigned int *src = (volatile unsigned int *)PERF_SRC;
+  volatile unsigned int *dst = (volatile unsigned int *)PERF_DST;
+  unsigned int i;
+  for (i = 0; i < PERF_BYTES / 4u; i++)
+  {
+    src[i] = perf_pattern(i);
+    dst[i] = ~perf_pattern(i);
+  }
+  for (i = 1u; i <= 4u; i++) dst[-(int)i] = PERF_GUARD;
+  for (i = 0u; i < 4u; i++) dst[PERF_BYTES / 4u + i] = PERF_GUARD;
+}
+
+static int dma_bench_check(void)
+{
+  volatile unsigned int *src = (volatile unsigned int *)PERF_SRC;
+  volatile unsigned int *dst = (volatile unsigned int *)PERF_DST;
+  unsigned int i;
+  for (i = 0; i < PERF_BYTES / 4u; i++)
+    if (src[i] != perf_pattern(i) || dst[i] != perf_pattern(i)) return -1;
+  for (i = 1u; i <= 4u; i++) if (dst[-(int)i] != PERF_GUARD) return -1;
+  for (i = 0u; i < 4u; i++) if (dst[PERF_BYTES / 4u + i] != PERF_GUARD) return -1;
+  return 0;
+}
+
+static int dma_8k_sweep(unsigned int cfg, unsigned int t0)
+{
+  unsigned int p = DMA_CH(0u), st;
+  DMA_SRC(p) = PERF_SRC;
+  DMA_DST(p) = PERF_DST;
+  DMA_LEN(p) = PERF_BYTES;
+  DMA_STATUS(p) = DMA_ST_DONE | DMA_ST_ERR;
+  DMA_CTRL(p) = DMA_CTRL_START | DMA_CTRL_IEN | DMA_CTRL_SINC | DMA_CTRL_DINC | cfg;
+  do {
+    st = DMA_STATUS(p);
+    /* 10 ms is well below SysTick's wrap, including at this profile's CPU Hz. */
+    if (((t0 - SYST_CVR) & 0x00FFFFFFu) >= FW_CPU_HZ / 100u) return -2;
+  } while (!(st & (DMA_ST_DONE | DMA_ST_ERR)));
+  DMA_STATUS(p) = DMA_ST_DONE | DMA_ST_ERR;
+  return (st & DMA_ST_ERR) ? -1 : 0;
+}
+
+static int burst_line(const char *name, unsigned int cfg)
 {
   char l[64];
   char *p = l;
   unsigned int t0, cyc;
+  int rc;
 
+  dma_bench_prepare();
   syst_run();
   t0 = SYST_CVR;
-  dma_8k_sweep(cfg);
+  rc = dma_8k_sweep(cfg, t0);
   cyc = syst_stop(t0);
+
+  if (rc || !cyc || dma_bench_check())
+  {
+    p = ap_str(p, "  "); p = ap_str(p, name);
+    p = ap_str(p, rc == -2 ? " TIMEOUT" : " FAIL");
+    *p = '\0'; print_str(l);
+    return -1;
+  }
 
   p = ap_str(p, "  ");
   p = ap_str(p, name);
   p = ap_str(p, " cyc=");
   p = ap_u32(p, cyc);
   p = ap_str(p, " MBps=");
-  p = ap_u32(p, (8192u * 70u) / cyc);
+  /* Compute via kHz with 32-bit arithmetic; rounding CPU Hz to kHz loses <4 ppm.
+     The product PERF_BYTES * FW_CPU_KHZ fits uint32_t at the supported clocks. */
+  p = ap_u32(p, (PERF_BYTES * FW_CPU_KHZ / cyc) / 1000u);
+  p = ap_str(p, " PASS");
   *p = '\0';
   print_str(l);
+  return 0;
 }
 
-/* pure-FIR-core re-trigger loop: preload one 508-sample block once, then fire
+/* CPU-driven re-trigger loop: preload one block once, then fire
    back-to-back CONT blocks -- no dma, no per-sample cpu work. Measures the
    fastest cadence the M0 + register interface can drive the core. */
-#define FC_BLK   508u
-#define FC_K     100u
+#define FC_BLK   FW_FIR_BENCH_SAMPLES
+#define FC_K     FW_FIR_BENCH_BLOCKS
 #define FC_SRC   0x0000C000u          /* scratch SRAM, outside image/stack/demo buffers */
 
 static void fir_core_bench(void)
@@ -133,6 +194,7 @@ static void fir_core_bench(void)
   uint32_t lfsr = 0xACE1u;
   unsigned int w, k, t0, cyc;
 
+  fir_load_coeffs(fir_demo_coeff_get());
   for (w = 0u; w < (FC_BLK / 2u); w++)
   {
     uint32_t x0, x1;
@@ -159,38 +221,57 @@ static void fir_core_bench(void)
   for (k = 0u; k < FC_K; k++)
   {
     FIR_CTRL = FIR_CTRL_START | FIR_CTRL_CONT | FIR_CTRL_PACK;
-    if (fir_wait_done(200000) != 0) { print_str("FIRCORE TIMEOUT"); break; }
+    if (fir_wait_done(200000) != 0) break;
   }
   cyc = syst_stop(t0);
+  if (k != FC_K || !cyc) { print_str("FIR RETRIGGER FAIL"); return; }
 
   print_kv("  cpu_cycles=", cyc);
-  print_kv("  MSa_per_s=", (FC_BLK * FC_K * 70u) / cyc);   /* samples x 70 MHz / cycles */
+  print_kv("  MSa_per_s=", (FC_BLK * FC_K * FW_CPU_KHZ / cyc) / 1000u);
+  print_str("FIR RETRIGGER PASS");
 }
 
 /* 'p': measured performance report -- every number comes from on-chip counters */
 static void perf_demo(void)
 {
   unsigned int t0, cyc;
+  int rc;
 
-  print_str("PERF DMA 8KB SRAM->SRAM burst sweep (CPU=70MHz):");
-  burst_line("BURST1 (single) ", 0u);
-  burst_line("BURST4          ", DMA_CTRL_BURST4);
-  burst_line("BURST8          ", DMA_CTRL_BURST8);
-  burst_line("BURST16|LONG    ", DMA_CTRL_BURST16 | DMA_CTRL_LONG);
+  print_kv("PERF cpu_hz=", FW_CPU_HZ);
+#if FW_PERF_BYTES == 8192
+  print_str("PERF DMA 8192B (config+copy+poll; verify excluded):");
+#else
+  print_kv("PERF test_bytes=", PERF_BYTES);
+  print_str("PERF DMA short-copy validation:");
+#endif
+  if (burst_line("BURST1 (single) ", 0u) ||
+      burst_line("BURST4          ", DMA_CTRL_BURST4) ||
+      burst_line("BURST8          ", DMA_CTRL_BURST8) ||
+      burst_line("BURST16|LONG    ", DMA_CTRL_BURST16 | DMA_CTRL_LONG))
+  {
+    print_str("PERF ABORT");
+    return;
+  }
 
-  print_str("PERF FIRCORE 508x100 re-trigger (no dma, no per-sample cpu):");
+  print_str("PERF FIR RETRIGGER 504x100 (CPU start/poll included):");
   fir_core_bench();
 
-  print_str("PERF FIR N=256 end-to-end (incl cpu per-sample, worst case):");
+  print_str("PERF FIR N=256 (pack+DMA+check; UART excluded):");
   syst_run();
   t0 = SYST_CVR;
-  fir_run_one_check(256u);
+  rc = fir_run_one_check_quiet(256u);
   cyc = syst_stop(t0);
   print_kv("  cpu_cycles=", cyc);
-  print_kv("  kSa_per_s=", (256u * 70u * 1000u) / cyc);
-  print_str("PERF DONE (timebase: SysTick @ CPU clock)");
+  if (!rc && cyc)
+  {
+    print_kv("  kSa_per_s=", (256u * FW_CPU_KHZ) / cyc);
+    print_str("FIR E2E PASS");
+  }
+  else print_str("FIR E2E FAIL");
+  print_str("PERF DONE");
 }
 
+#ifndef FW_SCHED_SELFTEST
 /* 'e': deliberate fault injection -- proves the self-check is real, not print-only */
 static void fault_demo(void)
 {
@@ -230,7 +311,7 @@ static void wave_demo(void)
 
   print_str("WAVE N=256 P=12 A=16000");
   for (n = 0u; n < FIR_WAVE_N; n++)
-    w_in[n] = (int16_t)fir_wave_in[n];
+    w_in[n] = (int16_t)(((n % 12u) < 6u) ? 16000 : -16000);
 
   if (fir_run_custom(w_in, w_out, FIR_WAVE_N) != 0)
   {
@@ -259,13 +340,115 @@ static void wave_demo(void)
   print_str("WAVE DONE");
 }
 
+#endif
 static void help_line(void)
 {
-  print_str("CMDS: p=perf+burst sweep | e=fault-inject demo | w=square->sine wave | h=help | any other key echoes");
+#ifndef FW_SCHED_SELFTEST
+  print_str("CMDS: p=perf | k=hw counter dump | e=fault-inject | w=wave | h=help | other=echo");
+#else
+  print_str("CMDS: p=perf | k=counter dump | s=scheduler | e=fault | w=wave | h=help");
+#endif
 }
+
+#ifdef FW_SCHED_SELFTEST
+/* P05: run the hardware block scheduler for 2 blocks (CONT) and verify the
+   output against the impulse response of the all-ones coefficient set. */
+#define SD_SRC 0x00004000u
+#define SD_DST 0x00006000u
+#define SD_BLEN 504u
+static void sched_demo(void)
+{
+  int16_t *src = (int16_t *)SD_SRC;
+  int16_t *dst = (int16_t *)SD_DST;
+  unsigned int b, n, e = 0u, t0, cyc;
+  uint32_t st;
+
+  fir_load_coeffs(fir_demo_coeff_get());
+  for (b = 0u; b < 2u; b++)
+    for (n = 0u; n < SD_BLEN; n++) src[b * SD_BLEN + n] = 0;
+  src[0] = 1;
+  src[SD_BLEN] = 1;
+
+  SCH_SRC = SD_SRC;
+  SCH_DST = SD_DST;
+  SCH_STRIDE = SD_BLEN * 2u;
+  SCH_BLEN = SD_BLEN;
+  SCH_NBLK = 2u;
+  SCH_STATUS = SCH_ST_DONE | SCH_ST_ERR;
+  syst_run();
+  t0 = SYST_CVR;
+  SCH_CTRL = SCH_CTRL_START | SCH_CTRL_CONT;
+  do { st = SCH_STATUS; } while (st & SCH_ST_BUSY);
+  cyc = SYST_CVR - t0;
+  if (st & SCH_ST_ERR) e++;
+  for (b = 0u; b < 2u; b++)
+  {
+    for (n = 0u; n < SD_BLEN; n++)
+    {
+      int16_t exp = (n < 82u) ? (int16_t)1 : (int16_t)0;
+      if (dst[b * SD_BLEN + n] != exp) { e++; break; }
+    }
+  }
+  if (SCH_DONE != 2u) e++;
+  print_kv("SCHED cyc=", cyc);
+  print_kv("SCHED ERR=", e);
+  print_str(e ? "SCHED FAIL" : "SCHED PASS");
+}
+#endif
+
+#ifndef FW_SCHED_SELFTEST
+/* 'k': P01 data-domain counter dump -- one 8KB DMA copy plus one FIR block,
+   then print the FROZEN hardware snapshots (no CPU timing involved).
+   Kept string-compact: the image must stay below the 0x2000 print buffer. */
+static void ctr_demo(void)
+{
+  char l[96];
+  char *p;
+  unsigned int dv, cyc, rb, wb;
+  int rc;
+
+  print_str("CTR: 8KB copy then FIR N=256");
+  if (burst_line("CTR copy", DMA_CTRL_BURST16 | DMA_CTRL_LONG))
+  {
+    print_str("CTR ABORT");
+    return;
+  }
+  dv = DMA_P_VER; cyc = DMA_P_CYC; rb = DMA_P_RBYTES; wb = DMA_P_WBYTES;
+  p = l; p = ap_str(p, "DMA v=");  p = ap_u32(p, dv);
+  p = ap_str(p, " c=");  p = ap_u32(p, cyc);
+  p = ap_str(p, " rb="); p = ap_u32(p, rb);
+  p = ap_str(p, " wb="); p = ap_u32(p, wb);
+  p = ap_str(p, " rw="); p = ap_u32(p, DMA_P_RWAIT);
+  p = ap_str(p, " ww="); p = ap_u32(p, DMA_P_WWAIT);
+  p = ap_str(p, " bst="); p = ap_u32(p, DMA_P_BURSTS);
+  *p = '\0';
+  print_str(l);
+  print_str(((dv == 0x201u) && (cyc != 0u) && (rb == wb) && (rb != 0u) &&
+             (DMA_P_BURSTS != 0u)) ? "DMA PASS" : "DMA FAIL");
+
+  rc = fir_run_one_check_quiet(256u);
+  p = l; p = ap_str(p, "FIR v=");  p = ap_u32(p, FIR_P_VER);
+  p = ap_str(p, " c=");  p = ap_u32(p, FIR_P_CYC);
+  p = ap_str(p, " run="); p = ap_u32(p, FIR_P_RUN);
+  p = ap_str(p, " in="); p = ap_u32(p, FIR_P_INW);
+  p = ap_str(p, " out="); p = ap_u32(p, FIR_P_OUTW);
+  p = ap_str(p, " iw="); p = ap_u32(p, FIR_P_INWAIT);
+  p = ap_str(p, " ob="); p = ap_u32(p, FIR_P_OUTBP);
+  p = ap_str(p, " bl="); p = ap_u32(p, FIR_P_BLEN);
+  *p = '\0';
+  print_str(l);
+  print_str((!rc && (FIR_P_VER == 0x201u) && (FIR_P_BLEN == 256u) &&
+             (FIR_P_CYC != 0u) && (FIR_P_INW != 0u) && (FIR_P_OUTW != 0u) &&
+             (FIR_P_RUN <= FIR_P_CYC)) ? "FIR PASS" : "FIR FAIL");
+}
+#endif
 
 int main(void)
 {
+#ifdef FW_PERF_ONLY
+  perf_demo();
+  while (1) { }
+#else
   volatile char *addr = (volatile char *)0x00002000;
   volatile unsigned int *uart_data = (volatile unsigned int *)0x40010000;
   volatile unsigned int *uart_status = (volatile unsigned int *)0x40010004;
@@ -286,6 +469,9 @@ int main(void)
 
   fir_demo();
   fir_stream_demo();
+#ifdef FW_SCHED_SELFTEST
+  sched_demo();
+#endif
 
   while(1)
   {
@@ -293,8 +479,14 @@ int main(void)
     {
       unsigned int c = *uart_data & 0xFF;
       if ((c == 'p') || (c == 'P'))                   perf_demo();
+#ifndef FW_SCHED_SELFTEST
       else if ((c == 'e') || (c == 'E'))              fault_demo();
       else if ((c == 'w') || (c == 'W'))              wave_demo();
+      else if ((c == 'k') || (c == 'K'))              ctr_demo();
+#endif
+#ifdef FW_SCHED_SELFTEST
+      else if ((c == 's') || (c == 'S'))              sched_demo();
+#endif
       else if ((c == 'h') || (c == 'H') || (c == '?')) help_line();
       else
       {
@@ -304,4 +496,5 @@ int main(void)
     }
   }
   return 0;
+#endif
 }

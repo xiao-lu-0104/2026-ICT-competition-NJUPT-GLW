@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 module axi_sram_ctrl #(
   parameter   integer P_IDW  = 1,
-  parameter   integer P_DW   = 32,         //data width: 32 (control builds) or 64 (64-bit data-plane builds)
+  parameter   integer P_DW   = 32,         //32/64/128-bit port, including narrow transfers
   parameter   integer P_SIZE = 16384,      //words of P_DW bits: 16384x32 or 8192x64 = 64KB
   parameter           INIT_FILE = "none"   //board builds pass a firmware .mem path; simulation leaves "none" (TB preloads)
 ) (
@@ -41,7 +41,7 @@ module axi_sram_ctrl #(
 );
 
   localparam  integer LP_BYTES = P_DW / 8;               //4 or 8: byte step per beat
-  localparam  integer LP_OFF   = (P_DW == 64) ? 3 : 2;   //address bits below one word
+  localparam  integer LP_OFF   = $clog2(LP_BYTES);
 
   (* ram_style = "block" *) reg [P_DW-1:0]mem [0:P_SIZE-1];
 
@@ -53,6 +53,8 @@ module axi_sram_ctrl #(
   //write
   reg sw_active;
   reg [31:0]sw_addr;
+  reg [2:0] sw_size;
+  wire [LP_OFF:0] sw_step = {{LP_OFF{1'b0}},1'b1} << sw_size;
   reg sw_bad;
   reg b_valid;
   reg [1:0]b_resp_r;
@@ -68,6 +70,7 @@ module axi_sram_ctrl #(
     if (!reset_n) begin
       sw_active <= 1'b0;
       sw_addr <= 32'h0;
+      sw_size <= LP_OFF;
       sw_bad <= 1'b0;
       b_valid <= 1'b0;
       b_resp_r <= 2'b00;
@@ -78,12 +81,13 @@ module axi_sram_ctrl #(
         if (s_awvalid) begin
           sw_active <= 1'b1;
           sw_addr <= s_awaddr;
-          sw_bad <= (s_awaddr[31:16] != 16'h0000);
+          sw_size <= s_awsize;
+          sw_bad <= (s_awaddr[31:16] != 16'h0000) || (s_awsize > LP_OFF);
           b_id_r <= s_awid;
         end
       end else begin
         if (s_wvalid) begin
-          sw_addr <= sw_addr + LP_BYTES;
+          sw_addr <= sw_addr + sw_step;
           if (s_wlast) begin
             sw_active <= 1'b0;
             b_valid <= 1'b1;
@@ -105,12 +109,14 @@ module axi_sram_ctrl #(
   //read
   reg sr_active;
   reg [31:0]sr_addr;
+  reg [2:0] sr_size;
   reg [7:0]sr_left;
   reg [P_DW-1:0]rd_reg;
   reg [1:0]r_resp_r;
   reg [P_IDW-1:0]r_id_r;
 
-  wire [31:0]sr_nxt = sr_addr + LP_BYTES;
+  wire [LP_OFF:0] sr_step = {{LP_OFF{1'b0}},1'b1} << sr_size;
+  wire [31:0]sr_nxt = sr_addr + sr_step;
 
   assign s_arready = !sr_active;
   assign s_rid = r_id_r;
@@ -123,6 +129,7 @@ module axi_sram_ctrl #(
     if (!reset_n) begin
       sr_active <= 1'b0;
       sr_addr <= 32'h0;
+      sr_size <= LP_OFF;
       sr_left <= 8'h0;
       r_resp_r <= 2'b00;
       r_id_r <= {P_IDW{1'b0}};
@@ -131,8 +138,9 @@ module axi_sram_ctrl #(
         if (s_arvalid) begin
           sr_active <= 1'b1;
           sr_addr <= s_araddr;
+          sr_size <= s_arsize;
           sr_left <= s_arlen;
-          r_resp_r <= (s_araddr[31:16] != 16'h0000) ? 2'b10 : 2'b00;
+          r_resp_r <= ((s_araddr[31:16] != 16'h0000) || (s_arsize > LP_OFF)) ? 2'b10 : 2'b00;
           r_id_r <= s_arid;
         end
       end else begin

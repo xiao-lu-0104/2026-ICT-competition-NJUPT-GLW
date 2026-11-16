@@ -73,12 +73,14 @@ static void print_result(uint32_t n, uint32_t err)
    image keeps clear of the 0x2000 sim-print window; see link.ld budget */
 #define FIR_OUT_BUF_ADDR   0x0000D000u
 #define FIR_PACK_BUF_ADDR  0x0000D800u
-static uint32_t * const out_buf  = (uint32_t *)FIR_OUT_BUF_ADDR;
-static uint32_t * const pack_buf = (uint32_t *)FIR_PACK_BUF_ADDR;
+/* DMA changes memory outside the C execution model. Keep accesses observable
+   even when the complete firmware is optimized with LTO. */
+static volatile uint32_t * const out_buf  = (volatile uint32_t *)FIR_OUT_BUF_ADDR;
+static volatile uint32_t * const pack_buf = (volatile uint32_t *)FIR_PACK_BUF_ADDR;
 
 /* run one block through the full chain (dma in -> core -> dma out -> compare)
    and return the max |hw - golden| error; exported so perf/fault demos reuse it */
-int fir_run_one_check(uint32_t n)
+static int fir_check_block(uint32_t n, int report)
 {
   uint32_t nwords = n >> 1;      /* PACK layout: two samples per bus word */
   uint32_t err = 0;
@@ -106,7 +108,7 @@ int fir_run_one_check(uint32_t n)
 
   if (!ok)
   {
-    print_result(n, 0xFFFFFFFFu);
+    if (report) print_result(n, 0xFFFFFFFFu);
     return -1;
   }
 
@@ -121,8 +123,19 @@ int fir_run_one_check(uint32_t n)
       err = (uint32_t)d;
   }
 
-  print_result(n, err);
+  if (report) print_result(n, err);
   return (err <= 32u) ? 0 : -1;
+}
+
+int fir_run_one_check(uint32_t n)
+{
+  return fir_check_block(n, 1);
+}
+
+/* Same packing, DMA, computation and golden check, with UART outside timing. */
+int fir_run_one_check_quiet(uint32_t n)
+{
+  return fir_check_block(n, 0);
 }
 
 /* run one block through the full chain (dma in -> core -> dma out) with a custom

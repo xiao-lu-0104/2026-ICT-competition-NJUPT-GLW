@@ -4,6 +4,8 @@
 除命题指定的 CPU 核外，**AXI 总线互连、6 通道 DMA、FIR 加速器、五通道异步桥均为自研**。
 已完成全链路软硬协同与板级实机验证（初赛提交仓库）。
 
+决赛当前交接入口：[BASELINE 与工作日志](doc/决赛/BASELINE与工作日志.md)；任务进度和编码思路见 [优化计划勾选表与实施交接](doc/决赛/优化计划勾选表与实施交接.md)。2026-11-15 新版 128 位板测：STREAM 4×504 / 3858 CPU 周期；8 KB LONG 约 1186.916 MB/s（含配置/轮询，数据校验通过）。下表保留原 64 位版本指标，不能与新版产物混用。
+
 ## 关键指标
 
 | 指标 | 结果 | 口径 |
@@ -88,9 +90,13 @@ vivado -mode batch -source tools/tmp_build_board64_130m.tcl   # 板级 130 MHz b
 
 ## 固件编译
 
+决赛 128 位 / 130 MHz 板级配置推荐从项目根目录执行 `./tools/build_firmware.ps1`：生成独立的 `logs/firmware_native504/` 镜像，CPU 换算频率为 70.27027 MHz，STREAM 为 504 样本，不覆盖旧固件。实现和验证记录见 [第二轮软件优化与板上记录](doc/决赛/第二轮软件优化与板上记录.md)。
+
+下面的手工命令采用默认 70 MHz 软件时基；用于其他 MMCM 配置时需要显式覆盖 `FW_CPU_HZ`。固件必须留在 `0x2000` 打印区之前，链接器会检查这一边界。
+
 ```powershell
 cd src/firmware
-arm-none-eabi-gcc -mcpu=cortex-m0 -mthumb -Os -Wall -Wextra -ffreestanding -nostdlib -nostartfiles -T link.ld -Ifir_hw -Idma_hw '-Wl,--no-warn-rwx-segments' startup.s main.c fir_hw/fir_demo.c fir_hw/fir_stream.c dma_hw/dma_demo.c -o fw.elf -lgcc
+arm-none-eabi-gcc -mcpu=cortex-m0 -mthumb -Os -flto -Wall -Wextra -ffunction-sections -fdata-sections -ffreestanding -nostdlib -nostartfiles -T link.ld -Ifir_hw -Idma_hw '-Wl,--gc-sections,--no-warn-rwx-segments' startup.s main.c fir_hw/fir_demo.c fir_hw/fir_stream.c dma_hw/dma_demo.c -o fw.elf -lgcc
 arm-none-eabi-objcopy -O binary fw.elf fw.bin
 python bin2mem.py fw.bin fw.mem
 # 板级 64b 数据面（P_DW=64 的 SRAM / 顶层 bit 内置镜像）：

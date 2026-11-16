@@ -4,7 +4,9 @@
 //compatible), but SRAM/FIR are 64b (P_DW=64) fed by axi_merge64 (CPU 32b lane traffic +
 //64b DMA), and the DMA master runs P_MDW=64.
 module tb_soc_top_dual64 #(
-  parameter integer P_FIR_SPC = 4
+  parameter integer P_FIR_SPC = 4,
+  parameter integer P_DATA_DW = 64,
+  parameter integer P_CPU_HZ = 70270270
 ) ();
 
   reg clk;
@@ -20,7 +22,7 @@ module tb_soc_top_dual64 #(
     reset_n = 1;
   end
 
-  always #7.1428 clk = ~clk;          //cpu domain 70MHz
+  always #(500000000.0/P_CPU_HZ) clk = ~clk;
   always #3.846  clk_fast = ~clk_fast; //data domain 130MHz
 
   reg rxd_pc;
@@ -28,7 +30,8 @@ module tb_soc_top_dual64 #(
   wire lockup;
 
   soc_top_dual64 #(
-    .P_FIR_SPC(P_FIR_SPC)
+    .P_FIR_SPC(P_FIR_SPC),
+    .P_DATA_DW(P_DATA_DW)
   ) soc_top_inst0 (
     .clk(clk),
     .clk_fast(clk_fast),
@@ -45,7 +48,7 @@ module tb_soc_top_dual64 #(
   reg demo_done;
   reg irq_seen;
   reg [7:0]rb;
-  reg [7:0]line [0:31];
+  reg [7:0]line [0:127];
   reg [31:0]e_val;
   reg e_found;
   integer lcol;
@@ -54,6 +57,25 @@ module tb_soc_top_dual64 #(
   integer j;
   integer jj;
   integer k;
+  reg [2047:0] firmware_file;
+  integer expected_stream_samples;
+  integer stream_ar_count = 0, stream_aw_count = 0;
+
+  //The new native-width stream must not silently fall back to narrow beats.
+  always @(posedge clk_fast) begin
+    if (reset_n && msgs == 5 && expected_stream_samples != 0) begin
+      if (soc_top_inst0.dma6_inst0.m_arvalid && soc_top_inst0.dma6_inst0.m_arready) begin
+        stream_ar_count = stream_ar_count + 1;
+        if (soc_top_inst0.dma6_inst0.m_arsize != $clog2(P_DATA_DW/8))
+          $fatal(1, "Stream AR is not native width");
+      end
+      if (soc_top_inst0.dma6_inst0.m_awvalid && soc_top_inst0.dma6_inst0.m_awready) begin
+        stream_aw_count = stream_aw_count + 1;
+        if (soc_top_inst0.dma6_inst0.m_awsize != $clog2(P_DATA_DW/8))
+          $fatal(1, "Stream AW is not native width");
+      end
+    end
+  end
 
   //firmware preload: fw.mem is 32-bit lines; pair them into 64-bit SRAM words
   reg [31:0] fwimg [0:16383];
@@ -62,13 +84,18 @@ module tb_soc_top_dual64 #(
     #1;
     //bram power-up value is 0 on xilinx fpga; zero everything so regions
     //beyond the firmware image stay defined (matches the 32b dual TB behavior)
-    for (i = 0; i < 8192; i = i + 1)
-      soc_top_inst0.axi_sram_ctrl_inst0.mem[i] = 64'h0;
+    for (i = 0; i < 65536/(P_DATA_DW/8); i = i + 1)
+      soc_top_inst0.axi_sram_ctrl_inst0.mem[i] = 0;
     for (i = 0; i < 16384; i = i + 1)
       fwimg[i] = 32'h0;
-    $readmemh("E:/ICT/src/firmware/fw.mem", fwimg);
-    for (i = 0; i < 8192; i = i + 1)
-      soc_top_inst0.axi_sram_ctrl_inst0.mem[i] = {fwimg[2*i+1], fwimg[2*i]};
+    firmware_file = "E:/ICT/src/firmware/fw.mem";
+    if ($value$plusargs("fw=%s", firmware_file)) begin end
+    expected_stream_samples = 0;
+    if ($value$plusargs("stream_samples=%d", expected_stream_samples)) begin end
+    $readmemh(firmware_file, fwimg);
+    for (i = 0; i < 65536/(P_DATA_DW/8); i = i + 1)
+      for (j = 0; j < P_DATA_DW/32; j = j + 1)
+        soc_top_inst0.axi_sram_ctrl_inst0.mem[i][32*j +: 32] = fwimg[(P_DATA_DW/32)*i+j];
     $display("mem[0]=%h (expect 0000004100010000)",
              soc_top_inst0.axi_sram_ctrl_inst0.mem[0]);
   end
@@ -89,8 +116,8 @@ module tb_soc_top_dual64 #(
       if (ch == 8'h0) begin
         repeat (32) @(posedge clk);
         if (!hello_done) begin
-          if (soc_top_inst0.axi_sram_ctrl_inst0.mem[1024][31:0] === 32'h6C6C6548 &&
-              soc_top_inst0.axi_sram_ctrl_inst0.mem[1024][63:32] === 32'h0000006F) begin
+          if (soc_top_inst0.axi_sram_ctrl_inst0.mem[8192/(P_DATA_DW/8)][31:0] === 32'h6C6C6548 &&
+              soc_top_inst0.axi_sram_ctrl_inst0.mem[8192/(P_DATA_DW/8)][63:32] === 32'h0000006F) begin
             $display("");
             $display("HELLO OK: bridge + crossbar + merge64 + 64b sram");
           end
@@ -179,6 +206,12 @@ module tb_soc_top_dual64 #(
             $display("  [OK] STREAM err=0");
         end
         else if (msgs == 7) begin
+          if (expected_stream_samples != 0) begin
+            if (stream_ar_count != 16 || stream_aw_count != 16)
+              $fatal(1, "Expected 16 native-width DMA copies, AR=%0d AW=%0d", stream_ar_count, stream_aw_count);
+            $display("STREAM AXI DW=%0d AR=%0d AW=%0d: native width verified",
+                     P_DATA_DW, stream_ar_count, stream_aw_count);
+          end
           if ((lcol >= 12) &&
               ({line[0],line[1],line[2],line[3],line[4],line[5],line[6],
                 line[7],line[8],line[9],line[10]} === "STREAM PASS"))
@@ -197,7 +230,7 @@ module tb_soc_top_dual64 #(
         lcol = 0;
       end
       else begin
-        if (lcol < 32)
+        if (lcol < 128)
           line[lcol] = ch;
         lcol = lcol + 1;
         $write("%c", ch);
@@ -367,4 +400,8 @@ module tb_soc_top_dual64 #(
     $finish;
   end
 
+endmodule
+
+module tb_soc_top_dual128;
+  tb_soc_top_dual64 #(.P_DATA_DW(128)) test();
 endmodule

@@ -9,7 +9,11 @@ create_clock -period 20.000 -name clk50 [get_ports clk50]
 
 set_property PACKAGE_PIN M22 [get_ports clk50]      ;#50 MHz oscillator (V1), IO_L12N_T1_MRCC_14
 set_property IOSTANDARD LVCMOS33 [get_ports clk50]
-set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets {clk50_IBUF}]
+#IBUF insertion occurs during synthesis; avoid an empty-object warning while
+#Vivado applies the early RTL constraints. The build also sets the actual net after synthesis.
+if {[llength [get_nets -quiet {clk50_IBUF}]]} {
+  set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets {clk50_IBUF}]
+}
 
 set_property PACKAGE_PIN H7 [get_ports reset_n]     ;#push button, active low
 set_property IOSTANDARD LVCMOS33 [get_ports reset_n]

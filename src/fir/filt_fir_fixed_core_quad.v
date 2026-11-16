@@ -18,6 +18,7 @@ module filt_fir_fixed_core_quad #(
 ) (
     input   wire                                        iw_clk                          ,
     input   wire                                        iw_rst                          ,
+    input   wire                                        iw_hist_clr                     ,
 
     input   wire                                        s_axis_data_tvalid              ,
     output  wire                                        s_axis_data_tready              ,
@@ -71,11 +72,18 @@ module filt_fir_fixed_core_quad #(
     wire                                w_config_fire;
     wire                                w_commit;
 
+    //P04: iw_hist_clr clears sample history and the output/pipeline registers
+    //while KEEPING the committed coefficient bank (active bank/valid survive).
+    //iw_rst remains the full reset and still clears the coefficient state.
+    //(=== keeps direct core instantiations that leave the port unconnected sane)
+    wire                                w_pipe_rst;
+    assign      w_pipe_rst           =   iw_rst | (iw_hist_clr === 1'b1);
+
     assign      w_step               =   !r_hold_valid || m_axis_data_tready;
-    assign      s_axis_data_tready   =   !iw_rst && w_step && !s_axis_config_tvalid;
+    assign      s_axis_data_tready   =   !w_pipe_rst && w_step && !s_axis_config_tvalid;
     assign      w_data_fire          =   s_axis_data_tvalid && s_axis_data_tready;
-    assign      w_issue              =   !iw_rst && w_step && w_data_fire;
-    assign      m_axis_data_tvalid   =   !iw_rst && (r_hold_valid || r_output_valid);
+    assign      w_issue              =   !w_pipe_rst && w_step && w_data_fire;
+    assign      m_axis_data_tvalid   =   !w_pipe_rst && (r_hold_valid || r_output_valid);
     assign      m_axis_data_tdata    =   r_hold_valid ? r_hold_data : r_output_data;
 
     //issue tag delay: data issued at "step" k appears at the round/saturate
@@ -85,7 +93,7 @@ module filt_fir_fixed_core_quad #(
     reg  [LP_OUT_DLY-1:0]               r_issue_dly;
 
     always @(posedge iw_clk) begin
-        if (iw_rst) begin
+        if (w_pipe_rst) begin
             r_hold_valid <= 1'b0;
             r_hold_data <= 0;
             r_output_valid <= 1'b0;
@@ -118,7 +126,7 @@ module filt_fir_fixed_core_quad #(
 
     integer hist_index;
     always @(posedge iw_clk) begin
-        if (iw_rst) begin
+        if (w_pipe_rst) begin
             for (hist_index = 0; hist_index < LP_HIST_DEPTH; hist_index = hist_index + 1) begin
                 r_hist_0[hist_index] <= 0;
                 r_hist_1[hist_index] <= 0;
@@ -265,7 +273,7 @@ module filt_fir_fixed_core_quad #(
                     .P_CASCADE_REG(LP_CASCADE_REG)
                 ) u_madd (
                     .iw_clk(iw_clk),
-                    .iw_rst(iw_rst),
+                    .iw_rst(w_pipe_rst),
                     .iw_ce(w_step),
                     .iw_left(w_left),
                     .iw_right(w_right),
@@ -316,7 +324,7 @@ module filt_fir_fixed_core_quad #(
             );
 
             always @(posedge iw_clk) begin
-                if (iw_rst) begin
+                if (w_pipe_rst) begin
                     r_pre_sum[sum_index]  <= 0;
                     r_post_sum[sum_index] <= 0;
                 end else if (w_step) begin
@@ -340,7 +348,7 @@ module filt_fir_fixed_core_quad #(
                 w_phase_sum[accum_index]
             };
             always @(posedge iw_clk) begin
-                if (iw_rst)
+                if (w_pipe_rst)
                     r_accum[accum_index] <= 0;
                 else if (w_step)
                     r_accum[accum_index] <= w_phase_sum_ext;

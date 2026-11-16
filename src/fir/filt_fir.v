@@ -18,6 +18,7 @@ module filt_fir #(
 )(
     input  wire iw_clk,
     input  wire iw_rst,
+    input  wire iw_hist_clr,
 
     input  wire s_axis_data_tvalid,
     output wire s_axis_data_tready,
@@ -230,6 +231,7 @@ module filt_fir #(
                 .P_OUTPUT_FRAC_BITS(P_OUTPUT_FRAC_BITS)
             ) u_fixed_core (
                 .iw_clk(iw_clk), .iw_rst(iw_rst),
+                .iw_hist_clr(iw_hist_clr),
                 .s_axis_data_tvalid(w_core_data_valid),
                 .s_axis_data_tready(w_core_data_ready),
                 .s_axis_data_tdata(w_core_data),

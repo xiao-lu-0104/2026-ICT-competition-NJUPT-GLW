@@ -6,7 +6,8 @@
 module soc_top_dual64 #(
   parameter         P_INIT_FILE   = "none",    //board builds pass the firmware .mem path (64b lines)
   parameter integer P_FIR_SPC     = 4,         //4 = quad FIR core (64-bit stream words); this top requires 4
-  parameter integer P_CLK_FAST_HZ = 130_000_000 //uart divisor follows the actual fast-domain clock (board: 126 MHz)
+  parameter integer P_CLK_FAST_HZ = 130_000_000, //uart divisor follows the actual fast-domain clock
+  parameter integer P_DATA_DW     = 64          //64/128, CPU and register traffic remain 32-bit
 )(
   input   wire  clk,
   input   wire  clk_fast,
@@ -17,7 +18,22 @@ module soc_top_dual64 #(
 
   output  wire  lockup
 );
-
+  //---- P02: per-domain reset, asynchronous assert / synchronous release ----
+  //reset_n comes from the board button and asserts asynchronously in both
+  //domains; the RELEASE is re-synchronised per clock so recovery/removal are
+  //met and no flop leaves reset in the middle of its clock edge.
+  (* ASYNC_REG = "TRUE" *) reg rst_cpu_s1, rst_cpu_s2;
+  (* ASYNC_REG = "TRUE" *) reg rst_dat_s1, rst_dat_s2;
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin rst_cpu_s1 <= 1'b0; rst_cpu_s2 <= 1'b0; end
+    else begin rst_cpu_s1 <= 1'b1; rst_cpu_s2 <= rst_cpu_s1; end
+  end
+  always @(posedge clk_fast or negedge reset_n) begin
+    if (!reset_n) begin rst_dat_s1 <= 1'b0; rst_dat_s2 <= 1'b0; end
+    else begin rst_dat_s1 <= 1'b1; rst_dat_s2 <= rst_dat_s1; end
+  end
+  wire rst_n_cpu = rst_cpu_s2;
+  wire rst_n_dat = rst_dat_s2;
   //ahb side
   wire [31:0]haddr;
   wire [1:0]htrans;
@@ -105,8 +121,9 @@ module soc_top_dual64 #(
 
   //dma master (64-bit)
   wire [31:0]dm_awaddr, dm_araddr;
-  wire [63:0]dm_wdata, dm_rdata;
-  wire [7:0]dm_awlen, dm_arlen, dm_wstrb;
+  wire [P_DATA_DW-1:0]dm_wdata, dm_rdata;
+  wire [7:0]dm_awlen, dm_arlen;
+  wire [P_DATA_DW/8-1:0]dm_wstrb;
   wire [2:0]dm_awsize, dm_arsize;
   wire [1:0]dm_awburst, dm_arburst, dm_bresp, dm_rresp;
   wire dm_awid, dm_awvalid, dm_awready, dm_wlast, dm_wvalid, dm_wready;
@@ -130,11 +147,18 @@ module soc_top_dual64 #(
   wire uart_irq;
   wire [31:0]irq_bus;
 
-  //interrupts: dma/uart live in the fast domain -> 2ff sync into the cpu domain
+  //P05 block scheduler <-> DMA virtual channel
+  wire        sc_req;
+  wire [31:0] sc_src, sc_dst, sc_len, sc_ctrl;
+  wire        sc_ready, sc_done, sc_err;
+
+  //interrupts: dma/uart live in the fast domain -> 2ff sync into the cpu domain.
+  //dma6 registers its irq in the source domain and uart presents a registered
+  //flag, so the first sync stage never samples a combinational net (CDC-10).
   (* ASYNC_REG = "TRUE" *) reg [5:0] dma_irq_q1, dma_irq_q2;
   (* ASYNC_REG = "TRUE" *) reg       uart_irq_q1, uart_irq_q2;
   always @(posedge clk) begin
-    if (!reset_n) begin
+    if (!rst_n_cpu) begin
       dma_irq_q1 <= 6'h0;  dma_irq_q2 <= 6'h0;
       uart_irq_q1 <= 1'b0; uart_irq_q2 <= 1'b0;
     end else begin
@@ -148,7 +172,7 @@ module soc_top_dual64 #(
 
   m0_wrap m0_wrap_inst0 (
     .clk(clk),
-    .reset_n(reset_n),
+    .reset_n(rst_n_cpu),
     .hrdata(hrdata),
     .hready(hready),
     .hresp(hresp),
@@ -168,7 +192,7 @@ module soc_top_dual64 #(
     .P_IDW(1)
   ) ahb2axi_inst0 (
     .clk(clk),
-    .reset_n(reset_n),
+    .reset_n(rst_n_cpu),
     .haddr(haddr),
     .htrans(htrans),
     .hsize(hsize),
@@ -233,7 +257,7 @@ module soc_top_dual64 #(
     .P_IDW(1)
   ) axi_async_bridge_inst0 (
     .s_clk(clk),
-    .s_rst_n(reset_n),
+    .s_rst_n(rst_n_cpu),
     .s_awvalid(awvalid),
     .s_awready(awready),
     .s_awaddr(awaddr),
@@ -264,7 +288,7 @@ module soc_top_dual64 #(
     .s_rresp(rresp),
     .s_rlast(rlast),
     .m_clk(clk_fast),
-    .m_rst_n(reset_n),
+    .m_rst_n(rst_n_dat),
     .m_awvalid(x_awvalid),
     .m_awready(x_awready),
     .m_awaddr(x_awaddr),
@@ -300,7 +324,7 @@ module soc_top_dual64 #(
     .P_IDW(1)
   ) axi_crossbar_inst0 (
     .clk(clk_fast),
-    .reset_n(reset_n),
+    .reset_n(rst_n_dat),
     .s0_awid(x_awid),
     .s0_awaddr(x_awaddr),
     .s0_awlen(x_awlen),
@@ -491,8 +515,8 @@ module soc_top_dual64 #(
   reg dm_werr_act, dm_werr_b;
   reg dm_rerr_act;
 
-  always @(posedge clk_fast or negedge reset_n) begin
-    if (!reset_n) begin
+  always @(posedge clk_fast or negedge rst_n_dat) begin
+    if (!rst_n_dat) begin
       dm_w_fir_q <= 1'b0; dm_w_sram_q <= 1'b0; dm_w_busy <= 1'b0;
       dm_r_fir_q <= 1'b0; dm_r_sram_q <= 1'b0; dm_r_busy <= 1'b0;
       dm_werr_act <= 1'b0; dm_werr_b <= 1'b0; dm_rerr_act <= 1'b0;
@@ -517,15 +541,17 @@ module soc_top_dual64 #(
 
   //merge b-side wires (DMA)
   wire mb0_awvalid, mb0_awready, mb0_bvalid, mb0_bready, mb0_wvalid, mb0_wready, mb0_wlast, mb0_arvalid, mb0_arready, mb0_rvalid, mb0_rready, mb0_rlast;
-  wire [63:0] mb0_wdata, mb0_rdata;
-  wire [7:0]  mb0_wstrb, mb0_awlen, mb0_arlen;
+  wire [P_DATA_DW-1:0] mb0_wdata, mb0_rdata;
+  wire [7:0] mb0_awlen, mb0_arlen;
+  wire [P_DATA_DW/8-1:0] mb0_wstrb;
   wire [31:0] mb0_awaddr, mb0_araddr;
   wire [2:0]  mb0_awsize, mb0_arsize;
   wire [1:0]  mb0_awburst, mb0_arburst, mb0_bresp, mb0_rresp;
   wire [0:0]  mb0_awid, mb0_bid, mb0_arid, mb0_rid;
   wire mb1_awvalid, mb1_awready, mb1_bvalid, mb1_bready, mb1_wvalid, mb1_wready, mb1_wlast, mb1_arvalid, mb1_arready, mb1_rvalid, mb1_rready, mb1_rlast;
-  wire [63:0] mb1_wdata, mb1_rdata;
-  wire [7:0]  mb1_wstrb, mb1_awlen, mb1_arlen;
+  wire [P_DATA_DW-1:0] mb1_wdata, mb1_rdata;
+  wire [7:0] mb1_awlen, mb1_arlen;
+  wire [P_DATA_DW/8-1:0] mb1_wstrb;
   wire [31:0] mb1_awaddr, mb1_araddr;
   wire [2:0]  mb1_awsize, mb1_arsize;
   wire [1:0]  mb1_awburst, mb1_arburst, mb1_bresp, mb1_rresp;
@@ -588,23 +614,25 @@ module soc_top_dual64 #(
 
   //merge s-side wires (64b to SRAM / FIR)
   wire sm0_awvalid, sm0_awready, sm0_bvalid, sm0_bready, sm0_wvalid, sm0_wready, sm0_wlast, sm0_arvalid, sm0_arready, sm0_rvalid, sm0_rready, sm0_rlast;
-  wire [63:0] sm0_wdata, sm0_rdata;
-  wire [7:0]  sm0_wstrb, sm0_awlen, sm0_arlen;
+  wire [P_DATA_DW-1:0] sm0_wdata, sm0_rdata;
+  wire [7:0] sm0_awlen, sm0_arlen;
+  wire [P_DATA_DW/8-1:0] sm0_wstrb;
   wire [31:0] sm0_awaddr, sm0_araddr;
   wire [2:0]  sm0_awsize, sm0_arsize;
   wire [1:0]  sm0_awburst, sm0_arburst, sm0_bresp, sm0_rresp;
   wire [0:0]  sm0_awid, sm0_bid, sm0_arid, sm0_rid;
   wire sm1_awvalid, sm1_awready, sm1_bvalid, sm1_bready, sm1_wvalid, sm1_wready, sm1_wlast, sm1_arvalid, sm1_arready, sm1_rvalid, sm1_rready, sm1_rlast;
-  wire [63:0] sm1_wdata, sm1_rdata;
-  wire [7:0]  sm1_wstrb, sm1_awlen, sm1_arlen;
+  wire [P_DATA_DW-1:0] sm1_wdata, sm1_rdata;
+  wire [7:0] sm1_awlen, sm1_arlen;
+  wire [P_DATA_DW/8-1:0] sm1_wstrb;
   wire [31:0] sm1_awaddr, sm1_araddr;
   wire [2:0]  sm1_awsize, sm1_arsize;
   wire [1:0]  sm1_awburst, sm1_arburst, sm1_bresp, sm1_rresp;
   wire [0:0]  sm1_awid, sm1_bid, sm1_arid, sm1_rid;
 
-  axi_merge64 #(.P_IDW(1)) axi_merge64_sram (
+  axi_merge64 #(.P_IDW(1), .P_DW(P_DATA_DW)) axi_merge64_sram (
     .clk(clk_fast),
-    .reset_n(reset_n),
+    .reset_n(rst_n_dat),
     .a_awid(m0_awid), .a_awaddr(m0_awaddr), .a_awlen(m0_awlen), .a_awsize(m0_awsize), .a_awburst(m0_awburst),
     .a_awvalid(m0_awvalid), .a_awready(m0_awready),
     .a_wdata(m0_wdata), .a_wstrb(m0_wstrb), .a_wlast(m0_wlast), .a_wvalid(m0_wvalid), .a_wready(m0_wready),
@@ -628,9 +656,9 @@ module soc_top_dual64 #(
     .s_rid(sm0_rid), .s_rdata(sm0_rdata), .s_rresp(sm0_rresp), .s_rlast(sm0_rlast), .s_rvalid(sm0_rvalid), .s_rready(sm0_rready)
   );
 
-  axi_merge64 #(.P_IDW(1)) axi_merge64_fir (
+  axi_merge64 #(.P_IDW(1), .P_DW(P_DATA_DW)) axi_merge64_fir (
     .clk(clk_fast),
-    .reset_n(reset_n),
+    .reset_n(rst_n_dat),
     .a_awid(m1_awid), .a_awaddr(m1_awaddr), .a_awlen(m1_awlen), .a_awsize(m1_awsize), .a_awburst(m1_awburst),
     .a_awvalid(m1_awvalid), .a_awready(m1_awready),
     .a_wdata(m1_wdata), .a_wstrb(m1_wstrb), .a_wlast(m1_wlast), .a_wvalid(m1_wvalid), .a_wready(m1_wready),
@@ -656,12 +684,12 @@ module soc_top_dual64 #(
 
   axi_sram_ctrl #(
     .P_IDW(1),
-    .P_DW(64),
-    .P_SIZE(8192),
+    .P_DW(P_DATA_DW),
+    .P_SIZE(65536/(P_DATA_DW/8)),
     .INIT_FILE(P_INIT_FILE)
   ) axi_sram_ctrl_inst0 (
     .clk(clk_fast),
-    .reset_n(reset_n),
+    .reset_n(rst_n_dat),
     .s_awid(sm0_awid),
     .s_awaddr(sm0_awaddr),
     .s_awlen(sm0_awlen),
@@ -697,14 +725,14 @@ module soc_top_dual64 #(
     .P_IDW(1),
     .P_TAPS(82),
     .P_FIR_SPC(P_FIR_SPC),
-    .P_DW(64),
+    .P_DW(P_DATA_DW),
     .P_INPUT_SAMPLE_RATE_HZ(50_000_000),
     .P_DATA_FRAC_BITS(15),
     .P_COEFF_FRAC_BITS(15),
     .P_OUTPUT_FRAC_BITS(15)
   ) fir_wrap_inst0 (
     .clk(clk_fast),
-    .reset_n(reset_n),
+    .reset_n(rst_n_dat),
     .o_done(fir_done_pulse),
     .s_awid(sm1_awid),
     .s_awaddr(sm1_awaddr),
@@ -734,17 +762,33 @@ module soc_top_dual64 #(
     .s_rresp(sm1_rresp),
     .s_rlast(sm1_rlast),
     .s_rvalid(sm1_rvalid),
-    .s_rready(sm1_rready)
+    .s_rready(sm1_rready),
+    .sc_req(sc_req),
+    .sc_src(sc_src),
+    .sc_dst(sc_dst),
+    .sc_len(sc_len),
+    .sc_ctrl(sc_ctrl),
+    .sc_ready(sc_ready),
+    .sc_done(sc_done),
+    .sc_err(sc_err)
   );
 
   dma6 #(
     .P_IDW(1),
-    .P_MDW(64)
+    .P_MDW(P_DATA_DW)
   ) dma6_inst0 (
     .clk(clk_fast),
-    .reset_n(reset_n),
+    .reset_n(rst_n_dat),
     .ext_trig(fir_done_pulse),
     .irq(dma_irq),
+    .sc_req(sc_req),
+    .sc_src(sc_src),
+    .sc_dst(sc_dst),
+    .sc_len(sc_len),
+    .sc_ctrl(sc_ctrl),
+    .sc_ready(sc_ready),
+    .sc_done(sc_done),
+    .sc_err(sc_err),
     .s_awid(m2_awid),
     .s_awaddr(m2_awaddr),
     .s_awlen(m2_awlen),
@@ -809,7 +853,7 @@ module soc_top_dual64 #(
     .P_IDW(1)
   ) axi2apb_inst0 (
     .clk(clk_fast),
-    .reset_n(reset_n),
+    .reset_n(rst_n_dat),
     .s_awid(m3_awid),
     .s_awaddr(m3_awaddr),
     .s_awlen(m3_awlen),
@@ -855,7 +899,7 @@ module soc_top_dual64 #(
     .P_BAUDRATE(115200)
   ) uart_inst0 (
     .clk(clk_fast),
-    .reset_n(reset_n),
+    .reset_n(rst_n_dat),
     .psel(a_psel),
     .penable(a_penable),
     .pwrite(a_pwrite),

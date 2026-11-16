@@ -1,8 +1,8 @@
 // fir_stream.c - system-level streaming demo: dual-page ping-pong + CONT + long-burst dma
-// schedule follows tb_perf P5: 508 samples per block flow through the FIR; dma moves the
+// schedule follows tb_perf P5: 504 samples per block flow through the FIR; dma moves the
 // next input and the previous output inside the FIR compute shadow, blocks chain back-to-back.
-// 508 keeps every mode clean: 9-bit BLEN field (<=511), 4-sample words (127) and packed
-// sample pairs (254 words) both divide exactly, so no tail padding ever reaches the core.
+// 504 fits the 9-bit BLEN field and makes every block 1008 bytes (16-byte aligned),
+// so both 64-bit and 128-bit DMA paths use full-width beats without tail padding.
 //
 // self-check: the same data is processed twice --
 //   run A: ping-pong overlap (this schedule)
@@ -14,11 +14,12 @@
 #include "fir_stream.h"
 #include "fir_demo.h"
 #include "dma_demo.h"
+#include "../platform_config.h"
 
 void print_str(const char *s);
 
 /* ---- data layout (image ends well below 0x2000) ---- */
-#define IN_SRC    0x00004000u   /* input, 4 x 1016B (PACK pairs) */
+#define IN_SRC    0x00004000u   /* input, four packed blocks */
 #define OUT_DST   0x00006000u   /* run A results */
 #define REF_DST   0x00009000u   /* run B results */
 
@@ -35,8 +36,8 @@ void print_str(const char *s);
 #define CH_OUT1   3u            /* even block output <- page1 */
 
 #define NBLK      4u
-#define BLK_SMP   508u
-#define BLK_BYTES 1016u
+#define BLK_SMP   FW_STREAM_SAMPLES
+#define BLK_BYTES (2u * BLK_SMP)
 
 /* CTRL: START|IEN|BURST16|SINC|DINC|LONG */
 #define DMA_CB    (DMA_CTRL_START | DMA_CTRL_IEN | DMA_CTRL_BURST16 | \
@@ -165,6 +166,7 @@ static void stream_report(uint32_t cyc, uint32_t err, int fail)
 
   p = app_str(p, "STREAM cyc="); p = app_u32(p, cyc);
   p = app_str(p, " perblk="); p = app_u32(p, cyc / NBLK);
+  p = app_str(p, " n="); p = app_u32(p, BLK_SMP);
   *p = '\0';
   print_str(line);
 
@@ -182,7 +184,7 @@ void fir_stream_demo(void)
   uint32_t k, b, fail = 0u, cyc, err, t0;
 
   fir_load_coeffs(fir_demo_coeff_get());
-  FIR_BLEN = BLK_SMP;               /* block length 508, fixed */
+  FIR_BLEN = BLK_SMP;
   FIR_CTRL = FIR_CTRL_PACK;         /* set PACK only (bit0=0): the first dma write must use the PACK layout */
   gen_input();
 
@@ -231,7 +233,7 @@ void fir_stream_demo(void)
     }
     if (fir_wait_done(20000)) fail = 1u;  /* FIR(k) done */
   }
-  dma_go(CH_OUT1);                  /* final out(6) */
+  dma_go(CH_OUT1);                  /* final out(4) */
   if (dma_wait(CH_OUT1)) fail = 1u;
 
   cyc = syst_stop(t0);

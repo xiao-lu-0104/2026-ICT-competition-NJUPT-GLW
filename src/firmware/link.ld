@@ -22,5 +22,8 @@ SECTIONS
     *(COMMON)
   } > RAM
 
+  /* print_str uses 0x2000, followed by fixed-address demo scratch buffers. */
+  ASSERT(. <= 0x2000, "Firmware overlaps the 0x2000 print buffer")
+
   _estack = ORIGIN(RAM) + LENGTH(RAM);
 }

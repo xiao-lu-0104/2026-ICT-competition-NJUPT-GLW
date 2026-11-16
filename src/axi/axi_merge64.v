@@ -11,8 +11,10 @@
 //until its final B/R beat so multi-beat routing stays coherent. Round-robin
 //preference toggles after every completed transaction on each channel.
 
+//P_DW defaults to 64 for existing instantiations; 128 selects four CPU word lanes.
 module axi_merge64 #(
-  parameter integer P_IDW = 1
+  parameter integer P_IDW = 1,
+  parameter integer P_DW = 64
 ) (
   input   wire             clk,
   input   wire             reset_n,
@@ -56,8 +58,8 @@ module axi_merge64 #(
   input   wire [1:0]       b_awburst,
   input   wire             b_awvalid,
   output  wire             b_awready,
-  input   wire [63:0]      b_wdata,
-  input   wire [7:0]       b_wstrb,
+  input   wire [P_DW-1:0]  b_wdata,
+  input   wire [P_DW/8-1:0] b_wstrb,
   input   wire             b_wlast,
   input   wire             b_wvalid,
   output  wire             b_wready,
@@ -73,7 +75,7 @@ module axi_merge64 #(
   input   wire             b_arvalid,
   output  wire             b_arready,
   output  wire [P_IDW-1:0] b_rid,
-  output  wire [63:0]      b_rdata,
+  output  wire [P_DW-1:0]  b_rdata,
   output  wire [1:0]       b_rresp,
   output  wire             b_rlast,
   output  wire             b_rvalid,
@@ -87,8 +89,8 @@ module axi_merge64 #(
   output  wire [1:0]       s_awburst,
   output  wire             s_awvalid,
   input   wire             s_awready,
-  output  wire [63:0]      s_wdata,
-  output  wire [7:0]       s_wstrb,
+  output  wire [P_DW-1:0]  s_wdata,
+  output  wire [P_DW/8-1:0] s_wstrb,
   output  wire             s_wlast,
   output  wire             s_wvalid,
   input   wire             s_wready,
@@ -104,7 +106,7 @@ module axi_merge64 #(
   output  wire             s_arvalid,
   input   wire             s_arready,
   input   wire [P_IDW-1:0] s_rid,
-  input   wire [63:0]      s_rdata,
+  input   wire [P_DW-1:0]  s_rdata,
   input   wire [1:0]       s_rresp,
   input   wire             s_rlast,
   input   wire             s_rvalid,
@@ -112,6 +114,7 @@ module axi_merge64 #(
 );
 
   //---- A-path state ----
+  localparam integer LP_OFF = $clog2(P_DW/8);
   localparam [2:0] AW_IDLE=3'd0, AW_DATA=3'd1, AW_ISSUE=3'd2, AW_B=3'd3, AW_RSP=3'd4;
   localparam [1:0] AR_IDLE=2'd0, AR_ISSUE=2'd1, AR_WAIT=2'd2, AR_RSP=2'd3;
   reg [2:0] aw_st;
@@ -173,16 +176,18 @@ module axi_merge64 #(
 
   //---- B-side outputs (owned passthrough, immediate view) ----
   assign b_awready = s_own_b_now && s_awready;
-  assign b_wready  = s_own_b_now && s_wready;
+  assign b_wready  = s_own_b && s_wready;
   assign b_bid     = s_bid;
   assign b_bresp   = s_bresp;
-  assign b_bvalid  = s_own_b_now && s_bvalid;
+  //Responses belong to an already accepted transaction. Using same-cycle
+  //grants here creates a long AW arbitration -> B -> DMA control path.
+  assign b_bvalid  = s_own_b && s_bvalid;
   assign b_arready = sr_own_b_now && s_arready;
   assign b_rid     = s_rid;
   assign b_rdata   = s_rdata;
   assign b_rresp   = s_rresp;
   assign b_rlast   = s_rlast;
-  assign b_rvalid  = sr_own_b_now && s_rvalid;
+  assign b_rvalid  = sr_own_b && s_rvalid;
 
   //---- S-side mux ----
   //effective A-side signals: live in the hot cycle, cached otherwise
@@ -199,11 +204,15 @@ module axi_merge64 #(
   assign s_awsize  = s_own_b_now ? b_awsize  : 3'b010;
   assign s_awburst = s_own_b_now ? b_awburst : 2'b01;
   assign s_awvalid = s_own_b_now ? (b_awvalid && !b_awdone) : (s_own_a_now && (a_wr_hot || !a_awdone));
-  assign s_wdata   = s_own_b_now ? b_wdata   : (a_awaddr_e[2] ? {a_wdata_e, 32'h0} : {32'h0, a_wdata_e});
-  assign s_wstrb   = s_own_b_now ? b_wstrb   : (a_awaddr_e[2] ? {a_wstrb_e, 4'h0} : {4'h0, a_wstrb_e});
-  assign s_wlast   = s_own_b_now ? b_wlast   : 1'b1;
-  assign s_wvalid  = s_own_b_now ? b_wvalid  : (s_own_a_now && a_awdone && !a_wdone);
-  assign s_bready  = s_own_b_now ? b_bready  : (s_own_a_now && !a_wr_hot && a_awdone && a_wdone);
+  wire [P_DW-1:0] cpu_wdata = {{(P_DW-32){1'b0}}, a_wdata_e} << (32*a_awaddr_e[LP_OFF-1:2]);
+  wire [P_DW/8-1:0] cpu_wstrb = {{(P_DW/8-4){1'b0}}, a_wstrb_e} << (4*a_awaddr_e[LP_OFF-1:2]);
+  //Latch the owner before selecting the wide payload. AW still takes the
+  //immediate arbitration path; payload and responses do not depend on that path.
+  assign s_wdata   = s_own_b ? b_wdata : cpu_wdata;
+  assign s_wstrb   = s_own_b ? b_wstrb : cpu_wstrb;
+  assign s_wlast   = s_own_b ? b_wlast : 1'b1;
+  assign s_wvalid  = s_own_b ? b_wvalid : (s_own_a && a_awdone && !a_wdone);
+  assign s_bready  = s_own_b ? b_bready : (s_own_a && !a_wr_hot && a_awdone && a_wdone);
 
   assign s_arid    = sr_own_b_now ? b_arid    : a_arid_e;
   assign s_araddr  = sr_own_b_now ? b_araddr  : a_araddr_e;
@@ -211,7 +220,7 @@ module axi_merge64 #(
   assign s_arsize  = sr_own_b_now ? b_arsize  : 3'b010;
   assign s_arburst = sr_own_b_now ? b_arburst : 2'b01;
   assign s_arvalid = sr_own_b_now ? (b_arvalid && !b_ardone) : (sr_own_a_now && (a_rd_hot || !a_ardone));
-  assign s_rready  = sr_own_b_now ? b_rready  : (sr_own_a_now && a_ardone);
+  assign s_rready  = sr_own_b ? b_rready : (sr_own_a && a_ardone);
 
   //---- write path ----
   always @(posedge clk or negedge reset_n) begin
@@ -347,7 +356,7 @@ module axi_merge64 #(
         end
         AR_ISSUE: begin
           if (sr_own_a_now && a_ardone && s_rvalid && s_rready) begin
-            a_rdata_r <= a_araddr_r[2] ? s_rdata[63:32] : s_rdata[31:0];
+            a_rdata_r <= s_rdata >> (32*a_araddr_r[LP_OFF-1:2]);
             a_rresp_r2 <= s_rresp;
             ar_st <= AR_RSP;
             rd_busy <= 1'b0;
@@ -358,7 +367,7 @@ module axi_merge64 #(
         end
         AR_WAIT: begin
           if (sr_own_a_now && s_rvalid && s_rready) begin
-            a_rdata_r <= a_araddr_r[2] ? s_rdata[63:32] : s_rdata[31:0];
+            a_rdata_r <= s_rdata >> (32*a_araddr_r[LP_OFF-1:2]);
             a_rresp_r2 <= s_rresp;
             ar_st <= AR_RSP;
             rd_busy <= 1'b0;
