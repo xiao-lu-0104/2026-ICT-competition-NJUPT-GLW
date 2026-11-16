@@ -6,7 +6,8 @@
 module tb_soc_top_dual64 #(
   parameter integer P_FIR_SPC = 4,
   parameter integer P_DATA_DW = 64,
-  parameter integer P_CPU_HZ = 70270270
+  parameter integer P_CPU_HZ = 70270270,
+  parameter integer P_SCHED_EN = 0          //1 = instantiate the P05 block scheduler
 ) ();
 
   reg clk;
@@ -31,7 +32,8 @@ module tb_soc_top_dual64 #(
 
   soc_top_dual64 #(
     .P_FIR_SPC(P_FIR_SPC),
-    .P_DATA_DW(P_DATA_DW)
+    .P_DATA_DW(P_DATA_DW),
+    .P_SCHED_EN(P_SCHED_EN)
   ) soc_top_inst0 (
     .clk(clk),
     .clk_fast(clk_fast),
@@ -98,6 +100,19 @@ module tb_soc_top_dual64 #(
         soc_top_inst0.axi_sram_ctrl_inst0.mem[i][32*j +: 32] = fwimg[(P_DATA_DW/32)*i+j];
     $display("mem[0]=%h (expect 0000004100010000)",
              soc_top_inst0.axi_sram_ctrl_inst0.mem[0]);
+    //Guard against a wrong-width firmware image (e.g. passing fw128.mem here):
+    //the 32-bit reader above needs one 32-bit word per line. A 128-bit image
+    //puts 0x...0400 garbage into the stack-pointer slot and breaks boot.
+    if (soc_top_inst0.axi_sram_ctrl_inst0.mem[0][31:0] !== 32'h0001_0000) begin
+      $display("==== SOC TOP BAD FW IMAGE: mem[0][31:0]=%h (need 00010000 SP)",
+               soc_top_inst0.axi_sram_ctrl_inst0.mem[0][31:0]);
+      $display("     use the 32-bit fw.mem, not fw64.mem/fw128.mem");
+      $finish;
+    end
+    if (!soc_top_inst0.axi_sram_ctrl_inst0.mem[0][32]) begin
+      $display("==== SOC TOP BAD FW IMAGE: reset vector not thumb (bit0=0)");
+      $finish;
+    end
   end
 
   //diagnostics: lockup + periodic progress during the demo wait
@@ -115,7 +130,34 @@ module tb_soc_top_dual64 #(
       ch = soc_top_inst0.hwdata[8*mon_addr[1:0] +: 8];
       if (ch == 8'h0) begin
         repeat (32) @(posedge clk);
-        if (!hello_done) begin
+        //P05 sched image: no regular demos, finish as soon as the scheduler
+        //self-test prints its verdict (keeps the simulation short).
+        if (P_SCHED_EN && (lcol >= 5) &&
+            ({line[0],line[1],line[2],line[3],line[4]} === "SCHED")) begin
+          if ((lcol == 2) && (line[0] === "S") && (line[1] === " ")) begin
+            //core-side truth: was a coefficient bank committed and what does it hold?
+            $display("  [CORE] act_valid=%b bank=%b c0_2=%h c1_2=%h hist0=%h",
+                     soc_top_inst0.fir_wrap_inst0.u_fir.g_core_quad.u_fixed_core.r_active_valid,
+                     soc_top_inst0.fir_wrap_inst0.u_fir.g_core_quad.u_fixed_core.r_active_bank,
+                     soc_top_inst0.fir_wrap_inst0.u_fir.g_core_quad.u_fixed_core.r_coeff_0[2],
+                     soc_top_inst0.fir_wrap_inst0.u_fir.g_core_quad.u_fixed_core.r_coeff_1[2],
+                     soc_top_inst0.fir_wrap_inst0.u_fir.g_core_quad.u_fixed_core.r_hist_0[0]);
+          end
+          if ((lcol >= 10) &&
+              ({line[0],line[1],line[2],line[3],line[4],line[5],line[6],line[7],line[8],line[9]} === "SCHED PASS")) begin
+            $display("");
+            $display("==== SOC TOP ALL PASS ====");
+            $finish;
+          end
+          if ((lcol >= 10) &&
+              ({line[0],line[1],line[2],line[3],line[4],line[5],line[6],line[7],line[8],line[9]} === "SCHED FAIL")) begin
+            $display("");
+            $display("==== SOC TOP FAIL: SCHED ====");
+            $finish;
+          end
+          $display("  [SCHED] %0d bytes", lcol);
+        end
+        else if (!hello_done) begin
           if (soc_top_inst0.axi_sram_ctrl_inst0.mem[8192/(P_DATA_DW/8)][31:0] === 32'h6C6C6548 &&
               soc_top_inst0.axi_sram_ctrl_inst0.mem[8192/(P_DATA_DW/8)][63:32] === 32'h0000006F) begin
             $display("");
@@ -223,8 +265,19 @@ module tb_soc_top_dual64 #(
           demo_done = 1;
         end
         else begin
-          errs = errs + 1;
-          $display("  [FAIL] extra message after demo");
+          //P05: the scheduler self-test firmware prints its own lines after the
+          //demo block; accept them in sched builds instead of failing 'extra'.
+          if (P_SCHED_EN && (lcol >= 5) &&
+              ({line[0],line[1],line[2],line[3],line[4]} === "SCHED")) begin
+            if ((lcol >= 10) &&
+                ({line[0],line[1],line[2],line[3],line[4],line[5],line[6],line[7],line[8],line[9]} === "SCHED PASS"))
+              $display("  [OK] SCHED PASS");
+            else
+              $display("  [SCHED] %0d bytes", lcol);
+          end else begin
+            errs = errs + 1;
+            $display("  [FAIL] extra message after demo");
+          end
         end
         msgs = msgs + 1;
         lcol = 0;
@@ -404,4 +457,10 @@ endmodule
 
 module tb_soc_top_dual128;
   tb_soc_top_dual64 #(.P_DATA_DW(128)) test();
+endmodule
+
+//P05 system case: identical to soc128 but with the block scheduler instantiated.
+//Requires the -SchedTest firmware (firmware_P05/fw.mem) so sched_demo runs at boot.
+module tb_soc_top_dual128_sched;
+  tb_soc_top_dual64 #(.P_DATA_DW(128), .P_SCHED_EN(1)) test();
 endmodule

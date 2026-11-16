@@ -32,11 +32,12 @@ $tests = @(
   @('memory','tb_dma_wide','wide128_stall',@()),
   @('fir','tb_fir_wrap','fir32_wrap',@()), @('fir','tb_fir_pack','fir32_pack',@()),
   @('fir','tb_fir64','fir64',@()), @('fir','tb_fir64_dma','fir64_dma',@()),
-  @('fir','tb_fir128_dma','fir128_dma',@()), @('fir','tb_fir128_sched','fir128_sched',@()),
+  @('fir','tb_fir128_dma','fir128_dma',@()), @('fir','tb_fir128_sched','fir128_sched',@()), @('fir','tb_sched_unit','sched_unit',@()),
   @('fir','tb_fir_wrap_quad','wrap_quad',@()), @('fir','tb_quad_mini','quad_mini',@()),
   @('fir','tb_fir_quad','quad_cont',@()),
   @('system','tb_soc_top_dual64','soc64',@()),
   @('system','tb_soc_top_dual128','soc128',@()),
+  @('system','tb_soc_top_dual128_sched','soc128_sched',@()),
   @('perf','tb_soc_perf','perf128',@()),
   @('perf','tb_soc_perf64','perf64',@()),
   @('perf','tb_soc_perf_corrupt','perf128_corrupt',@())
@@ -45,7 +46,7 @@ $selected = @($tests | Where-Object { (($Suite -eq 'all' -and $_[0] -ne 'perf') 
 if ($selected.Count -eq 0) { throw 'No test cases selected' }
 if ($Suite -eq 'perf' -and !$FirmwareMem) { throw 'Perf tests require a -PerfTest firmware image via -FirmwareMem' }
 $tops = @($selected | ForEach-Object { $_[1] } | Select-Object -Unique)
-$testFiles = @{ tb_dma_wide64='tb_dma_wide'; tb_soc_top_dual128='tb_soc_top_dual64'; tb_soc_perf64='tb_soc_perf'; tb_soc_perf_corrupt='tb_soc_perf'; tb_fir128_sched='tb_fir128_dma' }
+$testFiles = @{ tb_dma_wide64='tb_dma_wide'; tb_soc_top_dual128='tb_soc_top_dual64'; tb_soc_top_dual128_sched='tb_soc_top_dual64'; tb_soc_perf64='tb_soc_perf'; tb_soc_perf_corrupt='tb_soc_perf'; tb_fir128_sched='tb_fir128_dma' }
 $src += $tops | ForEach-Object {
   $testFile = if ($testFiles.ContainsKey($_)) { $testFiles[$_] } else { $_ }
   "src/sim/$testFile.v"

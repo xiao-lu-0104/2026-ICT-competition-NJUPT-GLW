@@ -356,18 +356,34 @@ static void help_line(void)
 #define SD_SRC 0x00004000u
 #define SD_DST 0x00006000u
 #define SD_BLEN 504u
+static int16_t sd_h[82];
 static void sched_demo(void)
 {
   int16_t *src = (int16_t *)SD_SRC;
   int16_t *dst = (int16_t *)SD_DST;
-  unsigned int b, n, e = 0u, t0, cyc;
+  unsigned int b, n, e = 0u, t0, cyc, done, code, bad_n = 0u, bad_v = 0u, bad_b = 0u;
   uint32_t st;
 
   fir_load_coeffs(fir_demo_coeff_get());
+  /* Q15 note: an impulse of 1 is below the output LSB (shift 15) and would
+     legitimately read back as 0. Use tap0=0.5 and impulse=0.5 so y=0.25
+     (0x4000*0x4000>>15 = 0x2000) lands exactly on a representable value. */
+  {
+    uint32_t cc[41];
+    int ii;
+    for (ii = 0; ii < 41; ii++) cc[ii] = 0u;
+    cc[0] = 0x4000u;
+    fir_load_coeffs(cc);
+    for (ii = 0; ii < 41; ii++)
+    {
+      sd_h[ii]      = (int16_t)(uint16_t)cc[ii];
+      sd_h[81 - ii] = (int16_t)(uint16_t)cc[ii];
+    }
+  }
   for (b = 0u; b < 2u; b++)
     for (n = 0u; n < SD_BLEN; n++) src[b * SD_BLEN + n] = 0;
-  src[0] = 1;
-  src[SD_BLEN] = 1;
+  src[0] = (int16_t)0x4000;
+  src[SD_BLEN] = (int16_t)0x4000;
 
   SCH_SRC = SD_SRC;
   SCH_DST = SD_DST;
@@ -378,20 +394,52 @@ static void sched_demo(void)
   syst_run();
   t0 = SYST_CVR;
   SCH_CTRL = SCH_CTRL_START | SCH_CTRL_CONT;
-  do { st = SCH_STATUS; } while (st & SCH_ST_BUSY);
-  cyc = SYST_CVR - t0;
+  n = 0u;
+  do { st = SCH_STATUS; n++; } while ((st & SCH_ST_BUSY) && (n < 200000u));
+  cyc = syst_stop(t0);            /* SYST_CVR counts DOWN: use the helper */
+  done = SCH_DONE;
+  code = (st >> 16) & 0xFFu;
   if (st & SCH_ST_ERR) e++;
   for (b = 0u; b < 2u; b++)
   {
     for (n = 0u; n < SD_BLEN; n++)
     {
-      int16_t exp = (n < 82u) ? (int16_t)1 : (int16_t)0;
-      if (dst[b * SD_BLEN + n] != exp) { e++; break; }
+      int16_t exp = (n < 82u) ? (int16_t)(((int32_t)0x4000 * (int32_t)sd_h[n]) >> 15) : (int16_t)0;
+      if (dst[b * SD_BLEN + n] != exp)
+      {
+        if (e == (unsigned int)((st & SCH_ST_ERR) ? 1 : 0))
+        { bad_b = b; bad_n = n; bad_v = (unsigned int)(uint16_t)dst[b * SD_BLEN + n]; }
+        e++;
+        break;
+      }
     }
   }
-  if (SCH_DONE != 2u) e++;
-  print_kv("SCHED cyc=", cyc);
-  print_kv("SCHED ERR=", e);
+  if (done != 2u) e++;
+  if (e) { print_kv("SCHED bad_blk=", bad_b); print_kv("SCHED bad_n=", bad_n); print_kv("SCHED bad_v=", bad_v); }
+  {
+    /* single short line: every debug char costs ~87 us of simulated UART time */
+    char l2[64];
+    char *q = l2;
+    volatile int16_t *fout = (volatile int16_t *)0x40000800u; /* FIR OUT page0 window */
+    q = ap_str(q, "SCHED c=");  q = ap_u32(q, cyc);
+    q = ap_str(q, " e=");  q = ap_u32(q, e);
+    q = ap_str(q, " bl="); q = ap_u32(q, FIR_BLEN);
+    q = ap_str(q, " fi="); q = ap_u32(q, FIR_P_INW);
+    q = ap_str(q, " fo="); q = ap_u32(q, FIR_P_OUTW);
+    q = ap_str(q, " y0="); q = ap_u32(q, (unsigned int)(uint16_t)dst[0]);
+    q = ap_str(q, " f=");  q = ap_u32(q, (unsigned int)(uint16_t)fout[0]);
+    q = ap_str(q, " c2="); q = ap_u32(q, FIR_COEFF(2));
+    q = ap_str(q, " cv="); q = ap_u32(q, FIR_P_REG(0x10u));
+    q = ap_str(q, " dr="); q = ap_u32(q, FIR_P_REG(0x14u));
+    {
+      volatile int16_t *gin  = (volatile int16_t *)0x40002400u; /* block0 IN page1 */
+      volatile int16_t *gout = (volatile int16_t *)0x40002800u; /* block0 OUT page1 */
+      q = ap_str(q, " g=");  q = ap_u32(q, (unsigned int)(uint16_t)gin[0]);
+      q = ap_str(q, " h2="); q = ap_u32(q, (unsigned int)(uint16_t)gout[2]);
+    }
+    *q = '\0';
+    print_str(l2);
+  }
   print_str(e ? "SCHED FAIL" : "SCHED PASS");
 }
 #endif
@@ -467,9 +515,10 @@ int main(void)
   while (*uart_status & 8u);
   *uart_data = (unsigned int)'\n';
 
+#ifndef FW_SCHED_SELFTEST
   fir_demo();
   fir_stream_demo();
-#ifdef FW_SCHED_SELFTEST
+#else
   sched_demo();
 #endif
 

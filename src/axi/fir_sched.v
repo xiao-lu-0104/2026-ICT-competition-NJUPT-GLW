@@ -17,7 +17,8 @@ module fir_sched #(
 
   //CPU register window (byte address inside the FIR 0x4000_0000 page)
   input  wire        bus_wr,                //write data phase active
-  input  wire [31:0] bus_addr,
+  input  wire [31:0] bus_addr,              //write address (sw_addr)
+  input  wire [31:0] bus_raddr,             //read address (read_addr) -- L013: not sw_addr
   input  wire [31:0] bus_wdata,
   input  wire [3:0]  bus_wstrb,
   output reg  [31:0] bus_rdata,             //read mux value for [11:8]==3
@@ -55,16 +56,21 @@ module fir_sched #(
   reg        busy_w;
   reg        ctrl_start_r;
   reg [31:0] done_blks;
+  reg [31:0] blk_idx;
+  reg [7:0]  err_code;
 
-  wire [3:0] reg_idx = bus_addr[5:2];
+  wire [3:0] reg_idx = bus_addr[5:2];        //write decode
+  wire [3:0] reg_ridx = bus_raddr[5:2];      //read decode
   wire       in_win  = (bus_addr[11:8] == 4'h3);
 
-  //CPU write (single cycle per beat; scheduler window is one 32-bit register)
+  //CPU write (single cycle per beat; scheduler window is one 32-bit register).
+  //Configuration registers are frozen while a run is in progress: a mid-run
+  //change would desynchronise source/destination/stride between blocks.
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
       r_src <= 32'h0; r_dst <= 32'h0; r_stride <= 32'h0;
       r_nblk <= 32'h0; r_blen <= 32'd504; r_cont <= 1'b0; r_ien <= 1'b0;
-    end else if (bus_wr && in_win) begin
+    end else if (bus_wr && in_win && !busy_w) begin
       case (reg_idx)
         R_CTRL: begin
           if (bus_wstrb[0]) r_cont <= bus_wdata[2];
@@ -80,24 +86,13 @@ module fir_sched #(
     end
   end
 
-  //STATUS: [0] busy, [1] done (W1C), [2] err (W1C), [15:8] block idx, [23:16] err code
-  reg [31:0] blk_idx;
-  reg [7:0]  err_code;
-
-  always @(posedge clk or negedge reset_n) begin
-    if (!reset_n) begin
-      done_r <= 1'b0; err_r <= 1'b0;
-    end else if (bus_wr && in_win && reg_idx == R_STATUS) begin
-      if (bus_wstrb[0] && bus_wdata[1]) done_r <= 1'b0;
-      if (bus_wstrb[0] && bus_wdata[2]) begin err_r <= 1'b0; err_code <= 8'd0; end
-    end
-  end
-
-  //---- register read mux (one register per 32-bit slot) ----
+  //---- register read mux (bit positions documented; widths must total 32) ----
+  //CTRL : [9] ien, [2] cont, [0] start (self-clearing)
+  //STATUS: [23:16] err code, [15:8] block index, [2] err(W1C), [1] done(W1C), [0] busy
   always @(*) begin
-    case (reg_idx)
-      R_CTRL:   bus_rdata = {22'b0, r_ien, 6'b0, r_cont, 2'b0, ctrl_start_r};
-      R_STATUS: bus_rdata = {err_code, blk_idx[7:0], 6'b0, err_r, done_r, busy_w};
+    case (reg_ridx)
+      R_CTRL:   bus_rdata = {22'b0, r_ien, 6'b0, r_cont, 1'b0, ctrl_start_r};
+      R_STATUS: bus_rdata = {8'b0, err_code, blk_idx[7:0], 5'b0, err_r, done_r, busy_w};
       R_SRC:    bus_rdata = r_src;
       R_DST:    bus_rdata = r_dst;
       R_STRIDE: bus_rdata = r_stride;
@@ -115,13 +110,26 @@ module fir_sched #(
 
   reg [2:0]  st;
 
-
   wire [31:0] blk_bytes   = r_blen << 1;                 //16-bit samples
   wire [31:0] ld_src_addr = r_src + blk_idx * r_stride;
   wire [31:0] st_dst_addr = r_dst + blk_idx * r_stride;
-  wire [31:0] in_win_addr  = fir_in_page  ? 32'h4000_2400 : 32'h4000_0400;
-  wire [31:0] out_win_addr = fir_out_page ? 32'h4000_2800 : 32'h4000_0800;
+  //page is derived from the block index directly, never from a register that is
+  //updated in the same cycle as the address (the old version could pair the new
+  //dst address with the previous page for one cycle)
+  wire        blk_phase   = blk_idx[0];
+  wire [31:0] in_win_addr  = blk_phase ? 32'h4000_0400 : 32'h4000_2400;
+  wire [31:0] out_win_addr = blk_phase ? 32'h4000_0800 : 32'h4000_2800;
   wire        last_blk     = (blk_idx >= r_nblk - 32'd1);
+  wire [39:0] end_src      = {8'b0, r_src} + {8'b0, r_nblk} * {8'b0, r_stride};
+  wire [39:0] end_dst      = {8'b0, r_dst} + {8'b0, r_nblk} * {8'b0, r_stride};
+  //configuration is valid only if every byte of every block stays in the 64 KB SRAM
+  //and obeys the 16-byte native-beat alignment rule.
+  wire        cfg_bad =
+      (r_blen == 32'd0) || (r_blen > 32'd508) || ((blk_bytes & 32'h0000_000F) != 0) ||
+      (r_nblk == 32'd0) || (r_nblk > 32'd256) ||
+      (r_src[3:0] != 4'd0) || (r_dst[3:0] != 4'd0) || (r_stride[3:0] != 4'd0) ||
+      (r_stride < blk_bytes) ||
+      (end_src > 40'h00_0001_0000) || (end_dst > 40'h00_0001_0000);
 
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
@@ -139,8 +147,16 @@ module fir_sched #(
       fir_start   <= 1'b0;
       fir_blen_wr <= 1'b0;
 
-      //start pulse (bit0, self-clearing when accepted)
-      if (bus_wr && in_win && reg_idx == R_CTRL && bus_wstrb[0] && bus_wdata[0])
+      //STATUS W1C lives in this single driver block: a separate always block
+      //would fight the FSM over done_r/err_r/err_code.
+      if (bus_wr && in_win && (reg_idx == R_STATUS)) begin
+        if (bus_wstrb[0] && bus_wdata[1]) done_r <= 1'b0;
+        if (bus_wstrb[0] && bus_wdata[2]) begin err_r <= 1'b0; err_code <= 8'd0; end
+      end
+
+      //start pulse (bit0) only latched while completely idle
+      if (bus_wr && in_win && (reg_idx == R_CTRL) && bus_wstrb[0] && bus_wdata[0] &&
+          (st == S_IDLE) && !busy_w)
         ctrl_start_r <= 1'b1;
 
       case (st)
@@ -148,9 +164,8 @@ module fir_sched #(
           busy_w <= 1'b0;
           if (ctrl_start_r && !busy_w) begin
             ctrl_start_r <= 1'b0;
-            if ((r_blen == 0) || (r_blen > 508) || (r_nblk == 0) ||
-                ((blk_bytes & 32'hF) != 0)) begin
-              err_code <= 8'h01;                  //bad configuration
+            if (cfg_bad) begin
+              err_code <= 8'h01;                  //bad configuration / out of range
               err_r <= 1'b1;
             end else begin
               st <= S_LD_REQ;
@@ -180,8 +195,7 @@ module fir_sched #(
         S_LD_WAIT: begin
           if (dma_ready) dma_req <= 1'b0;
           if (dma_err) begin
-            err_code <= 8'h10;                    //input copy failed
-            dma_req  <= 1'b0;
+            err_code <= 8'h10;                    //input copy failed            err_r <= 1'b1;            dma_req  <= 1'b0;
             st <= S_IDLE;
           end else if (dma_done) begin
             dma_req <= 1'b0;

@@ -7,7 +7,8 @@ module soc_top_dual64 #(
   parameter         P_INIT_FILE   = "none",    //board builds pass the firmware .mem path (64b lines)
   parameter integer P_FIR_SPC     = 4,         //4 = quad FIR core (64-bit stream words); this top requires 4
   parameter integer P_CLK_FAST_HZ = 130_000_000, //uart divisor follows the actual fast-domain clock
-  parameter integer P_DATA_DW     = 64          //64/128, CPU and register traffic remain 32-bit
+  parameter integer P_DATA_DW     = 64,          //64/128, CPU and register traffic remain 32-bit
+  parameter integer P_SCHED_EN    = 0            //P05 block scheduler (0 = disabled)
 )(
   input   wire  clk,
   input   wire  clk_fast,
@@ -725,6 +726,7 @@ module soc_top_dual64 #(
     .P_IDW(1),
     .P_TAPS(82),
     .P_FIR_SPC(P_FIR_SPC),
+    .P_SCHED_EN(P_SCHED_EN),
     .P_DW(P_DATA_DW),
     .P_INPUT_SAMPLE_RATE_HZ(50_000_000),
     .P_DATA_FRAC_BITS(15),

@@ -41,6 +41,9 @@ $sourceFiles = @(Get-ChildItem $fw -Recurse -File | Where-Object { $_.Extension 
 [ordered]@{
   built_at = (Get-Date).ToString('o'); cpu_hz = $CpuHz; stream_samples = $StreamSamples
   perf_test_only = [bool]$PerfTest; perf_bytes = $PerfBytes; compiler_args = $argsGcc
+  # Trimmed test image: the scheduler self-test build removes the e/w/k demos to
+  # stay below the 0x2000 print buffer. It is NOT the delivered firmware.
+  sched_test_only = [bool]$SchedTest
   sources = @($sourceFiles | ForEach-Object {
     [ordered]@{ path = $_.FullName; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
   })

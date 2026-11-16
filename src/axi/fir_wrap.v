@@ -332,7 +332,7 @@ module fir_wrap #(
       fc_cyc_s <= 32'd0; fc_run_s <= 32'd0; fc_inw_s <= 32'd0;
       fc_outw_s <= 32'd0; fc_iw_s <= 32'd0; fc_ob_s <= 32'd0; fc_blen_s <= 32'd0;
     end else begin
-      if (start_d && !busy_r) begin
+      if ((start_d || sch_start_d) && !busy_r) begin
         fc_cyc <= 32'd0; fc_run <= 32'd0; fc_inw <= 32'd0;
         fc_outw <= 32'd0; fc_iw <= 32'd0; fc_ob <= 32'd0;
       end else if (busy_r) begin
@@ -528,6 +528,7 @@ module fir_wrap #(
         .reset_n(reset_n),
         .bus_wr(sw_active && s_wvalid && !sw_bad && (sw_addr[11:8] == 4'h3)),
         .bus_addr(sw_addr),
+        .bus_raddr(read_addr),
         .bus_wdata(wdat_l),
         .bus_wstrb(wstrb_l),
         .bus_rdata(sc_rdata),

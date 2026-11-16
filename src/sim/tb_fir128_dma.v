@@ -349,6 +349,45 @@ module tb_fir128_dma #(parameter integer P_SCHED_EN = 0);
       end
     end
 
+    //P05 wrapper-level scheduler register test (only in the P_SCHED_EN build):
+    //proves the 0x300 window is written/read through the FIR slave before any
+    //DMA involvement. Also checks the bad-config error path (NBLK=0 -> code 1).
+    if (P_SCHED_EN) begin : p05
+      reg [31:0] v;
+      //lane sanity on ordinary FIR registers
+      a_wr32(FB + 32'h00C, 32'd123);
+      a_rd32(FB + 32'h00C, v);
+      $display("  P05 lane3 BLEN readback=%0d (expect 123)", v);
+      if (v !== 32'd123) begin errs = errs + 1; $display("  [P05 FAIL] lane3 read"); end
+      //unique pattern per scheduler register: proves 0x300 window decode
+      a_wr32(FB + 32'h308, 32'h1111_1111);
+      a_wr32(FB + 32'h30C, 32'h2222_2222);
+      a_wr32(FB + 32'h310, 32'h3333_3333);
+      a_wr32(FB + 32'h314, 32'd44);
+      a_wr32(FB + 32'h318, 32'd55);
+      a_rd32(FB + 32'h308, v); if (v !== 32'h1111_1111) begin errs=errs+1; $display("  [P05 FAIL] rb 308=%h", v); end
+      a_rd32(FB + 32'h30C, v); if (v !== 32'h2222_2222) begin errs=errs+1; $display("  [P05 FAIL] rb 30C=%h", v); end
+      a_rd32(FB + 32'h310, v); if (v !== 32'h3333_3333) begin errs=errs+1; $display("  [P05 FAIL] rb 310=%h", v); end
+      a_rd32(FB + 32'h314, v); if (v !== 32'd44)       begin errs=errs+1; $display("  [P05 FAIL] rb 314=%0d", v); end
+      a_rd32(FB + 32'h318, v); if (v !== 32'd55)       begin errs=errs+1; $display("  [P05 FAIL] rb 318=%0d", v); end
+      $display("  P05 scheduler register window: readback all match");
+      //bad config: NBLK=0 must set err with code 0x01 and never start a transfer
+      a_wr32(FB + 32'h318, 32'd0);
+      a_wr32(FB + 32'h314, 32'd16);
+      a_wr32(FB + 32'h304, 32'h6);
+      a_wr32(FB + 32'h300, 32'h1);
+      i = 0;
+      v = 0;
+      while ((i < 100) && !v[2]) begin
+        a_rd32(FB + 32'h304, v);
+        i = i + 1;
+      end
+      $display("  P05 bad-config STATUS=%h (expect err + code 0x01)", v);
+      if (!v[2] || (((v >> 16) & 32'hFF) !== 32'h01)) begin
+        errs = errs + 1; $display("  [P05 FAIL] bad-config error path");
+      end
+      a_wr32(FB + 32'h304, 32'h6);
+    end
     if (errs == 0) $display("==== FIR128+DMA TB ALL PASS ====");
     else           $display("==== FIR128+DMA TB FAIL, errs=%0d ====", errs);
     $finish;
