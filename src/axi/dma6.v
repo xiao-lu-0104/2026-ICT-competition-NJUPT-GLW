@@ -253,7 +253,13 @@ module dma6 #(
   wire [8:0]w_need = w_need_r;
   wire [LP_LANE_BITS-1:0] lane_step = (e_size == 2) ? 1 : (e_size == 3) ? 2 : 0;
   wire [P_MDW-1:0] normalized_rdata = (P_MDW == 128) ? (m_rdata >> (32*r_lane)) : m_rdata;
-  wire [P_MDW-1:0] queued_wdata = (P_MDW == 128) ? (e_buf[wp] << (32*w_lane)) : e_buf[wp];
+  //P03 timing: the store queue is read through a registered head so the long
+  //path into the destination starts at a flip-flop instead of the LUTRAM write
+  //address. The queue itself keeps its free-running (reset-less) RAM form.
+  reg  [P_MDW-1:0] w_head;
+  reg              w_hvld;
+  wire [5:0]       wp_nx = wp + 6'd1;
+  wire [P_MDW-1:0] w_head_word = (P_MDW == 128) ? (w_head << (32*w_lane)) : w_head;
   wire [LP_BYTES-1:0] beat_strobes = (e_size == 2) ? 16'h000F :
                                     (e_size == 3) ? 16'h00FF : 16'hFFFF;
 
@@ -273,10 +279,11 @@ module dma6 #(
   assign m_awvalid = (wr_st == W_AW) && ({3'b0, lvl} >= w_need);
   //An accepted write burst must finish even if its source read fails. Drain
   //available data, then send zero-strobe beats; report the read error at retirement.
-  assign m_wvalid = (wr_st == W_DAT) && ((lvl != 6'd0) || rd_err_r);
-  assign m_wdata = (lvl != 0) ? queued_wdata : {P_MDW{1'b0}};
-  assign m_wstrb = (lvl == 0) ? {LP_BYTES{1'b0}} :
-                   (P_MDW == 128) ? (beat_strobes << (4*w_lane)) : {LP_BYTES{1'b1}};
+  assign m_wvalid = (wr_st == W_DAT) && (w_hvld || rd_err_r);
+  assign m_wdata = w_hvld ? w_head_word : {P_MDW{1'b0}};
+  assign m_wstrb = w_hvld ?
+                   ((P_MDW == 128) ? (beat_strobes << (4*w_lane)) : {LP_BYTES{1'b1}}) :
+                   {LP_BYTES{1'b0}};
   assign m_wlast = (e_wleft == 9'd1);
   assign m_bready = (wr_st == W_B);
 
@@ -631,6 +638,25 @@ module dma6 #(
   always @(posedge clk) begin
     if (m_rvalid && m_rready && !wr_err_r)
       e_buf[rp[5:0]] <= normalized_rdata;
+  end
+
+  //store queue output register (first-word-fall-through, full 1 beat/cycle
+  //throughput). One extra cycle of latency at an empty-to-non-empty transition.
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) begin
+      w_hvld <= 1'b0;
+      w_head <= {P_MDW{1'b0}};
+    end else if (grant_pulse) begin
+      w_hvld <= 1'b0;
+    end else if (w_hvld) begin
+      if (m_wvalid && m_wready) begin
+        w_head <= e_buf[wp_nx];
+        w_hvld <= (lvl > 6'd1);
+      end
+    end else if (lvl != 6'd0) begin
+      w_head <= e_buf[wp[5:0]];
+      w_hvld <= 1'b1;
+    end
   end
 
   //write pump

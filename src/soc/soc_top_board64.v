@@ -8,7 +8,8 @@
 module soc_top_board64 #(
   parameter P_INIT_FILE = "none",
   parameter integer P_CLK_FAST_HZ = 126_000_000,
-  parameter integer P_DATA_DW = 64
+  parameter integer P_DATA_DW = 64,
+  parameter integer P_SCHED_EN = 0     //P05 block scheduler (0 = delivered default)
 )(
   input   wire clk50,       //M22, 50 MHz oscillator (V1 board; M21 is dead on V1)
   input   wire reset_n,     //H7 push button, active low
@@ -37,6 +38,7 @@ module soc_top_board64 #(
     .P_INIT_FILE  (P_INIT_FILE),
     .P_FIR_SPC    (4),
     .P_DATA_DW    (P_DATA_DW),
+    .P_SCHED_EN   (P_SCHED_EN),
     .P_CLK_FAST_HZ(P_CLK_FAST_HZ)
   ) core_inst0 (
     .clk      (clk),

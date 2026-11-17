@@ -24,6 +24,16 @@ file mkdir $out
 set build_threads 4
 if {[llength $argv] > 4} { set build_threads [lindex $argv 4] }
 if {$build_threads ni {1 2 3 4}} { error "Thread count must be 1..4" }
+# optional 6th argument: 1 = instantiate the P05 block scheduler (test builds only)
+set sched_en 0
+if {[llength $argv] > 5} { set sched_en [lindex $argv 5] }
+if {$sched_en ni {0 1}} { error "sched flag must be 0 or 1" }
+# optional 7th argument: "perf" = synth_design -directive PerformanceOptimized (P03 A/B)
+set synth_dir Default
+if {[llength $argv] > 6 && ([lindex $argv 6] eq "perf")} { set synth_dir PerformanceOptimized }
+set opt_dir Explore
+set extra_fanout 0
+if {[llength $argv] > 7 && ([lindex $argv 7] eq "fan")} { set extra_fanout 1 }
 set_param general.maxThreads $build_threads
 set sources [list \
   src/m0-Kernel/CORTEXM0INTEGRATION.v src/m0-Kernel/cortexm0ds_logic.v \
@@ -35,7 +45,8 @@ foreach source $sources { read_verilog [file join $root $source] }
 read_verilog [glob [file join $root src fir *.v]]
 read_xdc [file join $root constraints soc_top_board64.xdc]
 synth_design -top soc_top_board64 -part xc7a100tfgg676-2 \
-  -generic [list P_INIT_FILE=$init_file P_CLK_FAST_HZ=130000000 P_DATA_DW=$dw]
+  -directive $synth_dir \
+  -generic [list P_INIT_FILE=$init_file P_CLK_FAST_HZ=130000000 P_DATA_DW=$dw P_SCHED_EN=$sched_en]
 set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets -of_objects [get_pins clk50_IBUF_inst/O]]
 set_clock_groups -asynchronous \
   -group [get_clocks -of_objects [get_pins clkgen_inst0/mmcm_inst0/CLKOUT0]] \
@@ -45,9 +56,10 @@ report_utilization -hierarchical -hierarchical_depth 3 -file [file join $out syn
 report_timing_summary -file [file join $out synth_timing.rpt]
 report_timing -max_paths 20 -file [file join $out synth_paths.rpt]
 if {$mode eq "synth"} { puts "WIDE SYNTH DONE: $out"; exit }
-opt_design -directive Explore
+opt_design -directive $opt_dir
 place_design -directive ExtraTimingOpt
 phys_opt_design -directive AggressiveExplore
+if {$extra_fanout} { phys_opt_design -directive AggressiveFanoutOpt }
 write_checkpoint -force [file join $out placed.dcp]
 route_design -directive Explore
 write_checkpoint -force [file join $out routed.dcp]

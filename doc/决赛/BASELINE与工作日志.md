@@ -1,6 +1,6 @@
 # BASELINE 与工作日志
 
-最后更新：2026-11-16。用途：新 AI、新会话和队友从本文件恢复项目状态；**先读本文件，再读 [优化计划勾选表与实施交接](优化计划勾选表与实施交接.md)**。后续工作在本文件末尾追加日志，更新当前基线摘要，历史记录不删除。
+最后更新：2026-11-17。用途：新 AI、新会话和队友从本文件恢复项目状态；**先读本文件，再读 [优化计划勾选表与实施交接](优化计划勾选表与实施交接.md)**。后续工作在本文件末尾追加日志，更新当前基线摘要，历史记录不删除。
 
 
 最新进度入口（2026-11-16 复核）：已上板产物为 `logs/board128_build_P04/soc_board128.bit`，包含 P01/P02/P04，资源 12189 LUT / 7831 FF / 18 RAMB36 / 167 DSP，WNS/WHS +0.044/+0.044 ns；最新板测见 §4.2、L012。下文 §2 与 §5 的 B128-N504 表保留为上一轮基线。P05 仍未验收，当前工作区代码不能直接视为该已上板 bit 的源码快照。下一步与本次审查纠正见 L013。
@@ -480,6 +480,53 @@ P05 bad-config STATUS=00010004 (expect err + code 0x01)
 系统级同一激励下 `soc128_sched`（32 位 fw.mem、P_SCHED_EN=1）最终 **==== SOC TOP ALL PASS ====**；全量回归 memory 9 + fir 10 用例全部通过（新增 `sched_unit`、`fir128_sched` 两个用例）。测试镜像 `logs/firmware_P05`（SchedTest，`sched_test_only=true`，裁剪 e/w/k 演示，不冒充交付固件）；默认 `P_SCHED_EN=0` 交付路径未变。
 
 仍待：实现（板级构建需给 board top 开 P_SCHED_EN=1 的专用变体）+ 上板验收；两页轮换目前仍是搬入→计算→搬出串行，重叠版本另做 A/B。
+
+### L017｜ADC/DAC模块资料实读与接入方案（2026-11-17）
+
+用户提供PCM5102商家资料网页，并把PCM1808说明书/例程和PCM5102手册放入doc/手册。本次直接下载商家页面成功，读取PCM1808模块说明书（RTF封装.doc）、ESP32例程及两颗芯片PDF，并核对板图/手册第16页ADC模式表与第25页DAC三线PLL说明。详细接线、配置和来源见《音频演示采购与截止安排》的2026-11-17核对节。
+
+模块确认范围为所给资料版本。PCM1808图示板要求5V与3.3V同时供电，板图未见晶振，配套ESP32例程提供SCKI/BCK/LRCK。此前“ADC板自带音频时钟”的候选前提需补充外部MCLK。建议12.288MHz 3.3V有源振荡器→ADC SCKI，MD1=MD0=1、FMT=0，ADC主模式48kHz输出3.072MHz BCK与48kHz LRCK，FPGA与DAC共用这组时基。
+
+PCM5102商家说明为PCM5102A模块VIN=5V、3.5mm立体声线路输出，支持三线I2S。建议DAC SCK保持低、FLT/DEMP/FMT=0、XSMT=1，各三焊盘仅桥接所选一侧。商家明确原理图仅供参考并与实物有出入，实际供电/焊桥仍待核实。线路输出接有源音箱，按芯片≥1kΩ负载要求使用。
+
+这是接入设计建议，未生成RTL、固件或新bit，尚无音频联调结果。FPGA最终管脚、实物焊桥、供电取电点及外部时钟物料需后续确认，24日冻结约束继续执行。工具提取材料位于logs/audio_docs_review，源文件哈希见source_manifest.json。
+
+### L018｜P03 时序攻坚与 P05 板级变体失败归档（2026-11-17）
+
+目标与起点基线：P05 板级变体（P_SCHED_EN=1）首次构建在 130 MHz 域 WNS −2.800 ns / TNS −2200.720，脚本拒绝出位流，失败端点全在 `fir_wrap_inst0/g_sched.u_sched` 内；交付基线 `P04` 构建为 WNS +0.044 / WHS +0.044，`native504_patch` 为 +0.000，即本设计的 130 MHz 从来是「刚过线」。本轮目标：先让变体收敛，同时给交付路径留下可复现的时序证据。
+
+改动文件与实际行为：
+- `src/axi/fir_sched.v`：删除 `blk_idx * r_stride` 与 `r_nblk * r_stride` 两处 32×32 组合乘法；块地址改为 `cur_src/cur_dst` 累加（每块完成 `+r_stride`），SRAM 范围改为**每块**判定 `cur + blk_bytes > 64 KB`（新增错误码 `0x02`），配置检查不再依赖乘法。顺带修掉一处被注释吞掉的真实缺陷：`S_LD_WAIT` 里 `err_r<=1` 与 `dma_req<=0` 原本被并进注释行，输入搬运出错时错误态会挂死。
+- `src/axi/dma6.v`：存储侧队列改为带寄存输出的 FWFT（`w_head`/`w_hvld`/`wp_nx`），`m_wdata/m_wstrb/m_wvalid` 全部由寄存器驱动；`grant_pulse` 清空 head。吞吐保持 1 beat/cycle（带宽回归逐位不变），仅在空→非空多 1 拍延迟。
+- `tools/build_board_wide.tcl`：第 7 参 `perf` 选择 `synth_design -directive PerformanceOptimized`，第 8 参 `fan` 在布局后追加 `phys_opt_design -directive AggressiveFanoutOpt`；默认行为不变。
+
+设计决定 / 寄存器和语义变化：调度器错误码新增 `0x02`（块越界）；DMA 写通道有效性与数据改为寄存器输出，等价于标准 AXI 主机行为，不改变任何寄存器映射。
+
+运行命令、RunTag、编译参数：
+- 变体构建：`vivado.bat -mode batch -source tools/build_board_wide.tcl -tclargs 128 bit P05sched logs/firmware_P05/fw128.mem 2 1 [def|perf]`
+- 交付基线构建：同脚本 `-tclargs 128 bit P03base src/firmware/fw.mem 4 0 def`（独立工作目录 `logs/_run_P03base`，`-nojournal -nolog`，避免与并行构建抢 `.Xil`）。
+- 回归：`tools/regress_wide.ps1 -Suite fir|memory|system -RunTag P03fwft`。
+
+验证范围、原始日志、失败/中断及未验证项：
+- 时序演进（130 MHz 域）：带乘法 −2.800 → 去乘法 −0.039 → 换 `PerformanceOptimized` 综合**结果完全相同**（−0.039）→ 加 FWFT 后变体 −0.052。
+- 变体 `P05sched` 最终：WNS −0.052 / TNS −0.555 / 28 失败端点 / WHS +0.036，**无位流**。
+- 交付基线 `P03base` 最终：WNS **+0.002** / TNS 0 / 失败端点 0 / WHS **+0.021** / THS 0 / WPWS 2.716 无失败，位流已生成。
+- 回归 22 例全 PASS：memory 9（sram/sram64/merge64/dma32/dma64/bandwidth64/wide64/wide128/wide128_stall）、fir 10（含 `sched_unit`、`fir128_sched`）、system 3（`soc64`/`soc128`/`soc128_sched`，STREAM cyc=3926 perblk=981）。带宽数值与改动前逐位一致（DW64 2081 cyc、DW128 1041 cyc，eff 98%）。
+- 未验证：`P03base` 位流**未上板**，不能替换当前基线。
+- 操作教训：system 套件不可传调度器自检固件，`soc64/soc128` 的 RTL 是 `P_SCHED_EN=0`，会因缺 `SCHED` 行报 FAIL（本轮已踩并纠正）。
+
+板上原始串口 / 测量窗口 / CPU与数据域实际频率：本轮无上板记录；沿用 L012/§4.2。时钟 `clkout0`=70.270 MHz、`clkout1`=130.000 MHz 未变。
+
+资源、setup/hold、DRC/CDC 与功耗证据：失败主因是布线而非逻辑：最差路径 7.573 ns 中**路由占 6.144 ns**（逻辑 1.429 ns / 10 级），跨约 30 个 slice；`coeff_stage` 地址网扇出 274，单根 1.346 ns；`rd_is_b_reg_1` 扇出 48，0.819 ns；West 方向拥塞 98.5%（FIR 167 个 DSP 集中）。已排除工具手段：综合策略无效、`phys_opt` 第二遍因布局后 WNS≥0 被工具 `32-383` 直接跳过。CDC 维持两域结论：`clkout0`/`clkout1` 唯一跨界点是 `axi_async_bridge` 五通道异步 FIFO（格雷指针 + 两级 `ASYNC_REG`），FIFO 数据 RAM 直通路径工具无法自证，按指针协议与写入稳定期论证；`set_clock_groups -asynchronous` 使领域内 crossing 呈 `User Ignored`，不据此宣称「CDC clean」。
+
+固件/bit/DCP 路径及 SHA-256：
+- `logs/board128_build_P03base/soc_board128.bit`（未上板），SHA-256 `8F6A65F7FD282BB5B239BAC4D7530AD8FDD32A6ED2AEAFA41D71983B1F56D600`。
+- `logs/board128_build_P05sched/` 只有 `routed.dcp`/`impl.dcp` 与报告，**无位流**。
+- 既有基线构建 `logs/board128_build_P04`、`board128_build_native504_patch` 未被覆盖。
+
+对比结果、能否替换当前基线、回退路径：`P03base`（+0.002）比在用的 `P04`（+0.044）余量更小，**不建议替换**，继续用当前上板位流。FWFT 改动功能已验证、时序中性（变体 −0.039→−0.052 属不同布线的量级内差异），保留；若后续要恢复旧结构，回退点为 `dma6.v` 的 `queued_wdata = e_buf[wp]` 组合读出版本。
+
+下一步；计划表哪些项可以勾选：本轮**不勾选 P03**（布线后无失败已达成，但内部目标 WNS≥0.1 未达，且余量较上一版下降），P05 保持 🔄 并补记板级变体失败。后续若要真正拿裕量，方向是降低 `fir_wrap` 读/写通路的高扇出与跨模块跨度（读解码地址流水、`coeff_stage`/`in_even`/`in_odd` 阵列拆分或多级 mux），或换更宽松的时序收敛策略；这些属于新变更，需单独构建验证。
 
 ### 后续日志模板（复制后追加，勿改历史）
 

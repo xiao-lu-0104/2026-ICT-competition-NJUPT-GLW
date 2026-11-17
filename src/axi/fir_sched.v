@@ -111,8 +111,6 @@ module fir_sched #(
   reg [2:0]  st;
 
   wire [31:0] blk_bytes   = r_blen << 1;                 //16-bit samples
-  wire [31:0] ld_src_addr = r_src + blk_idx * r_stride;
-  wire [31:0] st_dst_addr = r_dst + blk_idx * r_stride;
   //page is derived from the block index directly, never from a register that is
   //updated in the same cycle as the address (the old version could pair the new
   //dst address with the previous page for one cycle)
@@ -120,16 +118,20 @@ module fir_sched #(
   wire [31:0] in_win_addr  = blk_phase ? 32'h4000_0400 : 32'h4000_2400;
   wire [31:0] out_win_addr = blk_phase ? 32'h4000_0800 : 32'h4000_2800;
   wire        last_blk     = (blk_idx >= r_nblk - 32'd1);
-  wire [39:0] end_src      = {8'b0, r_src} + {8'b0, r_nblk} * {8'b0, r_stride};
-  wire [39:0] end_dst      = {8'b0, r_dst} + {8'b0, r_nblk} * {8'b0, r_stride};
-  //configuration is valid only if every byte of every block stays in the 64 KB SRAM
-  //and obeys the 16-byte native-beat alignment rule.
+  //P03: no multipliers in this path. Block addresses are accumulated in
+  //cur_src/cur_dst (+stride per block) and range is checked per block.
+  reg  [31:0] cur_src, cur_dst;
+  wire [32:0] ld_end  = {1'b0, cur_src} + {1'b0, blk_bytes};
+  wire [32:0] st_end  = {1'b0, cur_dst} + {1'b0, blk_bytes};
+  wire        ld_oor  = (ld_end > 33'h0_0001_0000);
+  wire        st_oor  = (st_end > 33'h0_0001_0000);
+  //configuration is valid only if it obeys the native-beat alignment and
+  //block-size rules; the SRAM range is checked per block below.
   wire        cfg_bad =
       (r_blen == 32'd0) || (r_blen > 32'd508) || ((blk_bytes & 32'h0000_000F) != 0) ||
       (r_nblk == 32'd0) || (r_nblk > 32'd256) ||
       (r_src[3:0] != 4'd0) || (r_dst[3:0] != 4'd0) || (r_stride[3:0] != 4'd0) ||
-      (r_stride < blk_bytes) ||
-      (end_src > 40'h00_0001_0000) || (end_dst > 40'h00_0001_0000);
+      (r_stride < blk_bytes) || (ld_oor) || (st_oor);
 
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
@@ -143,6 +145,7 @@ module fir_sched #(
       fir_cont <= 1'b0; fir_in_page <= 1'b0; fir_out_page <= 1'b0;
       dma_req <= 1'b0; dma_src <= 32'h0; dma_dst <= 32'h0;
       dma_len <= 32'h0; dma_ctrl <= 32'h0;
+      cur_src <= 32'h0; cur_dst <= 32'h0;
     end else begin
       fir_start   <= 1'b0;
       fir_blen_wr <= 1'b0;
@@ -174,28 +177,38 @@ module fir_sched #(
               done_r <= 1'b0;
               err_code <= 8'd0;
               busy_w <= 1'b1;
+              cur_src <= r_src;
+              cur_dst <= r_dst;
             end
           end
         end
 
         S_LD_REQ: begin
-          fir_blen    <= r_blen[8:0];
-          fir_blen_wr <= 1'b1;
-          fir_in_page  <= ~blk_idx[0];
-          fir_out_page <= ~blk_idx[0];
-          dma_src  <= ld_src_addr;
-          dma_dst  <= in_win_addr;
-          dma_len  <= blk_bytes;
-          //start|inten|burst16|long|inc|inc ; channel 6 virtual
-          dma_ctrl <= 32'h0000_007B;
-          dma_req  <= 1'b1;
-          st <= S_LD_WAIT;
+          if (ld_oor) begin
+            err_code <= 8'h02;                    //block outside the 64 KB SRAM
+            err_r    <= 1'b1;
+            st <= S_IDLE;
+          end else begin
+            fir_blen    <= r_blen[8:0];
+            fir_blen_wr <= 1'b1;
+            fir_in_page  <= ~blk_idx[0];
+            fir_out_page <= ~blk_idx[0];
+            dma_src  <= cur_src;
+            dma_dst  <= in_win_addr;
+            dma_len  <= blk_bytes;
+            //start|inten|burst16|long|inc|inc ; channel 6 virtual
+            dma_ctrl <= 32'h0000_007B;
+            dma_req  <= 1'b1;
+            st <= S_LD_WAIT;
+          end
         end
 
         S_LD_WAIT: begin
           if (dma_ready) dma_req <= 1'b0;
           if (dma_err) begin
-            err_code <= 8'h10;                    //input copy failed            err_r <= 1'b1;            dma_req  <= 1'b0;
+            err_code <= 8'h10;                    //input copy failed
+            err_r    <= 1'b1;
+            dma_req  <= 1'b0;
             st <= S_IDLE;
           end else if (dma_done) begin
             dma_req <= 1'b0;
@@ -217,12 +230,18 @@ module fir_sched #(
         end
 
         S_ST_REQ: begin
-          dma_src  <= out_win_addr;
-          dma_dst  <= st_dst_addr;
-          dma_len  <= blk_bytes;
-          dma_ctrl <= 32'h0000_007B;
-          dma_req  <= 1'b1;
-          st <= S_ST_WAIT;
+          if (st_oor) begin
+            err_code <= 8'h02;                    //block outside the 64 KB SRAM
+            err_r    <= 1'b1;
+            st <= S_IDLE;
+          end else begin
+            dma_src  <= out_win_addr;
+            dma_dst  <= cur_dst;
+            dma_len  <= blk_bytes;
+            dma_ctrl <= 32'h0000_007B;
+            dma_req  <= 1'b1;
+            st <= S_ST_WAIT;
+          end
         end
 
         S_ST_WAIT: begin
@@ -240,6 +259,8 @@ module fir_sched #(
               st <= S_IDLE;
             end else begin
               blk_idx <= blk_idx + 32'd1;
+              cur_src <= cur_src + r_stride;
+              cur_dst <= cur_dst + r_stride;
               st <= S_LD_REQ;
             end
           end
