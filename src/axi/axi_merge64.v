@@ -193,8 +193,6 @@ module axi_merge64 #(
   //effective A-side signals: live in the hot cycle, cached otherwise
   wire [P_IDW-1:0] a_awid_e   = a_wr_hot ? a_awid   : a_awid_r;
   wire [31:0]      a_awaddr_e = a_wr_hot ? a_awaddr : a_awaddr_r;
-  wire [31:0]      a_wdata_e  = a_wr_hot ? a_wdata  : a_wdata_r;
-  wire [3:0]       a_wstrb_e  = a_wr_hot ? a_wstrb  : a_wstrb_r;
   wire [P_IDW-1:0] a_arid_e   = a_rd_hot ? a_arid   : a_arid_r;
   wire [31:0]      a_araddr_e = a_rd_hot ? a_araddr : a_araddr_r;
 
@@ -204,8 +202,10 @@ module axi_merge64 #(
   assign s_awsize  = s_own_b_now ? b_awsize  : 3'b010;
   assign s_awburst = s_own_b_now ? b_awburst : 2'b01;
   assign s_awvalid = s_own_b_now ? (b_awvalid && !b_awdone) : (s_own_a_now && (a_wr_hot || !a_awdone));
-  wire [P_DW-1:0] cpu_wdata = {{(P_DW-32){1'b0}}, a_wdata_e} << (32*a_awaddr_e[LP_OFF-1:2]);
-  wire [P_DW/8-1:0] cpu_wstrb = {{(P_DW/8-4){1'b0}}, a_wstrb_e} << (4*a_awaddr_e[LP_OFF-1:2]);
+  //A's W beat is valid only after ownership and AW have been registered.
+  //Its cached address/data are already available, including hot AW/W capture.
+  wire [P_DW-1:0] cpu_wdata = {{(P_DW-32){1'b0}}, a_wdata_r} << (32*a_awaddr_r[LP_OFF-1:2]);
+  wire [P_DW/8-1:0] cpu_wstrb = {{(P_DW/8-4){1'b0}}, a_wstrb_r} << (4*a_awaddr_r[LP_OFF-1:2]);
   //Latch the owner before selecting the wide payload. AW still takes the
   //immediate arbitration path; payload and responses do not depend on that path.
   assign s_wdata   = s_own_b ? b_wdata : cpu_wdata;

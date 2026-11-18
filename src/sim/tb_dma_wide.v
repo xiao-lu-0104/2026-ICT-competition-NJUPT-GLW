@@ -621,6 +621,9 @@ module tb_dma_wide #(parameter integer P_DW = 128);
     axi_wr(C0 + 32'hC, CTRL_RUN);
     wait_done_ok(0, 400);
     chk_copy64(32'h0000_0400, 32'h0000_0800, 64);
+    axi_rd(DB + 32'h4, stv);
+    if (stv !== 32'h0000_0100)
+      $fatal(1, "GSTATUS channel0 DONE must be bit8, got %h", stv);
 
     $display("[TEST3] long single burst: 0x4000->0x5000, 2048B (256 beats)");
     axi_wr(C0 + 32'h0, 32'h0000_4000);

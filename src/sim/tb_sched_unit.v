@@ -8,7 +8,7 @@ module tb_sched_unit;
   localparam [31:0] FB  = 32'h4000_0000;
   localparam integer BLEN  = 504;
   localparam integer BEATS = BLEN / 8;   //63 native 16B beats per block
-  localparam integer NB    = 2;
+  localparam integer NB    = 4;
 
   reg clk, reset_n;
   integer errs, i, b, n, k;
@@ -140,15 +140,23 @@ module tb_sched_unit;
   //---------- DMA-style burst tasks (B port) ----------
   task b_write_block;                    //write BLEN samples: impulse at 0, zeros elsewhere
     input [31:0] base;
+    reg [15:0] first_sample;
     begin
+      first_sample = 16'h1000 * ((sc_src - 32'h2000) / (BLEN*2) + 1);
       @(negedge clk);
       b_awvalid = 1; b_awaddr = base; b_awid = 0; b_awlen = BEATS - 1; b_awsize = 3'b100; b_awburst = 2'b01;
       b_wvalid = 0;
       while (!(b_awvalid && b_awready)) @(posedge clk);
       @(negedge clk); b_awvalid = 0;
       for (k = 0; k < BEATS; k = k + 1) begin
+        if (k % 5 == 0) begin b_wvalid = 0; repeat (2) @(negedge clk); end
         b_wvalid = 1;
-        b_wdata = (k == 0) ? {112'd0, 16'h4000} : 128'd0;
+        b_wdata = 0;
+        if (k == 0) b_wdata[15:0] = first_sample;
+        //Put a second impulse at the end of block 0. Its symmetric tap81
+        //must appear at sample80 of block 1 when CONT preserves history.
+        if ((sc_src == 32'h0000_2000) && (k == BEATS - 1))
+          b_wdata[127:112] = 16'h4000;
         b_wstrb = 16'hFFFF; b_wlast = (k == BEATS - 1);
         while (!(b_wvalid && b_wready)) @(posedge clk);
         @(negedge clk);
@@ -167,10 +175,13 @@ module tb_sched_unit;
     begin
       @(negedge clk);
       b_arvalid = 1; b_araddr = base; b_arid = 0; b_arlen = BEATS - 1; b_arsize = 3'b100; b_arburst = 2'b01;
-      b_rready = 1;
+      b_rready = 0;
       while (!(b_arvalid && b_arready)) @(posedge clk);
       @(negedge clk); b_arvalid = 0;
       for (k = 0; k < BEATS; k = k + 1) begin
+        @(negedge clk); b_rready = 0;
+        if (k % 3 == 0) repeat (2) @(negedge clk);
+        b_rready = 1;
         @(posedge clk);
         while (!(b_rvalid && b_rready)) @(posedge clk);
         for (s = 0; s < 8; s = s + 1)
@@ -206,6 +217,10 @@ module tb_sched_unit;
       end
     end
   end
+
+  integer overlap_cycles = 0;
+  always @(posedge clk)
+    if (reset_n && emu_busy && dut.f_state == 3'd3) overlap_cycles <= overlap_cycles + 1;
 
   //---------- probes ----------
   integer dones, feedcnt, outnz, outc;
@@ -296,7 +311,8 @@ module tb_sched_unit;
 
     for (b = 0; b < NB; b = b + 1) begin
       for (n = 0; n < BLEN; n = n + 1) begin
-        exp16 = ((n == 0) || (n == 81)) ? 16'h2000 : 16'h0000;
+        exp16 = ((n == 0) || (n == 81)) ? 16'h0800 * (b + 1) : 16'h0000;
+        if ((b == 0 && n == BLEN-1) || (b == 1 && n == 80)) exp16 = 16'h2000;
         if (mem_dst[b*BLEN + n] !== exp16) begin
           if (errs < 6) $display("  [MISMATCH] blk%0d n=%0d got=%0d exp=%0d", b, n, mem_dst[b*BLEN+n], exp16);
           errs = errs + 1;
@@ -304,6 +320,8 @@ module tb_sched_unit;
       end
     end
 
+    if (overlap_cycles == 0) $fatal(1, "No DMA/FIR compute overlap observed");
+    $display("  overlapped compute cycles=%0d", overlap_cycles);
     if (errs == 0) $display("==== SCHED UNIT ALL PASS ====");
     else           $display("==== SCHED UNIT FAIL errs=%0d ====", errs);
     $finish;

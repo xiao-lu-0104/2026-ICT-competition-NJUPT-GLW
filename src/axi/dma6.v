@@ -308,7 +308,7 @@ module dma6 #(
       if (sr_addr[11:8] == 4'h0) begin
         case (sr_addr[4:0])
           5'h00: rd_mux = VER;
-          5'h04: rd_mux = {10'b0, st_err, 2'b0, st_done, 2'b0, st_busy};
+          5'h04: rd_mux = {10'b0, st_err[5:0], 2'b0, st_done[5:0], 2'b0, st_busy[5:0]};
           default: rd_mux = 32'h0;
         endcase
       end else if (sr_addr[11:8] == 4'h2) begin

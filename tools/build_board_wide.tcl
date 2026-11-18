@@ -20,6 +20,22 @@ if {[llength $argv] > 3} {
   set init_file [file normalize [file join $root [lindex $argv 3]]]
 }
 if {![file exists $init_file]} { error "Missing firmware image: $init_file" }
+set init_fd [open $init_file r]
+set init_rows 0
+while {[gets $init_fd init_line] >= 0} {
+  set init_line [string trim $init_line]
+  if {$init_line eq ""} { continue }
+  if {![regexp {^[0-9A-Fa-f]+$} $init_line] ||
+      [string length $init_line] != $dw / 4} {
+    close $init_fd
+    error "Board firmware requires $dw-bit rows; use fw${dw}.mem from the firmware build"
+  }
+  incr init_rows
+}
+close $init_fd
+if {$init_rows == 0 || $init_rows > 65536 / ($dw / 8)} {
+  error "Firmware image is empty or exceeds the SRAM"
+}
 file mkdir $out
 set build_threads 4
 if {[llength $argv] > 4} { set build_threads [lindex $argv 4] }
@@ -51,6 +67,7 @@ set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets -of_objects [get_pins clk50_I
 set_clock_groups -asynchronous \
   -group [get_clocks -of_objects [get_pins clkgen_inst0/mmcm_inst0/CLKOUT0]] \
   -group [get_clocks -of_objects [get_pins clkgen_inst0/mmcm_inst0/CLKOUT1]]
+source [file join $root constraints axi_fifo_gray.tcl]
 write_checkpoint -force [file join $out synth.dcp]
 report_utilization -hierarchical -hierarchical_depth 3 -file [file join $out synth_util.rpt]
 report_timing_summary -file [file join $out synth_timing.rpt]
@@ -69,6 +86,9 @@ report_timing_summary -file [file join $out impl_timing.rpt]
 report_timing -max_paths 20 -file [file join $out worst_setup.rpt]
 report_utilization -hierarchical -hierarchical_depth 3 -file [file join $out impl_util.rpt]
 report_cdc -file [file join $out cdc.rpt]
+report_bus_skew -file [file join $out gray_bus_skew.rpt]
+source [file join $root tools check_gray_report.tcl]
+check_gray_report [file join $out gray_bus_skew.rpt]
 if {$mode eq "bit"} {
   set setup_paths [get_timing_paths -delay_type max -max_paths 1]
   set hold_paths [get_timing_paths -delay_type min -max_paths 1]

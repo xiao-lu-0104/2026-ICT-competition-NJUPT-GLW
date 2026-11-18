@@ -62,6 +62,8 @@ module fir_sched #(
   wire [3:0] reg_idx = bus_addr[5:2];        //write decode
   wire [3:0] reg_ridx = bus_raddr[5:2];      //read decode
   wire       in_win  = (bus_addr[11:8] == 4'h3);
+  wire [31:0] write_mask = {{8{bus_wstrb[3]}}, {8{bus_wstrb[2]}},
+                            {8{bus_wstrb[1]}}, {8{bus_wstrb[0]}}};
 
   //CPU write (single cycle per beat; scheduler window is one 32-bit register).
   //Configuration registers are frozen while a run is in progress: a mid-run
@@ -70,17 +72,17 @@ module fir_sched #(
     if (!reset_n) begin
       r_src <= 32'h0; r_dst <= 32'h0; r_stride <= 32'h0;
       r_nblk <= 32'h0; r_blen <= 32'd504; r_cont <= 1'b0; r_ien <= 1'b0;
-    end else if (bus_wr && in_win && !busy_w) begin
+    end else if (bus_wr && in_win && !busy_w && !ctrl_start_r) begin
       case (reg_idx)
         R_CTRL: begin
           if (bus_wstrb[0]) r_cont <= bus_wdata[2];
           if (bus_wstrb[1]) r_ien  <= bus_wdata[9];
         end
-        R_SRC:    if (bus_wstrb[0]) r_src    <= bus_wdata;
-        R_DST:    if (bus_wstrb[0]) r_dst    <= bus_wdata;
-        R_STRIDE: if (bus_wstrb[0]) r_stride <= bus_wdata;
-        R_BLEN:   if (bus_wstrb[0]) r_blen   <= bus_wdata;
-        R_NBLK:   if (bus_wstrb[0]) r_nblk   <= bus_wdata;
+        R_SRC:    r_src    <= (r_src & ~write_mask) | (bus_wdata & write_mask);
+        R_DST:    r_dst    <= (r_dst & ~write_mask) | (bus_wdata & write_mask);
+        R_STRIDE: r_stride <= (r_stride & ~write_mask) | (bus_wdata & write_mask);
+        R_BLEN:   r_blen   <= (r_blen & ~write_mask) | (bus_wdata & write_mask);
+        R_NBLK:   r_nblk   <= (r_nblk & ~write_mask) | (bus_wdata & write_mask);
         default: ;
       endcase
     end
@@ -103,175 +105,156 @@ module fir_sched #(
     endcase
   end
 
-  //---- scheduler FSM ----
-  localparam [2:0] S_IDLE=3'd0, S_LD_REQ=3'd1, S_LD_WAIT=3'd2,
-                   S_FIR_REQ=3'd3, S_FIR_WAIT=3'd4,
-                   S_ST_REQ=3'd5, S_ST_WAIT=3'd6;
-
-  reg [2:0]  st;
-
-  wire [31:0] blk_bytes   = r_blen << 1;                 //16-bit samples
-  //page is derived from the block index directly, never from a register that is
-  //updated in the same cycle as the address (the old version could pair the new
-  //dst address with the previous page for one cycle)
-  wire        blk_phase   = blk_idx[0];
-  wire [31:0] in_win_addr  = blk_phase ? 32'h4000_0400 : 32'h4000_2400;
-  wire [31:0] out_win_addr = blk_phase ? 32'h4000_0800 : 32'h4000_2800;
-  wire        last_blk     = (blk_idx >= r_nblk - 32'd1);
-  //P03: no multipliers in this path. Block addresses are accumulated in
-  //cur_src/cur_dst (+stride per block) and range is checked per block.
-  reg  [31:0] cur_src, cur_dst;
-  wire [32:0] ld_end  = {1'b0, cur_src} + {1'b0, blk_bytes};
-  wire [32:0] st_end  = {1'b0, cur_dst} + {1'b0, blk_bytes};
-  wire        ld_oor  = (ld_end > 33'h0_0001_0000);
-  wire        st_oor  = (st_end > 33'h0_0001_0000);
+  //One DMA task and one FIR block may be active independently. Pages are
+  //reserved until their consumer completes, including a backpressured store.
+  localparam [1:0] D_IDLE=0, D_ACCEPT=1, D_WAIT=2;
+  reg [1:0] dma_state;
+  reg dma_store, dma_page;
+  reg core_active, core_page;
+  reg [1:0] input_ready, output_ready, output_reserved;
+  reg [31:0] load_idx, compute_idx;
+  reg [32:0] load_src, load_dst, store_dst;
+  reg range_pending;
+  reg [7:0] abort_code;
+  wire [31:0] blk_bytes = r_blen << 1;
+  wire load_page = ~load_idx[0];
+  wire compute_page = ~compute_idx[0];
+  wire store_page = ~done_blks[0];
+  //Earlier stores must become visible before a prefetch that aliases them.
+  //Bounding the pending output interval also conservatively covers stride gaps.
+  wire load_hazard = (load_idx != done_blks) && (load_src < load_dst) &&
+                     (load_src + {1'b0, blk_bytes} > store_dst);
+  wire load_bad = (load_src + {1'b0, blk_bytes} > 33'h10000) ||
+                  (load_dst + {1'b0, blk_bytes} > 33'h10000);
   //configuration is valid only if it obeys the native-beat alignment and
   //block-size rules; the SRAM range is checked per block below.
   wire        cfg_bad =
       (r_blen == 32'd0) || (r_blen > 32'd508) || ((blk_bytes & 32'h0000_000F) != 0) ||
       (r_nblk == 32'd0) || (r_nblk > 32'd256) ||
       (r_src[3:0] != 4'd0) || (r_dst[3:0] != 4'd0) || (r_stride[3:0] != 4'd0) ||
-      (r_stride < blk_bytes) || (ld_oor) || (st_oor);
+      (r_stride < blk_bytes) || (r_src[31:16] != 0) || (r_dst[31:16] != 0);
 
   always @(posedge clk or negedge reset_n) begin
     if (!reset_n) begin
-      st <= S_IDLE;
-      blk_idx <= 32'd0;
-      done_blks <= 32'd0;
-      busy_w <= 1'b0;
-      ctrl_start_r <= 1'b0;
-      err_code <= 8'd0;
-      fir_start <= 1'b0; fir_blen <= 9'd0; fir_blen_wr <= 1'b0;
-      fir_cont <= 1'b0; fir_in_page <= 1'b0; fir_out_page <= 1'b0;
-      dma_req <= 1'b0; dma_src <= 32'h0; dma_dst <= 32'h0;
-      dma_len <= 32'h0; dma_ctrl <= 32'h0;
-      cur_src <= 32'h0; cur_dst <= 32'h0;
+      dma_state <= D_IDLE;
+      dma_store <= 0; dma_page <= 0;
+      core_active <= 0; core_page <= 0;
+      input_ready <= 0; output_ready <= 0; output_reserved <= 0;
+      load_idx <= 0; compute_idx <= 0;
+      load_src <= 0; load_dst <= 0; store_dst <= 0;
+      range_pending <= 0; abort_code <= 0;
+      blk_idx <= 0; done_blks <= 0;
+      busy_w <= 0; ctrl_start_r <= 0;
+      done_r <= 0; err_r <= 0; err_code <= 0;
+      fir_start <= 0; fir_blen <= 0; fir_blen_wr <= 0;
+      fir_cont <= 0; fir_in_page <= 0; fir_out_page <= 0;
+      dma_req <= 0; dma_src <= 0; dma_dst <= 0;
+      dma_len <= 0; dma_ctrl <= 0;
     end else begin
-      fir_start   <= 1'b0;
-      fir_blen_wr <= 1'b0;
-
-      //STATUS W1C lives in this single driver block: a separate always block
-      //would fight the FSM over done_r/err_r/err_code.
-      if (bus_wr && in_win && (reg_idx == R_STATUS)) begin
-        if (bus_wstrb[0] && bus_wdata[1]) done_r <= 1'b0;
-        if (bus_wstrb[0] && bus_wdata[2]) begin err_r <= 1'b0; err_code <= 8'd0; end
+      fir_start <= 0;
+      fir_blen_wr <= 0;
+      if (bus_wr && in_win && reg_idx == R_STATUS) begin
+        if (bus_wstrb[0] && bus_wdata[1]) done_r <= 0;
+        if (bus_wstrb[0] && bus_wdata[2]) begin err_r <= 0; err_code <= 0; end
       end
+      if (bus_wr && in_win && reg_idx == R_CTRL && bus_wstrb[0] && bus_wdata[0] && !busy_w)
+        ctrl_start_r <= 1;
 
-      //start pulse (bit0) only latched while completely idle
-      if (bus_wr && in_win && (reg_idx == R_CTRL) && bus_wstrb[0] && bus_wdata[0] &&
-          (st == S_IDLE) && !busy_w)
-        ctrl_start_r <= 1'b1;
+      if (!busy_w && ctrl_start_r) begin
+        ctrl_start_r <= 0;
+        done_r <= 0; err_r <= 0; err_code <= 0;
+        done_blks <= 0; blk_idx <= 0;
+        input_ready <= 0; output_ready <= 0; output_reserved <= 0;
+        load_idx <= 0; compute_idx <= 0;
+        load_src <= {1'b0, r_src}; load_dst <= {1'b0, r_dst};
+        store_dst <= {1'b0, r_dst};
+        range_pending <= 0; abort_code <= 0;
+        dma_state <= D_IDLE; dma_req <= 0; core_active <= 0;
+        if (cfg_bad) begin err_r <= 1; err_code <= 8'h01; end
+        else begin
+          busy_w <= 1;
+          fir_blen <= r_blen[8:0]; fir_blen_wr <= 1;
+        end
+      end else if (busy_w) begin
+        //A started FIR block is allowed to drain even after a DMA error.
+        if (core_active && fir_done) begin
+          core_active <= 0;
+          output_ready[core_page] <= 1;
+        end
 
-      case (st)
-        S_IDLE: begin
-          busy_w <= 1'b0;
-          if (ctrl_start_r && !busy_w) begin
-            ctrl_start_r <= 1'b0;
-            if (cfg_bad) begin
-              err_code <= 8'h01;                  //bad configuration / out of range
-              err_r <= 1'b1;
-            end else begin
-              st <= S_LD_REQ;
-              blk_idx <= 32'd0;
-              done_blks <= 32'd0;
-              done_r <= 1'b0;
-              err_code <= 8'd0;
-              busy_w <= 1'b1;
-              cur_src <= r_src;
-              cur_dst <= r_dst;
+        case (dma_state)
+          D_ACCEPT: if (dma_ready) begin dma_req <= 0; dma_state <= D_WAIT; end
+          D_WAIT: begin
+            if (dma_err) begin
+              abort_code <= dma_store ? 8'h20 : 8'h10;
+              dma_state <= D_IDLE;
+            end else if (dma_done) begin
+              dma_state <= D_IDLE;
+              if (dma_store) begin
+                output_ready[dma_page] <= 0;
+                output_reserved[dma_page] <= 0;
+                done_blks <= done_blks + 1;
+                if (done_blks + 1 < r_nblk) blk_idx <= done_blks + 1;
+                store_dst <= store_dst + {1'b0, r_stride};
+              end else begin
+                input_ready[dma_page] <= 1;
+                load_idx <= load_idx + 1;
+                load_src <= load_src + {1'b0, r_stride};
+                load_dst <= load_dst + {1'b0, r_stride};
+              end
+            end
+          end
+          default: ;
+        endcase
+
+        if (abort_code != 0) begin
+          if (!core_active && dma_state == D_IDLE) begin
+            busy_w <= 0; err_r <= 1; err_code <= abort_code;
+          end
+        end else if (!(dma_state == D_WAIT && dma_err)) begin
+          if (!core_active && !fir_busy && compute_idx < load_idx &&
+              input_ready[compute_page] && !output_reserved[compute_page]) begin
+            input_ready[compute_page] <= 0;
+            output_reserved[compute_page] <= 1;
+            core_active <= 1; core_page <= compute_page;
+            compute_idx <= compute_idx + 1;
+            fir_cont <= r_cont && compute_idx != 0;
+            fir_in_page <= compute_page; fir_out_page <= compute_page;
+            fir_start <= 1;
+          end
+
+          if (dma_state == D_IDLE) begin
+            dma_len <= blk_bytes;
+            dma_ctrl <= 32'h7B;
+            //Retire outputs in order, then prefetch an available input page.
+            if (output_ready[store_page]) begin
+              dma_store <= 1; dma_page <= store_page;
+              dma_src <= store_page ? 32'h40002800 : 32'h40000800;
+              dma_dst <= store_dst[31:0];
+              dma_req <= 1; dma_state <= D_ACCEPT;
+            end else if (!range_pending && !load_hazard && load_idx < r_nblk &&
+                         !input_ready[load_page] &&
+                         !(core_active && core_page == load_page)) begin
+              if (load_bad) range_pending <= 1;
+              else begin
+                dma_store <= 0; dma_page <= load_page;
+                dma_src <= load_src[31:0];
+                dma_dst <= load_page ? 32'h40002400 : 32'h40000400;
+                dma_req <= 1; dma_state <= D_ACCEPT;
+              end
+            end
+          end
+
+          //A range failure drains all valid prefetched blocks first, retaining
+          //the completed prefix reported by the serial implementation.
+          if (!core_active && dma_state == D_IDLE) begin
+            if (done_blks == r_nblk) begin busy_w <= 0; done_r <= 1; end
+            else if (range_pending && done_blks == load_idx) begin
+              busy_w <= 0; err_r <= 1; err_code <= 8'h02;
             end
           end
         end
-
-        S_LD_REQ: begin
-          if (ld_oor) begin
-            err_code <= 8'h02;                    //block outside the 64 KB SRAM
-            err_r    <= 1'b1;
-            st <= S_IDLE;
-          end else begin
-            fir_blen    <= r_blen[8:0];
-            fir_blen_wr <= 1'b1;
-            fir_in_page  <= ~blk_idx[0];
-            fir_out_page <= ~blk_idx[0];
-            dma_src  <= cur_src;
-            dma_dst  <= in_win_addr;
-            dma_len  <= blk_bytes;
-            //start|inten|burst16|long|inc|inc ; channel 6 virtual
-            dma_ctrl <= 32'h0000_007B;
-            dma_req  <= 1'b1;
-            st <= S_LD_WAIT;
-          end
-        end
-
-        S_LD_WAIT: begin
-          if (dma_ready) dma_req <= 1'b0;
-          if (dma_err) begin
-            err_code <= 8'h10;                    //input copy failed
-            err_r    <= 1'b1;
-            dma_req  <= 1'b0;
-            st <= S_IDLE;
-          end else if (dma_done) begin
-            dma_req <= 1'b0;
-            st <= S_FIR_REQ;
-          end
-        end
-
-        S_FIR_REQ: begin
-          //one cycle between BLEN write and start so the wrapper sees them apart
-          if (!fir_busy) begin
-            fir_cont <= (r_cont && (blk_idx != 32'd0));
-            fir_start <= 1'b1;
-            st <= S_FIR_WAIT;
-          end
-        end
-
-        S_FIR_WAIT: begin
-          if (fir_done) st <= S_ST_REQ;
-        end
-
-        S_ST_REQ: begin
-          if (st_oor) begin
-            err_code <= 8'h02;                    //block outside the 64 KB SRAM
-            err_r    <= 1'b1;
-            st <= S_IDLE;
-          end else begin
-            dma_src  <= out_win_addr;
-            dma_dst  <= cur_dst;
-            dma_len  <= blk_bytes;
-            dma_ctrl <= 32'h0000_007B;
-            dma_req  <= 1'b1;
-            st <= S_ST_WAIT;
-          end
-        end
-
-        S_ST_WAIT: begin
-          if (dma_ready) dma_req <= 1'b0;
-          if (dma_err) begin
-            err_code <= 8'h20;                    //output copy failed
-            err_r <= 1'b1;
-            dma_req  <= 1'b0;
-            st <= S_IDLE;
-          end else if (dma_done) begin
-            dma_req <= 1'b0;
-            done_blks <= done_blks + 32'd1;
-            if (last_blk) begin
-              done_r <= 1'b1;
-              st <= S_IDLE;
-            end else begin
-              blk_idx <= blk_idx + 32'd1;
-              cur_src <= cur_src + r_stride;
-              cur_dst <= cur_dst + r_stride;
-              st <= S_LD_REQ;
-            end
-          end
-        end
-
-        default: st <= S_IDLE;
-      endcase
-
-      //clear the one-shot start if it was never consumed (defensive)
-      if (ctrl_start_r && (st != S_IDLE)) ctrl_start_r <= 1'b0;
+      end
     end
   end
-
 endmodule

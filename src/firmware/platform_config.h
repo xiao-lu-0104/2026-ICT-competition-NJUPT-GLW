@@ -8,6 +8,10 @@
 #endif
 #define FW_CPU_KHZ (FW_CPU_HZ / 1000u)
 
+#ifndef FW_PRINT_BASE
+#define FW_PRINT_BASE 0x2000u
+#endif
+
 #ifndef FW_PERF_BYTES
 #define FW_PERF_BYTES 8192u
 #endif

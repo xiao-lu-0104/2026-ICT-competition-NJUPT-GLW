@@ -363,7 +363,7 @@ module tb_merge64;
     $display("  wr: s_awvalid=%b s_awready=%b s_wvalid=%b s_wready=%b s_bvalid=%b s_bready=%b s_wlast=%b",
              s_awvalid, s_awready, s_wvalid, s_wready, s_bvalid, s_bready, s_wlast);
     $display("  wrA: a_awvalid=%b a_awready=%b a_wvalid=%b a_wready=%b a_wack=%b a_wr_hot=%b a_awaddr_e=%h a_wdata_e=%h",
-             a_awvalid, a_awready, a_wvalid, a_wready, dut.a_wack, dut.a_wr_hot, dut.a_awaddr_e, dut.a_wdata_e);
+             a_awvalid, a_awready, a_wvalid, a_wready, dut.a_wack, dut.a_wr_hot, dut.a_awaddr_e, dut.a_wdata_r);
     $display("  wrB: b_awvalid=%b b_awready=%b b_wvalid=%b b_wready=%b b_bvalid=%b b_bready=%b b_awdone=%b",
              b_awvalid, b_awready, b_wvalid, b_wready, b_bvalid, b_bready, dut.b_awdone);
     $display("  b_arvalid=%b b_arready=%b b_rvalid=%b b_rready=%b b_rlast=%b",

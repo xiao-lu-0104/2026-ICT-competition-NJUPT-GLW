@@ -40,7 +40,7 @@ module axi_sram_ctrl #(
   input   wire             s_rready
 );
 
-  localparam  integer LP_BYTES = P_DW / 8;               //4 or 8: byte step per beat
+  localparam  integer LP_BYTES = P_DW / 8;               //4/8/16: byte step per beat
   localparam  integer LP_OFF   = $clog2(LP_BYTES);
 
   (* ram_style = "block" *) reg [P_DW-1:0]mem [0:P_SIZE-1];
@@ -50,6 +50,11 @@ module axi_sram_ctrl #(
     if (INIT_FILE != "none") $readmemh(INIT_FILE, mem);
   end
 
+  // RAM address/control state changes only on clk, including reset assertion.
+  // reset_n is the domain reset: it must cover a clock edge. Reset cancels
+  // in-flight AXI transactions; previously committed memory contents survive.
+  // Suppress handshakes and RAM accesses during reset, including its first edge.
+  // All masters/bridge endpoints share the domain flush at system reset.
   //write
   reg sw_active;
   reg [31:0]sw_addr;
@@ -60,13 +65,13 @@ module axi_sram_ctrl #(
   reg [1:0]b_resp_r;
   reg [P_IDW-1:0]b_id_r;
 
-  assign s_awready = !sw_active && !b_valid;
-  assign s_wready = sw_active;
+  assign s_awready = reset_n && !sw_active && !b_valid;
+  assign s_wready = reset_n && sw_active;
   assign s_bid = b_id_r;
   assign s_bresp = b_resp_r;
-  assign s_bvalid = b_valid;
+  assign s_bvalid = reset_n && b_valid;
 
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       sw_active <= 1'b0;
       sw_addr <= 32'h0;
@@ -100,7 +105,7 @@ module axi_sram_ctrl #(
 
   integer wb;
   always @(posedge clk) begin
-    if (sw_active && s_wvalid && !sw_bad) begin
+    if (reset_n && sw_active && s_wvalid && !sw_bad) begin
       for (wb = 0; wb < LP_BYTES; wb = wb + 1)
         if (s_wstrb[wb]) mem[sw_addr[15:LP_OFF]][8*wb +: 8] <= s_wdata[8*wb +: 8];
     end
@@ -118,14 +123,14 @@ module axi_sram_ctrl #(
   wire [LP_OFF:0] sr_step = {{LP_OFF{1'b0}},1'b1} << sr_size;
   wire [31:0]sr_nxt = sr_addr + sr_step;
 
-  assign s_arready = !sr_active;
+  assign s_arready = reset_n && !sr_active;
   assign s_rid = r_id_r;
   assign s_rdata = rd_reg;
   assign s_rresp = r_resp_r;
   assign s_rlast = sr_active && (sr_left == 8'd0);
-  assign s_rvalid = sr_active;
+  assign s_rvalid = reset_n && sr_active;
 
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       sr_active <= 1'b0;
       sr_addr <= 32'h0;
@@ -161,7 +166,7 @@ module axi_sram_ctrl #(
   wire rd_load = sr_active ? (s_rvalid && s_rready && (sr_left != 8'd0)) : s_arvalid;
 
   always @(posedge clk) begin
-    if (rd_load) rd_reg <= mem[rd_idx];
+    if (reset_n && rd_load) rd_reg <= mem[rd_idx];
   end
 
 endmodule

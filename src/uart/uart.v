@@ -219,6 +219,11 @@ module uart #(
                 : 32'h0;
   assign pready = 1'b1;
   assign pslverr = 1'b0;
-  assign irq = rx_vld;
+  reg irq_q;
+  always @(posedge clk or negedge reset_n) begin
+    if (!reset_n) irq_q <= 1'b0;
+    else irq_q <= rx_vld;
+  end
+  assign irq = irq_q;
 
 endmodule

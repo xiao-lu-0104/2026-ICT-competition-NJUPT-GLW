@@ -191,6 +191,7 @@ module fir_wrap #(
       in_page_r <= 1'b0;
       out_page_r <= 1'b0;
       start_d <= 1'b0;
+      sch_start_d <= 1'b0;
       fc_snap_wr <= 1'b0;
     end else begin
       start_d <= start_evt;
@@ -519,18 +520,34 @@ module fir_wrap #(
   assign o_done = done_pulse;
 
   //P05 block scheduler: registers at 0x300..0x31C, drives DMA virtual channel 6
-  //Disabled by default (P_SCHED_EN=0): the dual-top integration still shows an
-  //X lockup in system sim, so the deliverable path keeps the scheduler out.
+  //Configuration writes are pipelined locally to cut the DMA-prefill -> AXI
+  //arbitration -> scheduler register path. Each accepted beat is applied once.
   generate
     if (P_SCHED_EN != 0) begin : g_sched
+      reg config_write;
+      reg [31:0] config_addr, config_data;
+      reg [3:0] config_strobes;
+      always @(posedge clk or negedge reset_n) begin
+        if (!reset_n) begin
+          config_write <= 1'b0;
+          config_addr <= 32'd0;
+          config_data <= 32'd0;
+          config_strobes <= 4'd0;
+        end else begin
+          config_write <= bus_wr && (sw_addr[11:8] == 4'h3);
+          config_addr <= sw_addr;
+          config_data <= wdat_l;
+          config_strobes <= wstrb_l;
+        end
+      end
       fir_sched #(.P_SPC(P_FIR_SPC)) u_sched (
         .clk(clk),
         .reset_n(reset_n),
-        .bus_wr(sw_active && s_wvalid && !sw_bad && (sw_addr[11:8] == 4'h3)),
-        .bus_addr(sw_addr),
+        .bus_wr(config_write),
+        .bus_addr(config_addr),
         .bus_raddr(read_addr),
-        .bus_wdata(wdat_l),
-        .bus_wstrb(wstrb_l),
+        .bus_wdata(config_data),
+        .bus_wstrb(config_strobes),
         .bus_rdata(sc_rdata),
         .fir_start(sch_start),
         .fir_blen(sch_blen),

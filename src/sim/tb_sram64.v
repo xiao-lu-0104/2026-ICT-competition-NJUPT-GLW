@@ -305,6 +305,54 @@ module tb_sram64;
       $display("  [FAIL] c7 rd1=%h", r_data[0]);
     end
 
+    // Reset while a write burst is active: keep VALID high across its first
+    // reset edge. The first committed beat survives; the next must not write.
+    axi_wr(32'h400, 0, 64'h1111, 8'hff);
+    axi_wr(32'h408, 0, 64'h2222, 8'hff);
+    @(negedge clk);
+    c_awaddr = 32'h400; c_awlen = 1; c_awvalid = 1;
+    @(posedge clk); while (!c_awready) @(posedge clk);
+    @(negedge clk); c_awvalid = 0;
+    c_wvalid = 1; c_wlast = 0; c_wdata = 64'habcd;
+    @(posedge clk); while (!c_wready) @(posedge clk);
+    @(negedge clk); c_wlast = 1; c_wdata = 64'hdead;
+    #2; reset_n = 0;
+    #1;
+    if (c_awready || c_wready || c_arready || c_bvalid || c_rvalid) begin
+      errs = errs + 1; $display("[FAIL] reset bus not quiet");
+    end
+    repeat (3) @(negedge clk);
+    c_wvalid = 0; reset_n = 1;
+    axi_rd(32'h400, 0);
+    if (r_data[0] !== 64'habcd) begin
+      errs = errs + 1; $display("[FAIL] committed data lost on reset");
+    end
+    axi_rd(32'h408, 0);
+    if (r_data[0] !== 64'h2222) begin
+      errs = errs + 1; $display("[FAIL] reset edge wrote pending beat");
+    end
+    // Abandon a stalled read response, flush, then restart both directions.
+    @(negedge clk); c_araddr = 32'h400; c_arlen = 1; c_arvalid = 1;
+    @(posedge clk); while (!c_arready) @(posedge clk);
+    @(negedge clk); c_arvalid = 0; c_rready = 0;
+    repeat (2) @(negedge clk);
+    if (!c_rvalid || c_rdata !== 64'habcd) begin
+      errs = errs + 1; $display("[FAIL] read response before reset");
+    end
+    #2; reset_n = 0;
+    repeat (3) @(negedge clk);
+    reset_n = 1;
+    @(negedge clk);
+    if (c_rvalid || c_bvalid) begin
+      errs = errs + 1; $display("[FAIL] stale response after reset");
+    end
+    axi_wr(32'h410, 0, 64'hfeed, 8'hff);
+    axi_rd(32'h410, 0);
+    if (r_data[0] !== 64'hfeed) begin
+      errs = errs + 1; $display("[FAIL] restart after reset");
+    end
+    $display("SRAM64 reset-in-flight checks complete");
+
     if (errs == 0) $display("==== SRAM64 ALL PASS ====");
     else $display("==== SRAM64 FAIL: %0d ====", errs);
     $finish;

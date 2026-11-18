@@ -1,10 +1,12 @@
 param(
-  [ValidateSet('memory','fir','system','perf','all')][string]$Suite = 'all',
+  [ValidateSet('memory','fir','system','perf','audio','all')][string]$Suite = 'all',
   [string]$CaseFilter = '.*',
   [string]$RunTag = '',
   [string]$FirmwareMem = '',
   [int]$StreamSamples = 0,
+  [ValidateSet(8192,12288)][int]$PrintBase = 8192,
   [switch]$ReuseSnapshot,
+  [switch]$SchedAbTest,
   [string]$VivadoBin = 'D:\Xilinx\Vivado\2022.2\bin'
 )
 $ErrorActionPreference = 'Stop'
@@ -33,17 +35,20 @@ $tests = @(
   @('fir','tb_fir_wrap','fir32_wrap',@()), @('fir','tb_fir_pack','fir32_pack',@()),
   @('fir','tb_fir64','fir64',@()), @('fir','tb_fir64_dma','fir64_dma',@()),
   @('fir','tb_fir128_dma','fir128_dma',@()), @('fir','tb_fir128_sched','fir128_sched',@()), @('fir','tb_sched_unit','sched_unit',@()),
+  @('fir','tb_fir_sched_ctrl','sched_ctrl',@()),
   @('fir','tb_fir_wrap_quad','wrap_quad',@()), @('fir','tb_quad_mini','quad_mini',@()),
   @('fir','tb_fir_quad','quad_cont',@()),
   @('system','tb_soc_top_dual64','soc64',@()),
   @('system','tb_soc_top_dual128','soc128',@()),
   @('system','tb_soc_top_dual128_sched','soc128_sched',@()),
+  @('audio','tb_i2s_audio_io','i2s_audio',@()),
   @('perf','tb_soc_perf','perf128',@()),
   @('perf','tb_soc_perf64','perf64',@()),
   @('perf','tb_soc_perf_corrupt','perf128_corrupt',@())
 )
 $selected = @($tests | Where-Object { (($Suite -eq 'all' -and $_[0] -ne 'perf') -or $_[0] -eq $Suite) -and $_[2] -match $CaseFilter })
 if ($selected.Count -eq 0) { throw 'No test cases selected' }
+if ($selected | Where-Object { $_[0] -eq 'audio' }) { $src += 'src/audio/i2s_audio_io.v' }
 if ($Suite -eq 'perf' -and !$FirmwareMem) { throw 'Perf tests require a -PerfTest firmware image via -FirmwareMem' }
 $tops = @($selected | ForEach-Object { $_[1] } | Select-Object -Unique)
 $testFiles = @{ tb_dma_wide64='tb_dma_wide'; tb_soc_top_dual128='tb_soc_top_dual64'; tb_soc_top_dual128_sched='tb_soc_top_dual64'; tb_soc_perf64='tb_soc_perf'; tb_soc_perf_corrupt='tb_soc_perf'; tb_fir128_sched='tb_fir128_dma' }
@@ -58,6 +63,10 @@ $runtimeFiles = @()
 if ($selected | Where-Object { $_[0] -in @('system','perf') }) {
   if ($FirmwareMem) { $FirmwareMem = [IO.Path]::GetFullPath((Join-Path $root $FirmwareMem)) }
   else { $FirmwareMem = Join-Path $root 'src/firmware/fw.mem' }
+  $firmwareRows = @(Get-Content -LiteralPath $FirmwareMem | Where-Object { $_.Trim() })
+  if (!$firmwareRows.Count -or @($firmwareRows | Where-Object { $_.Trim() -notmatch '^[0-9A-Fa-f]{8}$' }).Count) {
+    throw 'CPU simulation requires 32-bit fw.mem rows; the testbench packs them for the selected bus width'
+  }
   $runtimeFiles += $FirmwareMem
 }
 if ($selected | Where-Object { $_[2] -eq 'quad_cont' }) {
@@ -116,10 +125,11 @@ try {
       }
     }
     $simArgs = @($snap,'-runall')
+    if ($SchedAbTest) { $simArgs += @('-testplusarg','ab_test') }
     if ($snap -eq 'quad_cont') { $simArgs += @('-testplusarg','cont') }
     if ($snap -eq 'wide128_stall') { $simArgs += @('-testplusarg','stall') }
     if ($testCase[0] -in @('system','perf')) {
-      $simArgs += @('-testplusarg',"fw=$FirmwareMem")
+      $simArgs += @('-testplusarg',"fw=$FirmwareMem",'-testplusarg',"print_base=$PrintBase")
       if ($StreamSamples) { $simArgs += @('-testplusarg',"stream_samples=$StreamSamples") }
     }
     # Windows batch CALL treats '=' as an argument separator. Let XSim parse

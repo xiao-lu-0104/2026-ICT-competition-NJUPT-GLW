@@ -15,6 +15,9 @@
 #include "fir_demo.h"
 #include "dma_demo.h"
 #include "../platform_config.h"
+#ifdef FW_ENABLE_SCHED
+#include "fir_sched.h"
+#endif
 
 void print_str(const char *s);
 
@@ -179,7 +182,7 @@ static void stream_report(uint32_t cyc, uint32_t err, int fail)
 }
 
 /* ---- demo main ---- */
-void fir_stream_demo(void)
+static uint32_t stream_cpu_run(void)
 {
   uint32_t k, b, fail = 0u, cyc, err, t0;
 
@@ -187,7 +190,6 @@ void fir_stream_demo(void)
   FIR_BLEN = BLK_SMP;
   FIR_CTRL = FIR_CTRL_PACK;         /* set PACK only (bit0=0): the first dma write must use the PACK layout */
   gen_input();
-
   /* ---- run A: ping-pong overlap ---- */
   dma_cfg(CH_IN0, IN_SRC, FB_IN0, BLK_BYTES); /* in(1) page0 */
   dma_cfg(CH_IN1, IN_SRC + BLK_BYTES, FB_IN1, BLK_BYTES); /* in(2) page1 */
@@ -257,4 +259,58 @@ void fir_stream_demo(void)
 
   err = stream_check();
   stream_report(cyc, err, (int)fail);
+  return (fail || err) ? 0u : cyc;
 }
+
+void fir_stream_demo(void)
+{
+  (void)stream_cpu_run();
+}
+
+#ifdef FW_ENABLE_SCHED
+void fir_sched_compare(void)
+{
+    uint32_t fail = 0, err, t0, k;
+    volatile uint32_t *cpu_out = (volatile uint32_t *)OUT_DST;
+    volatile uint32_t *ref = (volatile uint32_t *)REF_DST;
+    for (k = 0; k < NBLK * BLK_BYTES / 4u; k++)
+    {
+      cpu_out[k] = 0xA5A5A5A5u;
+      ref[k] = 0x5A5A5A5Au;
+    }
+    uint32_t i, status, hw_cycles, cpu_cycles = stream_cpu_run();
+    if (!cpu_cycles) { print_str("AB FAIL"); return; }
+    volatile uint32_t *out = (volatile uint32_t *)OUT_DST;
+    /* Re-stage the same coefficients so both measured runs start dirty.
+       Each first block clears history; later blocks use CONT. */
+    fir_load_coeffs(fir_demo_coeff_get());
+    for (i = 0; i < NBLK * BLK_BYTES / 4u; i++) out[i] = 0xA5A5A5A5u;
+    SCH_SRC = IN_SRC;
+    SCH_DST = OUT_DST;
+    SCH_STRIDE = BLK_BYTES;
+    SCH_BLEN = BLK_SMP;
+    SCH_NBLK = NBLK;
+    SCH_STATUS = SCH_ST_DONE | SCH_ST_ERR;
+    syst_run();
+    t0 = syst_now();
+    SCH_CTRL = SCH_CTRL_START | SCH_CTRL_CONT;
+    i = 200000u;
+    do { status = SCH_STATUS; }
+    while (!(status & (SCH_ST_DONE | SCH_ST_ERR)) && --i);
+    hw_cycles = syst_stop(t0);
+    if (!i || (status & SCH_ST_ERR) || !(status & SCH_ST_DONE) || SCH_DONE != NBLK)
+      fail = 1;
+    err = stream_check();
+    {
+      char line[64];
+      char *p = app_str(line, "AB cpu_cycles=");
+      p = app_u32(p, cpu_cycles); *p = 0; print_str(line);
+      p = app_str(line, "AB hw_cycles=");
+      p = app_u32(p, hw_cycles); *p = 0; print_str(line);
+      p = app_str(line, "AB blocks="); p = app_u32(p, NBLK);
+      p = app_str(p, " n="); p = app_u32(p, BLK_SMP); *p = 0; print_str(line);
+      p = app_str(line, "AB err="); p = app_u32(p, err); *p = 0; print_str(line);
+    }
+    print_str((fail || err) ? "AB FAIL" : "AB PASS");
+}
+#endif

@@ -1,4 +1,5 @@
 ENTRY(Reset_Handler)
+PROVIDE(__fw_limit = 0x2000);
 
 MEMORY
 {
@@ -23,7 +24,7 @@ SECTIONS
   } > RAM
 
   /* print_str uses 0x2000, followed by fixed-address demo scratch buffers. */
-  ASSERT(. <= 0x2000, "Firmware overlaps the 0x2000 print buffer")
+  ASSERT(. <= __fw_limit, "Firmware overlaps the print buffer")
 
   _estack = ORIGIN(RAM) + LENGTH(RAM);
 }

@@ -49,6 +49,7 @@ module tb_soc_top_dual64 #(
   reg hello_done;
   reg demo_done;
   reg irq_seen;
+  reg scheduler_done;
   reg [7:0]rb;
   reg [7:0]line [0:127];
   reg [31:0]e_val;
@@ -61,6 +62,9 @@ module tb_soc_top_dual64 #(
   integer k;
   reg [2047:0] firmware_file;
   integer expected_stream_samples;
+  integer print_base;
+  integer ab_test;
+  integer ab_lines = 0;
   integer stream_ar_count = 0, stream_aw_count = 0;
 
   //The new native-width stream must not silently fall back to narrow beats.
@@ -92,6 +96,9 @@ module tb_soc_top_dual64 #(
       fwimg[i] = 32'h0;
     firmware_file = "E:/ICT/src/firmware/fw.mem";
     if ($value$plusargs("fw=%s", firmware_file)) begin end
+    ab_test = $test$plusargs("ab_test");
+    print_base = 8192;
+    if ($value$plusargs("print_base=%d", print_base)) begin end
     expected_stream_samples = 0;
     if ($value$plusargs("stream_samples=%d", expected_stream_samples)) begin end
     $readmemh(firmware_file, fwimg);
@@ -126,10 +133,20 @@ module tb_soc_top_dual64 #(
 
   //pseudo printf monitor + fir demo line checker
   always @(posedge clk) begin
-    if (mon_we && (mon_addr[31:12] == 20'h00002)) begin
+    if (mon_we && (mon_addr[31:12] == (print_base >> 12))) begin
       ch = soc_top_inst0.hwdata[8*mon_addr[1:0] +: 8];
       if (ch == 8'h0) begin
         repeat (32) @(posedge clk);
+        if (ab_test) begin
+          if (lcol >= 3 && {line[0],line[1],line[2]} == "AB ") ab_lines = ab_lines + 1;
+          if (lcol >= 7 && {line[0],line[1],line[2],line[3],line[4],line[5],line[6]} == "AB FAIL")
+            $fatal(1, "Matched scheduler comparison failed");
+          if (lcol >= 7 && {line[0],line[1],line[2],line[3],line[4],line[5],line[6]} == "AB PASS") begin
+            if (ab_lines != 5) $fatal(1, "Missing AB measurements");
+            $display("==== SOC SCHED AB ALL PASS ====");
+            $finish;
+          end
+        end else begin
         //P05 sched image: no regular demos, finish as soon as the scheduler
         //self-test prints its verdict (keeps the simulation short).
         if (P_SCHED_EN && (lcol >= 5) &&
@@ -145,9 +162,12 @@ module tb_soc_top_dual64 #(
           end
           if ((lcol >= 10) &&
               ({line[0],line[1],line[2],line[3],line[4],line[5],line[6],line[7],line[8],line[9]} === "SCHED PASS")) begin
-            $display("");
-            $display("==== SOC TOP ALL PASS ====");
-            $finish;
+            if (errs != 0) $fatal(1, "Scheduler completed after prior boot errors");
+            scheduler_done = 1;
+            if (!demo_done) begin
+              $display("==== SOC SCHED SELFTEST ALL PASS ====");
+              $finish;
+            end
           end
           if ((lcol >= 10) &&
               ({line[0],line[1],line[2],line[3],line[4],line[5],line[6],line[7],line[8],line[9]} === "SCHED FAIL")) begin
@@ -158,8 +178,8 @@ module tb_soc_top_dual64 #(
           $display("  [SCHED] %0d bytes", lcol);
         end
         else if (!hello_done) begin
-          if (soc_top_inst0.axi_sram_ctrl_inst0.mem[8192/(P_DATA_DW/8)][31:0] === 32'h6C6C6548 &&
-              soc_top_inst0.axi_sram_ctrl_inst0.mem[8192/(P_DATA_DW/8)][63:32] === 32'h0000006F) begin
+          if (soc_top_inst0.axi_sram_ctrl_inst0.mem[print_base/(P_DATA_DW/8)][31:0] === 32'h6C6C6548 &&
+              soc_top_inst0.axi_sram_ctrl_inst0.mem[print_base/(P_DATA_DW/8)][63:32] === 32'h0000006F) begin
             $display("");
             $display("HELLO OK: bridge + crossbar + merge64 + 64b sram");
           end
@@ -279,6 +299,7 @@ module tb_soc_top_dual64 #(
             $display("  [FAIL] extra message after demo");
           end
         end
+        end
         msgs = msgs + 1;
         lcol = 0;
       end
@@ -337,6 +358,7 @@ module tb_soc_top_dual64 #(
     hello_done = 0;
     demo_done = 0;
     irq_seen = 0;
+    scheduler_done = 0;
     msgs = 0;
     lcol = 0;
     errs = 0;
@@ -378,6 +400,10 @@ module tb_soc_top_dual64 #(
     end
 
     $display("");
+    if (P_SCHED_EN) begin
+      while (!scheduler_done) @(posedge clk);
+      $display("  [OK] scheduler boot self-check completed");
+    end
     $display("UART echo test:");
 
     //wait for the boot UART log to fully drain: txd must stay high for >1 char time

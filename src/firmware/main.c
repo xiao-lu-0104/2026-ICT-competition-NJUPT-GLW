@@ -4,7 +4,7 @@
 #include "dma_hw/dma_demo.h"
 #include "dma_hw/dma_regs.h"
 #include "platform_config.h"
-#ifdef FW_SCHED_SELFTEST
+#ifdef FW_ENABLE_SCHED
 #include "fir_hw/fir_sched.h"
 #endif
 
@@ -25,7 +25,7 @@ static void uart_putc(char c)
 /* write the line into the sim print buffer (0x2000) AND push it out of the real UART */
 void print_str(const char *s)
 {
-  volatile char *addr = (volatile char *)0x00002000;
+  volatile char *addr = (volatile char *)FW_PRINT_BASE;
   int i = 0;
 
   while(s[i])
@@ -343,25 +343,26 @@ static void wave_demo(void)
 #endif
 static void help_line(void)
 {
-#ifndef FW_SCHED_SELFTEST
+#if defined(FW_ENABLE_SCHED) && !defined(FW_SCHED_SELFTEST)
+  print_str("CMDS: p=perf | k=counters | s=scheduler | b=compare | e=fault | w=wave | h=help | other=echo");
+#elif !defined(FW_SCHED_SELFTEST)
   print_str("CMDS: p=perf | k=hw counter dump | e=fault-inject | w=wave | h=help | other=echo");
 #else
   print_str("CMDS: p=perf | k=counter dump | s=scheduler | e=fault | w=wave | h=help");
 #endif
 }
 
-#ifdef FW_SCHED_SELFTEST
+#ifdef FW_ENABLE_SCHED
 /* P05: run the hardware block scheduler for 2 blocks (CONT) and verify the
    output against the impulse response of the all-ones coefficient set. */
 #define SD_SRC 0x00004000u
 #define SD_DST 0x00006000u
 #define SD_BLEN 504u
-static int16_t sd_h[82];
 static void sched_demo(void)
 {
-  int16_t *src = (int16_t *)SD_SRC;
-  int16_t *dst = (int16_t *)SD_DST;
-  unsigned int b, n, e = 0u, t0, cyc, done, code, bad_n = 0u, bad_v = 0u, bad_b = 0u;
+  volatile int16_t *src = (volatile int16_t *)SD_SRC;
+  volatile int16_t *dst = (volatile int16_t *)SD_DST;
+  unsigned int b, n, e = 0u, t0, cyc, done, bad_n = 0u, bad_v = 0u, bad_b = 0u;
   uint32_t st;
 
   fir_load_coeffs(fir_demo_coeff_get());
@@ -374,14 +375,14 @@ static void sched_demo(void)
     for (ii = 0; ii < 41; ii++) cc[ii] = 0u;
     cc[0] = 0x4000u;
     fir_load_coeffs(cc);
-    for (ii = 0; ii < 41; ii++)
-    {
-      sd_h[ii]      = (int16_t)(uint16_t)cc[ii];
-      sd_h[81 - ii] = (int16_t)(uint16_t)cc[ii];
-    }
+
   }
   for (b = 0u; b < 2u; b++)
-    for (n = 0u; n < SD_BLEN; n++) src[b * SD_BLEN + n] = 0;
+    for (n = 0u; n < SD_BLEN; n++)
+    {
+      src[b * SD_BLEN + n] = 0;
+      dst[b * SD_BLEN + n] = (int16_t)0xA5A5;
+    }
   src[0] = (int16_t)0x4000;
   src[SD_BLEN] = (int16_t)0x4000;
 
@@ -395,16 +396,15 @@ static void sched_demo(void)
   t0 = SYST_CVR;
   SCH_CTRL = SCH_CTRL_START | SCH_CTRL_CONT;
   n = 0u;
-  do { st = SCH_STATUS; n++; } while ((st & SCH_ST_BUSY) && (n < 200000u));
+  do { st = SCH_STATUS; n++; } while (!(st & (SCH_ST_DONE | SCH_ST_ERR)) && (n < 200000u));
   cyc = syst_stop(t0);            /* SYST_CVR counts DOWN: use the helper */
   done = SCH_DONE;
-  code = (st >> 16) & 0xFFu;
-  if (st & SCH_ST_ERR) e++;
+  if ((st & SCH_ST_ERR) || !(st & SCH_ST_DONE)) e++;
   for (b = 0u; b < 2u; b++)
   {
     for (n = 0u; n < SD_BLEN; n++)
     {
-      int16_t exp = (n < 82u) ? (int16_t)(((int32_t)0x4000 * (int32_t)sd_h[n]) >> 15) : (int16_t)0;
+      int16_t exp = ((n == 0u) || (n == 81u)) ? (int16_t)0x2000 : 0;
       if (dst[b * SD_BLEN + n] != exp)
       {
         if (e == (unsigned int)((st & SCH_ST_ERR) ? 1 : 0))
@@ -416,30 +416,9 @@ static void sched_demo(void)
   }
   if (done != 2u) e++;
   if (e) { print_kv("SCHED bad_blk=", bad_b); print_kv("SCHED bad_n=", bad_n); print_kv("SCHED bad_v=", bad_v); }
-  {
-    /* single short line: every debug char costs ~87 us of simulated UART time */
-    char l2[64];
-    char *q = l2;
-    volatile int16_t *fout = (volatile int16_t *)0x40000800u; /* FIR OUT page0 window */
-    q = ap_str(q, "SCHED c=");  q = ap_u32(q, cyc);
-    q = ap_str(q, " e=");  q = ap_u32(q, e);
-    q = ap_str(q, " bl="); q = ap_u32(q, FIR_BLEN);
-    q = ap_str(q, " fi="); q = ap_u32(q, FIR_P_INW);
-    q = ap_str(q, " fo="); q = ap_u32(q, FIR_P_OUTW);
-    q = ap_str(q, " y0="); q = ap_u32(q, (unsigned int)(uint16_t)dst[0]);
-    q = ap_str(q, " f=");  q = ap_u32(q, (unsigned int)(uint16_t)fout[0]);
-    q = ap_str(q, " c2="); q = ap_u32(q, FIR_COEFF(2));
-    q = ap_str(q, " cv="); q = ap_u32(q, FIR_P_REG(0x10u));
-    q = ap_str(q, " dr="); q = ap_u32(q, FIR_P_REG(0x14u));
-    {
-      volatile int16_t *gin  = (volatile int16_t *)0x40002400u; /* block0 IN page1 */
-      volatile int16_t *gout = (volatile int16_t *)0x40002800u; /* block0 OUT page1 */
-      q = ap_str(q, " g=");  q = ap_u32(q, (unsigned int)(uint16_t)gin[0]);
-      q = ap_str(q, " h2="); q = ap_u32(q, (unsigned int)(uint16_t)gout[2]);
-    }
-    *q = '\0';
-    print_str(l2);
-  }
+  print_kv("SCHED cycles=", cyc);
+  print_kv("SCHED blocks=", done);
+  fir_load_coeffs(fir_demo_coeff_get());
   print_str(e ? "SCHED FAIL" : "SCHED PASS");
 }
 #endif
@@ -493,11 +472,14 @@ static void ctr_demo(void)
 
 int main(void)
 {
-#ifdef FW_PERF_ONLY
+#ifdef FW_SCHED_AB_ONLY
+  fir_sched_compare();
+  while (1) { }
+#elif defined(FW_PERF_ONLY)
   perf_demo();
   while (1) { }
 #else
-  volatile char *addr = (volatile char *)0x00002000;
+  volatile char *addr = (volatile char *)FW_PRINT_BASE;
   volatile unsigned int *uart_data = (volatile unsigned int *)0x40010000;
   volatile unsigned int *uart_status = (volatile unsigned int *)0x40010004;
   const char *s = "Hello";
@@ -518,6 +500,9 @@ int main(void)
 #ifndef FW_SCHED_SELFTEST
   fir_demo();
   fir_stream_demo();
+#ifdef FW_ENABLE_SCHED
+  sched_demo();
+#endif
 #else
   sched_demo();
 #endif
@@ -533,8 +518,9 @@ int main(void)
       else if ((c == 'w') || (c == 'W'))              wave_demo();
       else if ((c == 'k') || (c == 'K'))              ctr_demo();
 #endif
-#ifdef FW_SCHED_SELFTEST
+#ifdef FW_ENABLE_SCHED
       else if ((c == 's') || (c == 'S'))              sched_demo();
+      else if ((c == 'b') || (c == 'B'))              fir_sched_compare();
 #endif
       else if ((c == 'h') || (c == 'H') || (c == '?')) help_line();
       else
