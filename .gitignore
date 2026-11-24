@@ -2,30 +2,11 @@
 src/m0-Kernel/*
 !src/m0-Kernel/README.md
 
-# ---- 个人工作区：默认不入库（例外：赛题原文 PDF、综合报告、技术报告、板级报告放行，供队友对照）----
-doc/*
-!doc/synth_*.rpt
-!doc/impl_*.rpt
-!doc/报告/
-doc/报告/*
-!doc/报告/*.md
-!doc/报告/*.tex
-!doc/报告/*.pdf
-!doc/报告/*.pptx
-!doc/报告/*.docx
-!doc/报告/figures/
-doc/报告/figures/*
-!doc/报告/figures/*.png
-!doc/赛题/
-doc/赛题/*
-!doc/赛题/3*.pdf
-!doc/wukong/
-doc/wukong/*
-!doc/wukong/*.rpt
-!doc/wukong/*.md
-!doc/决赛/
-doc/决赛/*
-!doc/决赛/*.md
+# ---- 本地文档仅保留赛题原文入库 ----
+/doc/*
+!/doc/赛题/
+/doc/赛题/*
+!/doc/赛题/3*.pdf
 
 # ---- 完整 ARM 交付包（vendor，版权限制，不进库）----
 vendor/
