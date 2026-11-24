@@ -1,0 +1,10 @@
+# Wukong V1 base binding, pure XDC (no conditional Tcl inside read_xdc).
+create_clock -period 20.000 -name clk50 [get_ports clk50]
+set_property PACKAGE_PIN M22 [get_ports clk50]
+set_property PACKAGE_PIN H7 [get_ports reset_n]
+set_property PACKAGE_PIN F3 [get_ports uart_rxd]
+set_property PACKAGE_PIN E3 [get_ports uart_txd]
+set_property PACKAGE_PIN H6 [get_ports lockup]
+set_property IOSTANDARD LVCMOS33 [get_ports {clk50 reset_n uart_rxd uart_txd lockup}]
+set_property CFGBVS VCCO [current_design]
+set_property CONFIG_VOLTAGE 3.3 [current_design]

@@ -85,7 +85,11 @@ module tb_dma_wide #(parameter integer P_DW = 128);
   wire d_rvalid;
   wire d_rready;
 
+`ifdef DMA_AUDIO_CANDIDATE
+  dma6_audio #(.P_IDW(1), .P_MDW(P_DW)) dma6_inst0 (
+`else
   dma6 #(.P_IDW(1), .P_MDW(P_DW)) dma6_inst0 (
+`endif
     .clk(clk),
     .reset_n(reset_n),
     .ext_trig(ext_trig),
@@ -704,8 +708,8 @@ module tb_dma_wide #(parameter integer P_DW = 128);
     axi_wr(C0 + 32'h8, 32'd16384);
     axi_wr(C0 + 32'hC, CTRL_LONG);
     repeat (40) @(posedge clk);
-    reset_n = 0;
-    repeat (6) @(posedge clk);
+    @(negedge clk); #3; reset_n = 0;
+    repeat (6) @(negedge clk);
     reset_n = 1;
     repeat (40) @(posedge clk);
     axi_rd(C0 + 32'h10, stv);

@@ -53,7 +53,7 @@ module axi_sram_ctrl #(
   // RAM address/control state changes only on clk, including reset assertion.
   // reset_n is the domain reset: it must cover a clock edge. Reset cancels
   // in-flight AXI transactions; previously committed memory contents survive.
-  // Suppress handshakes and RAM accesses during reset, including its first edge.
+  // Suppress new handshakes during reset. Previously accepted writes may commit.
   // All masters/bridge endpoints share the domain flush at system reset.
   //write
   reg sw_active;
@@ -103,11 +103,27 @@ module axi_sram_ctrl #(
     end
   end
 
+  // Commit only a previously accepted W beat. All RAM pins are driven by
+  // clocked state; a reset edge can finish this accepted beat but cannot write
+  // the next, unaccepted payload. B is accepted no earlier than its commit edge.
+  reg ram_w_valid;
+  reg [15:LP_OFF] ram_w_addr;
+  reg [P_DW-1:0] ram_w_data;
+  reg [LP_BYTES-1:0] ram_w_strb;
+  always @(posedge clk) begin
+    if (!reset_n) ram_w_valid <= 1'b0;
+    else ram_w_valid <= sw_active && s_wvalid && !sw_bad;
+    if (reset_n && sw_active && s_wvalid && !sw_bad) begin
+      ram_w_addr <= sw_addr[15:LP_OFF];
+      ram_w_data <= s_wdata;
+      ram_w_strb <= s_wstrb;
+    end
+  end
   integer wb;
   always @(posedge clk) begin
-    if (reset_n && sw_active && s_wvalid && !sw_bad) begin
+    if (ram_w_valid) begin
       for (wb = 0; wb < LP_BYTES; wb = wb + 1)
-        if (s_wstrb[wb]) mem[sw_addr[15:LP_OFF]][8*wb +: 8] <= s_wdata[8*wb +: 8];
+        if (ram_w_strb[wb]) mem[ram_w_addr][8*wb +: 8] <= ram_w_data[8*wb +: 8];
     end
   end
 
@@ -163,10 +179,12 @@ module axi_sram_ctrl #(
 
   //read reg (no reset, bram friendly)
   wire [15:LP_OFF]rd_idx = sr_active ? sr_nxt[15:LP_OFF] : s_araddr[15:LP_OFF];
-  wire rd_load = sr_active ? (s_rvalid && s_rready && (sr_left != 8'd0)) : s_arvalid;
+  // A reset may update this unobserved read latch; RVALID remains suppressed.
+  // Do not gate BRAM EN with the asynchronous domain reset.
+  wire rd_load = sr_active ? (s_rready && (sr_left != 8'd0)) : s_arvalid;
 
   always @(posedge clk) begin
-    if (reset_n && rd_load) rd_reg <= mem[rd_idx];
+    if (rd_load) rd_reg <= mem[rd_idx];
   end
 
 endmodule

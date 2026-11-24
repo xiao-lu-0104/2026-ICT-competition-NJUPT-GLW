@@ -6,7 +6,9 @@
 //126 MHz (period 7.937 ns) instead of 130 MHz keeps ~+0.24 ns more setup margin than
 //the 130 MHz build (+0.002 ns WNS) while losing only 3% data-plane throughput.
 //M21 is an MRCC pin, so the MMCM input path is legal on this board.
-module clk_gen_dual64(
+module clk_gen_dual64 #(
+  parameter real P_CPU_DIVIDE = 0.0 // 0 preserves this clock variant default
+)(
   input   wire clk_in,      //board 50 MHz on M21
   input   wire reset_n,     //async reset, MMCM holds until locked
   output  wire clk,         //70 MHz,  BUFG buffered
@@ -24,7 +26,7 @@ module clk_gen_dual64(
     .CLKFBOUT_MULT_F    (63.000),
     .CLKFBOUT_PHASE     (0.0),
     .CLKIN1_PERIOD      (20.000),
-    .CLKOUT0_DIVIDE_F   (9.000),
+    .CLKOUT0_DIVIDE_F   ((P_CPU_DIVIDE == 0.0) ? 9.000 : P_CPU_DIVIDE),
     .CLKOUT0_DUTY_CYCLE (0.5),
     .CLKOUT0_PHASE      (0.0),
     .CLKOUT1_DIVIDE     (5),

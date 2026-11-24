@@ -13,6 +13,46 @@ module tb_fir_wrap_quad;
   reg reset_n;
   integer errs;
 
+  // P00c: edge-indexed protocol timing, independent of bus task/poll latency.
+  integer ptick=0, pctrl=0, pstart=0, pfirstin=-1, plastin=0;
+  integer pfirstout=-1, plastout=0, pin=0, pout=0, prun=0;
+  reg ptracking=0;
+  always @(posedge clk) begin
+    ptick=ptick+1;
+    if (!reset_n) ptracking=0;
+    else begin
+      if (dut.start_evt && !dut.busy_r) pctrl=ptick;
+      if ((dut.start_d || dut.sch_start_d) && !dut.busy_r && dut.block_len!=0) begin
+        pstart=ptick; pfirstin=-1; pfirstout=-1; pin=0; pout=0; prun=0; ptracking=1;
+      end
+      if (ptracking) begin
+        if (dut.f_state==3) prun=prun+1;
+        if (dut.feed_fire) begin
+          if (pfirstin<0) pfirstin=ptick;
+          plastin=ptick; pin=pin+1;
+        end
+        if (dut.out_fire) begin
+          if (pfirstout<0) pfirstout=ptick;
+          plastout=ptick; pout=pout+1;
+        end
+        // done_pulse is observed one edge after the DONE/commit edge.
+        if (dut.done_pulse) begin
+          ptracking=0;
+          $display("P00C dw=32 n=%0d ctrl=%0d accept=%0d firstin=%0d lastin=%0d firstout=%0d lastout=%0d done=%0d run=%0d in=%0d out=%0d",dut.block_len,pctrl,pstart,pfirstin,plastin,pfirstout,plastout,ptick-1,prun,pin,pout);
+          if (ptick-1-plastout != 0)
+            $fatal(1,"P00c DONE/last output commit boundary mismatch");
+          #1;
+          if (dut.fc_cyc_s !== plastout-pstart || dut.fc_run_s !== prun ||
+              dut.fc_inw_s !== pin || dut.fc_outw_s !== pout)
+            $fatal(1,"P00c snapshot disagrees with independent edge scoreboard");
+          if (pin != (dut.block_len+3)/4 || pout != pin)
+            $fatal(1,"P00c sample count mismatch");
+          $display("P00C SNAP PASS cyc=%0d run=%0d accept_to_done=%0d",dut.fc_cyc_s,dut.fc_run_s,ptick-1-pstart);
+        end
+      end
+    end
+  end
+
   initial clk = 0;
   always #10 clk = ~clk;
 

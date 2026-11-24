@@ -1,4 +1,8 @@
 `timescale 1ns/1ps
+// P02: domain reset is sampled on clk for all local transaction state.
+// Shared system reset flushes masters/slaves together; hold across a clock edge.
+// This prevents reset assertion asynchronously changing BRAM address/control.
+
 module dma6 #(
   parameter   integer P_IDW = 1,
   parameter   integer P_MDW = 32,         //32/64/128-bit master; register interface stays 32-bit
@@ -199,7 +203,7 @@ module dma6 #(
                         (cfg_alignment == 4'd0) ? 3'd4 :
                         (cfg_alignment[2:0] == 3'd0) ? 3'd3 : 3'd2;
 
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) e_size <= LP_OFSH;
     else if (grant_pulse && !grant_bad) e_size <= cfg_size;
   end
@@ -346,7 +350,7 @@ module dma6 #(
   end  //P02: register the irq lines in the data domain so the CPU-domain 2ff
   //sync never samples a combinational net (CDC-10). One clk_fast cycle delay
   //only affects interrupt latency; firmware polls STATUS, not the IRQ pin.
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) irq_q <= 6'h0;
     else          irq_q <= irq_r;
   end
@@ -360,7 +364,7 @@ module dma6 #(
 
   //P01 counter body: clear at grant, accumulate while any channel is granted,
   //freeze on completion/error or an explicit SNAP write (write-only 0x121C).
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       pc_cyc <= 32'd0; pc_rb <= 32'd0; pc_wb <= 32'd0;
       pc_rw <= 32'd0; pc_ww <= 32'd0; pc_bst <= 32'd0;
@@ -386,7 +390,7 @@ module dma6 #(
   end
 
   //blockA
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       for (k = 0; k < 7; k = k + 1) begin
         ch_src[k] <= 32'h0;
@@ -463,7 +467,7 @@ module dma6 #(
   end
 
   //engine coordinator
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       co_st <= C_IDLE;
       e_ch <= 3'd0;
@@ -558,7 +562,7 @@ module dma6 #(
 
   //Address phases provide a full cycle to prepare the next burst while the
   //current payload is moving. Keep boundary arithmetic off the last-beat path.
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin rnext_b_r <= 1; wnext_b_r <= 1; end
     else begin
       if (rd_st == R_AR) rnext_b_r <= rnxt_b;
@@ -567,7 +571,7 @@ module dma6 #(
   end
 
   //read pump
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       rd_st <= R_IDLE;
       e_rsrc <= 32'h0;
@@ -642,7 +646,7 @@ module dma6 #(
 
   //store queue output register (first-word-fall-through, full 1 beat/cycle
   //throughput). One extra cycle of latency at an empty-to-non-empty transition.
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       w_hvld <= 1'b0;
       w_head <= {P_MDW{1'b0}};
@@ -660,7 +664,7 @@ module dma6 #(
   end
 
   //write pump
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       wr_st <= W_IDLE;
       e_wdst <= 32'h0;
@@ -740,7 +744,7 @@ module dma6 #(
   end
 
   //blockC
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       sw_active <= 1'b0;
       sw_addr <= 32'h0;
@@ -767,7 +771,7 @@ module dma6 #(
   end
 
   //blockD
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       sr_active <= 1'b0;
       sr_addr <= 32'h0;

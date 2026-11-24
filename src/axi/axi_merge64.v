@@ -1,4 +1,8 @@
 `timescale 1ns/1ps
+// P02: domain reset is sampled on clk for all local transaction state.
+// Shared system reset flushes masters/slaves together; hold across a clock edge.
+// This prevents reset assertion asynchronously changing BRAM address/control.
+
 //axi_merge64: 2-master to 1-slave AXI merge for the 64-bit data plane.
 //  port A: 32-bit master (CPU-side traffic; single-beat transactions only,
 //          matching ahb2axi which always issues awlen/arlen = 0). Each 4-byte
@@ -223,7 +227,7 @@ module axi_merge64 #(
   assign s_rready  = sr_own_b ? b_rready : (sr_own_a && a_ardone);
 
   //---- write path ----
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       aw_st <= AW_IDLE;
       a_awid_r <= {P_IDW{1'b0}};
@@ -313,7 +317,7 @@ module axi_merge64 #(
   end
 
   //---- read path ----
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       ar_st <= AR_IDLE;
       a_arid_r <= {P_IDW{1'b0}};

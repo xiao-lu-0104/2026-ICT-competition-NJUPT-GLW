@@ -829,6 +829,28 @@ module tb_crossbar;
       $display("  [FAIL] c6 err bresp=%b aw=%h", s0_bresp_r, sl_def.aw_a);
     end
 
+    // Flush a held response; synchronous owner state cannot change between clocks.
+    w0(32'h90, 0, 32'h55aa_1234);
+    @(negedge clk); s0_araddr = 32'h90; s0_arlen = 0;
+    s0_arvalid = 1; s0_rready = 0;
+    @(posedge clk); while (!s0_arready) @(posedge clk);
+    @(negedge clk); s0_arvalid = 0;
+    while (!s0_rvalid) @(negedge clk);
+    #3; reset_n = 0;
+    #1;
+    if (dut.rd_owner[0] !== 2'd1) begin
+      errs = errs + 1; $display("[FAIL] read owner changed asynchronously");
+    end
+    repeat (3) @(negedge clk);
+    reset_n = 1;
+    @(negedge clk);
+    if (s0_rvalid || s1_rvalid || dut.rd_owner[0] !== 0) begin
+      errs = errs + 1; $display("[FAIL] stale response after reset");
+    end
+    r1(32'h90, 0);
+    if (rbuf1[0] !== 32'h55aa_1234) begin
+      errs = errs + 1; $display("[FAIL] owner recovery after reset");
+    end
     if (errs == 0) $display("==== CROSSBAR ALL PASS ====");
     else $display("==== %0d ERRORS ====", errs);
     $finish;

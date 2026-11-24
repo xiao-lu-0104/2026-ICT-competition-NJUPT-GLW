@@ -516,7 +516,8 @@ module soc_top_dual64 #(
   reg dm_werr_act, dm_werr_b;
   reg dm_rerr_act;
 
-  always @(posedge clk_fast or negedge rst_n_dat) begin
+  // P02: DMA route ownership must not move BRAM addresses between clocks.
+  always @(posedge clk_fast) begin
     if (!rst_n_dat) begin
       dm_w_fir_q <= 1'b0; dm_w_sram_q <= 1'b0; dm_w_busy <= 1'b0;
       dm_r_fir_q <= 1'b0; dm_r_sram_q <= 1'b0; dm_r_busy <= 1'b0;

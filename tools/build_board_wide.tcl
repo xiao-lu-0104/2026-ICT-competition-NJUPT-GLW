@@ -50,6 +50,25 @@ if {[llength $argv] > 6 && ([lindex $argv 6] eq "perf")} { set synth_dir Perform
 set opt_dir Explore
 set extra_fanout 0
 if {[llength $argv] > 7 && ([lindex $argv 7] eq "fan")} { set extra_fanout 1 }
+# Optional 9th argument: CPU MMCM divider; 0 preserves 18.5 (70.270270MHz).
+# Data clock stays 130MHz. Require matching build metadata for non-default clocks.
+set cpu_div 0
+if {[llength $argv] > 8} { set cpu_div [lindex $argv 8] }
+if {![string is double -strict $cpu_div] || ($cpu_div != 0 && ($cpu_div < 16.25 || $cpu_div > 20 || abs($cpu_div*8-round($cpu_div*8)) > 0.00001))} {
+  error "CPU divider must be 0 or 16.25..20 in steps of 0.125"
+}
+if {$cpu_div != 0} {
+  set meta [file join [file dirname $init_file] build.json]
+  if {![file exists $meta]} { error "Non-default CPU clock requires firmware build.json" }
+  set mf [open $meta r]; set mt [read $mf]; close $mf
+  if {![regexp {"cpu_hz"\s*:\s*([0-9]+)} $mt -> fw_hz]} {error "Missing firmware cpu_hz"}
+  set target_hz [expr {round(1300000000.0/$cpu_div)}]
+  if {$fw_hz != $target_hz} {error "Firmware cpu_hz=$fw_hz mismatches MMCM $target_hz"}
+}
+# Optional 10th argument selects a reproducible placement strategy.
+set place_dir ExtraTimingOpt
+if {[llength $argv] > 9} { set place_dir [lindex $argv 9] }
+if {$place_dir ni {ExtraTimingOpt Explore}} {error "Placement strategy must be ExtraTimingOpt or Explore"}
 set_param general.maxThreads $build_threads
 set sources [list \
   src/m0-Kernel/CORTEXM0INTEGRATION.v src/m0-Kernel/cortexm0ds_logic.v \
@@ -62,19 +81,21 @@ read_verilog [glob [file join $root src fir *.v]]
 read_xdc [file join $root constraints soc_top_board64.xdc]
 synth_design -top soc_top_board64 -part xc7a100tfgg676-2 \
   -directive $synth_dir \
-  -generic [list P_INIT_FILE=$init_file P_CLK_FAST_HZ=130000000 P_DATA_DW=$dw P_SCHED_EN=$sched_en]
+  -generic [list P_INIT_FILE=$init_file P_CLK_FAST_HZ=130000000 P_DATA_DW=$dw P_SCHED_EN=$sched_en P_CPU_DIVIDE=$cpu_div]
 set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets -of_objects [get_pins clk50_IBUF_inst/O]]
 set_clock_groups -asynchronous \
   -group [get_clocks -of_objects [get_pins clkgen_inst0/mmcm_inst0/CLKOUT0]] \
   -group [get_clocks -of_objects [get_pins clkgen_inst0/mmcm_inst0/CLKOUT1]]
 source [file join $root constraints axi_fifo_gray.tcl]
 write_checkpoint -force [file join $out synth.dcp]
+source [file join $root tools check_bram_reset.tcl]
+check_bram_reset $out
 report_utilization -hierarchical -hierarchical_depth 3 -file [file join $out synth_util.rpt]
 report_timing_summary -file [file join $out synth_timing.rpt]
 report_timing -max_paths 20 -file [file join $out synth_paths.rpt]
 if {$mode eq "synth"} { puts "WIDE SYNTH DONE: $out"; exit }
 opt_design -directive $opt_dir
-place_design -directive ExtraTimingOpt
+place_design -directive $place_dir
 phys_opt_design -directive AggressiveExplore
 if {$extra_fanout} { phys_opt_design -directive AggressiveFanoutOpt }
 write_checkpoint -force [file join $out placed.dcp]

@@ -1,21 +1,38 @@
 # BASELINE 与工作日志
 
-最后更新：2026-11-18。用途：新 AI、新会话和队友从本文件恢复项目状态；**先读本文件，再读 [优化计划勾选表与实施交接](优化计划勾选表与实施交接.md)**。后续工作在本文件末尾追加日志，更新当前基线摘要，历史记录不删除。
+最后更新：2026-11-24。用途：新 AI、新会话和队友从本文件恢复项目状态；**先读本文件，再读 [优化计划勾选表与实施交接](优化计划勾选表与实施交接.md)**。后续工作在本文件末尾追加日志，更新当前基线摘要，历史记录不删除。
+
+最新安排（L077，2026-11-24）：用户确认11月26日以L054纯串口展示，音频只在报告/PPT中列扩展计划与已完成准备；等模拟转接线到货后再做采集/出声/FIR听测。音频V7已完成离线签核及首次板上数字检查，启动TX欠载4、三段稳态增量0，但模拟未验收。当前已停止音频并JTAG恢复L054，启动/p/k/b/e均通过，COM12已释放，SPI Flash未写。原V7数字测试证据保留logs/board_audio_1124_v2，恢复证据logs/board_audio_1124_restore_l054。
 
 
-最新进度入口（2026-11-18重叠版自动板测完成）。当前已验收且正在板上运行的位流为 `logs/board128_build_overlap/soc_board128.bit`，正常固件firmware_ab_release_v2（9160B）。10次重新配置启动、19次同负载A/B、10组p及k/e/s/w/AUZ全部通过，输出误差0。4×504样本的A/B中位数为CPU3619/HW540 CPU周期（51.50/7.68微秒），同版CPU对比约6.70倍；相对前一串行硬件调度775周期，处理窗口缩短30.32%、吞吐增加43.52%。CPU70.270270MHz、数据130MHz，资源13192 LUT / 8831 FF / 18 RAMB36 / 167 DSP，WNS/WHS +0.118/+0.036ns。原始数据与统计位于logs/board_overlap_validation，详情见L033。ab_patch_v2保留回退。
+最新材料入口（L081，2026-11-24；排期L075，硬件及展示安排L077）：用户确认11月26日只交材料，允许继续优化至12月3日，演示视频可纯串口、12月3日前完成。旧24日晚开发硬截止撤销，历史日志不删除。当前报告按50页初赛底稿整合，并经L078全文措辞及L079术语、图文排版修订为49页完整报告，替代L072的13页压缩版；完整项目PPT提纲（依据赛题≤15页总计，原18页建议撤销）及串口视频脚本已准备，对应Word、PPT文件制作、两类视频验收及完整源码提交包仍待完成；提交物逐项状态见[决赛提交物清单](../../提交/决赛提交物清单.md)。用户自行接线，期间不操作JTAG/串口。用户说明JP2接线自己有把握、电源为数控可调，不再重复追问针1；实际5V设置、接线/上电及音频实测仍待完成。材料入口见[新排期](11月26材料与12月3演示安排.md)、[创新点与PPT提纲](从初赛到决赛的创新点与PPT提纲.md)。
 
-当前固件参数为 `-SchedDemo -PrintBase 12288`，正常固件firmware_ab_release_v2、专用仿真firmware_ab_test_v2。当前HDL为重叠版fir_sched，已完整重新综合/布局/布线。旧串行控制器源码位于logs/overlap_source_before/fir_sched.v，已验收ab_patch_v2与takeover_v2位流保留回退。音频SoC接入及剩余CDC/复位审查继续开放。
+最新音频进度（L071，11月23日）：V7已完成CPU71.724138MHz/数据130MHz的全量实现、功能回归、最终CDC/IO/载荷/INIT审计，并生成独立音频候选 `logs/audio_release_master130_v7/soc_board_audio.bit`（SHA256 `89c7ac2419f2ea28a0db831331331727ab4ca485769c391e097b547b189f6123`）。尚未下载或实物验收，P14总项不勾选。音频候选关闭scheduler、与CPU共享一套四路FIR；评分L054及原冻结包保持不变。用户已恢复板卡，17点L054复连全命令验收通过；现正由用户准备ADC/DAC接线；用户确认JP2接线自己有把握，使用数控可调电源，实际5V设置和接线完成/上电仍未验收。详见[音频SoC候选收敛与交接](音频SoC候选收敛与交接.md)及[逐针接线表](音频V1引脚与时钟核对.md)。
 
-最新排期（2026-11-18用户确认）。23日前完成性能成绩和可靠性收尾，24日集中测试音频，器材预计19日到货。18–22日完成主线开发与验收，23日复测冻结，25–26日完成材料并提交。逐日任务与验收见计划表开头，本排期优先于下方早期里程碑建议。音频SoC接入尚未完成，22日前需落实最小接入准备与预检，保障24日测试可执行。
+最新进度入口：11月23日最终复测与性能镜像冻结已完成（L064），正常镜像仍为同一L054，性能冻结包logs/release_final_20261123_v1；首次系数N256窗口本轮中位7.264μs，保留系数7.222μs，详见[23日性能冻结与24日截止清单](23日性能冻结与24日截止清单.md)。下述L054原19日验收统计保留历史，不把较好旧中位替代本轮结果。
 
-最新A/B板测已完成，当前入口与成绩以首段及L030为准。L027–L029保留仿真、候选构建和当时连接未恢复的过程记录。
+最新进度入口（2026-11-19，P09 71.724MHz验收完成，L054）。当前交付并已恢复到板上的正常位流为 `logs/board128_build_p09_cpu71_eco/soc_board128.bit`，SHA-256 `cd493933d9f374a2bffe151ba2759d53fdd44435b01c832f83f35a42d25ce1b5`；正常固件 `logs/firmware_p09_cpu71/fw.bin`，9168B，SHA-256 `a19783b66463071b605c4f694710c7913b8a7d3559f5e14150ac13ca17949c5f`。CPU 71.724138MHz（相对L044 +2.07%），数据域仍130MHz，四路FIR不变。该版本是已审计的局部clock/INIT ECO，不冒称全量新综合；网表/源差异证明及最终STA/CDC/INIT审计见L052–L054。正常版10次启动、19次A/B、10组p及所有演示通过；同频延迟版另10次启动/20个N256块全部误差0，随后正常版全功能恢复复检通过。连续2016点中位7.682μs，DMA引擎2016.97MB/s，预配置后N256 CPU窗口中位7.222μs。资源12924 LUT/8876 FF/18 RAMB36/167 DSP，WNS/WHS +0.035/+0.036ns，内部+0.1ns未达。旧L044与overlap保留回退；72.222MHz全新实现最终−0.110ns、36个setup失败，未采用。
 
-当前开发状态（2026-11-18后续）。工作区SRAM控制器已推进为P02同步复位候选，完成回归/实现，尚未上板；当前正式已验收镜像仍为overlap版L033，不能把工作区候选当成已板测版本。当前C源码对应已验证的9160B AB固件。旧串行控制器备份在overlap_source_before，旧位流保留回退。下一优先级为FIFO CDC物理约束与BRAM复位告警等可靠性收尾，再评估CPU实现优化。
+当前固件参数为 `-SchedDemo -PrintBase 12288 -CpuHz 71724138`，当前正常固件firmware_p09_cpu71（9168B），历史正常firmware_ab_release_v2和专用仿真firmware_ab_test_v2保留。调度RTL仍为已完整实现的重叠版fir_sched；当前CPU71基于L044冻结布线的局部clock/INIT ECO，完整证明与复核见L052–L054。旧串行控制器源码位于logs/overlap_source_before/fir_sched.v，已验收ab_patch_v2与takeover_v2位流保留回退。当前AXI双域P02验收完成；音频SoC接入及未来新增时钟域的CDC/复位审查尚未完成。
+
+最新排期以L072和本文件首段为准：24–26日优先完成当前报告/PPT内容，26日提交材料；候选优化与音频实物继续至12月3日，视频可纯串口、无需等音频。L054和11月23日统计继续作为正式材料基线，V7离线签核/位流已完成但未上板。原11月23日安排保留在历史日志中，不再作为24日晚强制停工依据。
+
+最新A/B及独立延迟板测已完成，当前入口与成绩以首段及L054为准。L027–L029保留仿真、候选构建和当时连接未恢复的过程记录。
+
+历史开发状态（21–22日出差期间离线收尾，详见L062–L063）。P10两种实现及一次限定clock优化最终均时序失败，本轮未采用；默认rounder已字节级恢复，候选仅保留在独立sim/model中供等价测试，P10总项不勾选。已核对L054原manifest中37个硬件RTL/XDC当前全部匹配；新增音频/测试文件未接入主线，构建工具修改不包含在这37项内。L054仍按L052–L054已验证clock/INIT ECO重建，不能把全量构建当作同一位流。音频单样本/四路连接层及完整串行链路离线仿真已通过，尚无SoC接入、引脚/CDC物理签核或实物验收。用户21–22日出差无板，离线工作先行，23日性能可靠性复测冻结、24日音频安排保持。
 
 初赛到当前版本的更新与性能对照见 [初赛与当前版本对照](初赛与当前版本对照.md)，区分初赛报告、受控仿真、当前板测和后期版本间收益。
 
-## 提交硬截止与冻结规则（用户明确要求，2026-11-16）
+## 当前提交与开发规则（2026-11-24更新）
+
+## 当前排期（2026-11-24用户更新，优先于下文历史日程）
+
+11月26日交材料，优化可继续至12月3日；演示视频在12月3日前完成即可，可只有串口，不依赖音频。本轮材料采用L054已验收统计，音频V7单列候选。原“24日晚全部开发停止”不再适用。详见[最新材料与演示安排](11月26材料与12月3演示安排.md)。
+
+
+## 原提交硬截止规则（2026-11-16历史，已被上述新安排替代）
+
+以下保留旧要求作为过程记录，不再约束当前开发停止日期。
 
 - **2026-11-26：提交所有作品。**具体上传截止时刻以赛方通知为准，不默认可拖到当日午夜。
 - **2026-11-24：必须完成全部拟交付优化、最终硬件和软件并冻结。**25–26 日预留约两天整理报告、PPT、演示视频、核对产物及提交。
@@ -46,9 +63,9 @@ SoC 决赛主线：四路 FIR + 128 位数据面，优先性能，然后不降�
 
 用户已明确不同意为面积切成双路。保留四路，不再使用“两路可接近四路吞吐”的旧推断。指定 Cortex-M0 源码不修改、不再分发；本地许可文件位于 `src/m0-Kernel/`，不在 Git 中。
 
-当前代理继续实现。P01/P04及P05固定块自动调度已有板测反馈，下一步优先完成同输入/系数/块数/窗口的调度性能对比，并推进P14音频SoC接入与后续实物联调。所有实验状态和失败记录在末尾日志保留。
+当前代理继续实现。P01/P04、P05重叠调度与当前范围P02已验收；下一步补齐P00c评分计时，再择优实施一个性能/面积机会项。24日音频安排保持。所有实验状态和失败记录在末尾日志保留。
 
-## 2. 历史已上板基线 B128-N504（当前版本见首段及L025）
+## 2. 历史已上板基线 B128-N504（当前版本见首段及L054）
 
 | 项目 | 当前值 / 对应文件 |
 |---|---|
@@ -72,9 +89,9 @@ SoC 决赛主线：四路 FIR + 128 位数据面，优先性能，然后不降�
 
 本次串口标识 `n=504`、`PERF cpu_hz=70270270` 与上述镜像一致；板上反馈并未提供设备读回 bit 哈希，因此“已上板”依据为用户按上一轮镜像指导操作的反馈，不是独立 JTAG 校验。
 
-当前最重要限制：数据域时序刚过线；复位/IRQ/格雷码约束及 FIFO 跨域数据需继续审查；没有硬件性能计数器；新版 w / A-U-Z 已获用户确认通过（未附完整日志）；没有功耗测量、CPU 提频、实时 I²S。新增板测通过并不改变原有仿真日志中 UART 阶段未完成的事实。
+该历史版本当时的限制：数据域时序刚过线；复位/IRQ/格雷码约束及 FIFO 跨域数据需继续审查；没有硬件性能计数器；新版 w / A-U-Z 已获用户确认通过（未附完整日志）；没有功耗测量、CPU 提频、实时 I²S。新增板测通过并不改变原有仿真日志中 UART 阶段未完成的事实。
 
-## 3. 三种性能口径，禁止混用
+## 3. 早期三种性能口径（后续对齐见L045–L054，禁止混用）
 
 1. **FIR 核/流接口**：四路输入和输出各为 64 bit，AXI R/W 可并发。既有 RTL 测试 CONT N=256 为 76 数据域周期，约 3.37 samples/cycle；独立首块为 121 周期。该核级结果没有因为软件整拍优化而更新，尚未由板上硬件计数器独立复测。
 2. **单次 DMA 拷贝**：读、写同批载荷并行，载荷字节只计一次。128 位 @130 MHz 理论拷贝带宽 2080 MB/s。16 KB 内存路径仿真 1041 周期、约 2046 MB/s，为首 AR→末 B 引擎窗口，非板上软件提交窗口。
@@ -802,6 +819,486 @@ DRC 0 Errors /35 Warnings /120 Advisories，相对overlap43警告减少8，但RE
 ### L039｜README同步决赛现状（2026-11-18）
 
 用户已自行push上一提交，指出README仍旧。核对README确认主表、架构、命令、构建入口仍以初赛64位为主。更新README为决赛128位与重叠调度主入口，分别列L033已板测版与L037未上板同步复位候选，注明资源、时序、公开6通道/内部私有上下文、A/B计时范围与剩余BRAM告警。加入p/k/s/b/e/w及独立构建/整机AB命令，补齐页1地址窗口、目录位置与源码/本地生成物边界，初赛数据改为历史对照链接。Markdown内部链接及git diff --check检查通过；仅文档变化，不重跑硬件回归。此次仅本地归档，不自动push远端。
+
+### L040｜P02同步复位版完整自动上板验收（2026-11-18）
+
+用户确认已接入FPGA并授权测试。COM12识别为CP210x（VID:PID10C4:EA60），DTR/RTS均false，115200 8N1。复用已验收capture/program脚本，独立目录logs/board_p02_validation；核对候选位流SHA后打开串口，再通过已识别Digilent210251A08870/唯一XC7A100T、3MHz JTAG下载。程序与采集进程均正常结束ALL PASS，串口和硬件管理器已释放。50条结构化记录及原始串口、统计和程序日志归档，validation_audit.json更新真实板测状态、日志哈希，冻结输入指纹重新全部核对一致。
+
+10次JTAG重新配置启动（非断电冷启动）、19次b、10次p、2次k、2次e、3次s、完整w及A/U/Z各一次全部通过；故障注入两次均0→5077→0。两次k均DMA c528/rb=wb8192/rw2/ww0/bst2，FIR c73/run72/in=out64/iw=ob0/bl256，与旧版一致。
+
+| CPU周期窗口 | 最小 / 中位 / 最大 | 次数 |
+|---|---|---|
+| CPU调度4×504 | 3616 / 3621 / 3629 | 19 |
+| 硬件调度4×504 | 538 / 539 / 540 | 19 |
+| 启动STREAM | 3617 / 3617 / 3629 | 10 |
+| DMA LONG | 484 / 485 / 486 | 10 |
+| FIR RETRIGGER | 19019 / 19021.5 / 19028 | 10 |
+| N256软件E2E | 53830 / 53937 / 53951 | 10 |
+
+A/B配对加速比中位6.718倍，CPU/HW中位时间51.530/7.670微秒，共2016点，所有输出逐位一致。窗口沿用L033定义。相对旧overlap板测CPU中位+0.055%、HW中位-0.185%、LONG不变、RETRIGGER+0.013%、E2E+0.015%。区间重叠，不对微小变化做单因素归因，不宣称新性能收益。此次主要完成本地同步复位修复及Gray物理约束后的板级回归验收。
+
+当前入口更新为board128_build_p02_reset，SHA35aad750ccc6102564594361f40a40d8d9716f0403d8174a048fc8ba94f06b5f。资源/STA和原始告警沿用L037；+0.049ns通过但低于旧+0.118ns及内部0.1ns目标，旧版保留回退。P02仍不勾选，上游crossbar/merge异步状态驱动BRAM读地址和FIFO RAM协议边界继续处理。上板命令回归未代替在途物理复位试验。README、计划和对照入口同步最新验收状态。
+
+### L041｜P02上游同步复位及FIFO压力验证（2026-11-18，进行中）
+
+用户要求继续。为避免给每次SRAM读增加首拍延迟，先评估将直接参与BRAM读地址路径的axi_crossbar/axi_merge64/dma6本地事务状态统一改为同步复位，数据握手逻辑和运行周期保持。旧源备份logs/p02_upstream_before。域复位必须跨过有效时钟沿，系统复位同时flush两域及所有主从，指定CPU核未改。10个memory回归通过（新纳入crossbar）；merge新增读响应背压复位与AW已接收/W未到时复位两例通过；DMA wide中途复位改为非时钟沿断言避免测试竞争。补强crossbar用例检查读响应停顿期间复位断言不会在时钟沿之间改变rd_owner、复位后无旧响应、新主机可重取所有权，单独回归通过。
+
+新增tb_async_fifo，异步10ns/14ns时钟且边沿不重合，4/8/16深度，各三轮随机push/pop、满空/回绕、两次满FIFO双域复位flush、末轮完整排空，模型逐条顺序比较并检查Gray相邻值单bit变化，全部通过（memory_p02_fifo_depths）。使用顶层同类按域两级释放同步器；测试不代替物理亚稳态分析。未改FIFO RTL。后续回归入口纳入async_fifo和crossbar。
+
+上游候选正在board128_build_p02_upstream做综合，正常9160B固件不变；计划先检查新网表RAM异步驱动再决定是否布局布线，避免先花时间做无效实现。脚本logs/p02_upstream_work/check_synth.tcl已准备REQP-1839及RAM地址/使能/WE扇入异步寄存器清单。当前尚无新网表签核或板测结论。板上和正式入口保持L040同步复位版；源码已是后续候选，不可与L040位流混称同版本。
+
+### L042｜P02完整BRAM控制路径同步复位候选（2026-11-18，进行中）
+
+第一阶段上游综合与结构审计完成（board128_build_p02_upstream），13240 LUT/8473 FF/18 BRAM/167 DSP为综合数值。Crossbar/merge/DMA本地异步状态已移除；新审计显示顶层DMA路由dm_r/w状态及FIR wrapper页/地址/计数等也驱动BRAM控制，总异步源条目200。REQP-1839仍达到规则上限，未放行，也未对规则豁免。
+
+继续把soc_top_dual64的DMA路由always块与fir_wrap六个本地always块改为同步复位。顶层CPU/数据域两组复位同步器的异步置位/同步释放保持原样，指定CPU源码不改，FIFO RTL不改。不增加数据流水级或读写响应周期。旧两个文件补存于p02_upstream_before。三深度FIFO压力测试又加入epoch不同数据标记避免旧数据相同值掩盖错误，memory_p02_fifo_epochs通过。
+
+新增tools/check_bram_reset.tcl并接入完整构建综合后检查：BRAM地址不允许任何异步复位FF驱动；使能/WE仅记录允许的rst_dat_s2第二级域复位抑制源，其余异步来源报错中止。允许项不做DRC waiver，仍须在最终协议/复位行为审查中说明。reset_n关闭SRAM读写使能，地址和写payload均应由同步状态产生；不得以此检查代替功能及最终实现签核。
+
+启动11项memory（包含FIFO/crossbar）、11项FIR、CPU同固件AB和完整128位调度版构建board128_build_p02_domains，输入指纹在source_manifest.json。日志p02_complete_memory/fir/system_console.log与p02_domains_work/build.log。正常9160B固件保持不变。当前仍在回归/综合，不声称候选已签核或已板测；板上入口继续L040。后续优先检查结构拒绝条件、最终STA/DRC/CDC与同负载板测，P02继续开放。
+
+### L043｜P02寄存提交、持续时钟与严格零异步RAM控制候选（2026-11-18，进行中）
+
+复核AMD UG473（v1.14，第28页）要求全部BRAM端口输入满足相对时钟的setup，不能仅凭“复位抑制”分类认为EN风险关闭。撤销L042结构检查对18个域复位使能来源的允许项。L042 domains实现已主动停止，NOT_RELEASED.txt标明中间候选、未上板；其CPU AB3896/532、2016点误差0与模型结束时刻7646312625ps已通过，保留为无提交级的对照。后续commit初始构建也在加入板级时钟修复时停止，未作为发布产物；两次停止均未影响L040板上运行。
+
+SRAM写入新增已接受W的地址/数据/strobe及valid寄存提交级；复位禁止新接收，但复位首沿可完成此前已经接受的写入，不能写入下一笔未接受W。B最早在提交沿被握手，CPU/DMA写后读语义保持，正常总线响应不额外插拍。SRAM读使能改由同步状态/握手条件产生，不再由异步reset_n直接门控；复位期间允许不可见的读保持寄存器更新，RVALID仍关闭。
+
+128位FIR输出同样增加寄存提交级，F_DRAIN等到最后一笔RAM写提交才置DONE/清busy；64/32位路径保持原行为。预计128位每块额外1数据周期完成延迟，实际CPU与硬件调度影响须实测，不降低四路核峰值。P01计数定义仍是START→最终out_fire，不计提交排空周期；计数器在F_DRAIN停止周期计数，延迟到提交后冻结，故c/run定义不变，不能混称完整DONE延迟。
+
+板级按钮复位与MMCM复位解耦，clockgen reset_n接常1，按钮仍通过reset_n & LOCKED复位SoC。这样在逻辑复位期间时钟持续运行，同步清空和已接受写提交可完成，启动仍由LOCKED门控。新增tb_board_reset使用真实MMCME2/BUFG模型，验证按钮保持时MMCM可锁定、两域时钟持续、两域/FIFO清空、非时钟沿释放同步及再次复位恢复，system_p02_commit_clock通过。该测试不是独立丢失外部振荡器的故障恢复承诺。
+
+新测试补强：SRAM最后W已接受但B未消费时复位，检查已接受数据保留、无旧B；FIR DONE断言后直接检查最后一个BRAM字已更新，避免CSR读取延迟掩盖过早完成。memory_p02_commit_final 11例、fir_p02_commit_final 11例均通过；CPU AB仍在system_p02_commit_final_ab运行。严格check_bram_reset禁止全部RAM地址/EN/WE扇入异步复位FF，不安装任何waiver或允许项；用仅剩使能例外的domains综合网表做新反向拒绝测试，运行中。
+
+最终完整构建board128_build_p02_final已启动，源指纹在source_manifest.json，9160B固件未改。需要严格综合结构检查、最终结构/STA/Gray/DRC/CDC、BRAM INIT核对与重复板测全部完成后再替换L040，当前不宣称P02完成。官方依据：https://docs.amd.com/api/khub/documents/9gZGbqBxtlKXxBfkBt~lAg/content 。
+
+### L044｜P02最终交付验收与板上基线替换（2026-11-19）
+
+**结论：L043候选已完成完整实现、审计、回归及自动板测，当前范围P02可以勾选。** 四路FIR数学路径、128位数据面、70.270270/130MHz及9160B固件不变。板上已替换为p02_margin；L040与L033保留回退。
+
+实际改动：crossbar/merge/DMA及顶层路由、FIR wrapper的本地事务状态改同步复位；SRAM及128位FIR输出用寄存的地址/载荷/有效提交RAM；FIR新增F_DRAIN，最后RAM提交后才DONE。按钮只复位逻辑，MMCM持续运行，启动仍等LOCKED。SRAM允许复位首沿提交此前已接受W，但不能接受后续W；内存不清零，旧响应丢弃。FIR每块多1个数据域提交周期，P01 c/run仍截至最终out_fire，不含F_DRAIN，不可当完整DONE窗口。未改指定CPU核，未做FFA/提频/缓存/多outstanding/IRQ-WFI。
+
+验证范围：11个memory配置（含FIFO）、11个FIR、1个CPU整机A/B、1个真实MMCM板级复位，共24个回归配置通过。FIFO用6组深度/时钟比例实例，覆盖写快、读快、同频异相、随机停顿、满空/回绕、满FIFO复位、epoch隔离和最终排空；日志memory_p02_fifo_ratios替换memory_p02_commit_final中的旧FIFO结果，其余10例保持。FIR及CPU分别见fir_p02_commit_final、system_p02_commit_final_ab；CPU3896/HW532周期、2016点err=0。system_p02_final_clock含真实MMCME2/BUFG、按钮保持/释放/再次复位，以及模型2ns短脉冲恢复。2ns是RTL模型覆盖，不是板级最小脉宽实测；独立停钟/单端复位不在验收范围。
+
+最终实现：12924 LUT、8876 FF、18 RAMB36、167 DSP；WNS/WHS/WPWS +0.045/+0.036/+2.716ns，setup/hold/PW失败0，CPU组WNS +0.324ns。内部0.1ns目标尚未达到。基础final实现WNS为0.000ns，improve_board_margin对相同RTL/固件做一次布线后clock_opt/hold_fix，临时0.100ns用户setup uncertainty在签核前恢复0.000；器件本征jitter/phase uncertainty保留，工作时钟未变。最终选择margin位流。
+
+严格check_bram_reset覆盖全部18个BRAM的ADDR/EN/WE扇入，无异步复位FF来源，不设例外/waiver。最终DRC无REQP-1839，独立完整报告0 Errors、19 Warning violations、120 Advisories（与write_bitstream的18条warning消息计数不同）。仍有既有布局/DSP流水提示；综合读取旧XDC有2条unsupported-if critical warning，构建在综合后显式设置实际时钟网络CLOCK_DEDICATED_ROUTE，不能将所有工具阶段写成零告警。负向测试p02_bram_negative及p02_commit_negative分别正确拒绝旧地址源与18个复位使能来源。
+
+CDC：10组/44位Gray约束全MET，最大实际skew1.290ns，限制6.153ns。最终报告归类2128行FIFO载荷、15行指针同步、2行IRQ同步，无未归类项；这是报告行数，不是独立信号数，更不等于report_cdc不再报告协议跨域。audit_fifo_payload在私有只读检查点reset_timing后重建原始时钟，避免clock_groups覆盖max_delay：5通道全部通过，CPU→数据预算12.307ns、反向22.769ns，最小slack5.605ns、最大载荷delay6.735ns。未写回DCP/bit、未放宽正式STA；每次新实现须重新审计。报告logs/p02_margin_payload及p02_margin_work/cdc_classification.json。IRQ保持到清除的既有电平协议及源寄存/目标同步审查通过，完整ISR/NVIC/WFI仍未实现。
+
+固件初值：16 SRAM bank逐个重建全部INIT，9160B逐字节一致；source_manifest硬件输入指纹与当前文件完全匹配。最终位流 `logs/board128_build_p02_margin/soc_board128.bit`，SHA-256 `f5c67d758d093b93661c26dad8005fa8478b4fed671d4feb76655faf199d618d`。固件 `logs/firmware_ab_release_v2/fw.bin`，SHA-256 `81305a7992e4ad8c9e3822f603e7b0c3fcb48daaea56d1911da6b48dbf19b00f`。签核索引为该build目录validation_audit.json，含源码/工具/串口/统计哈希。
+
+板测：COM12，115200/8N1，Digilent JTAG 3MHz，10次重新配置启动（不是10次断电）全部通过；19次b、10次p、2次k、2次e、3次s、完整w和A/U/Z均通过。FIR/STREAM/调度/A/B误差0；故障注入两次均0→5077→0。logs/board_p02_final_validation_v2下serial_raw.txt、results.json、summary.json及下载日志完整保存，串口/硬件管理器已释放。
+
+| 窗口 | 最小 / 中位 / 最大CPU周期 | 解释 |
+|---|---|---|
+| CPU调度4×504 | 3606 / 3615 / 3623 | 中位51.444μs |
+| 硬件调度4×504 | 540 / 540 / 543 | 中位7.685μs，约262.34MSa/s；配对加速中位6.689倍 |
+| DMA LONG 8192B | 484 / 485 / 488 | 软件配置+复制+轮询，约1187MB/s |
+| FIR RETRIGGER 504×100 | 19019 / 19020 / 19028 | 约186MSa/s，含CPU启动/轮询 |
+| N=256软件E2E | 53803 / 53828.5 / 53843 | 约334.2kSa/s，含打包/DMA/检查，UART在外 |
+
+k两次均DMA c=528、rb=wb=8192、rw=2、ww=0、bst=2；约2016.97MB/s。FIR c=73/run=72、in=out=64、iw=ob=0、bl=256。A/B排除初始CSR配置、输入生成、输出毒化、校验和UART；CPU路径运行中每块配置/轮询计入。该2016点窗口不能替代评分用同N=256系统总延迟，FIR计数与旧76周期边界仍需P00c统一。
+
+相对L040：LUT减少318（约2.40%），FF增加377（约4.44%），BRAM/DSP不变；HW中位539→540周期（约+0.19%），DMA LONG485不变。其他微小周期变化不作为新增性能收益；本轮主要收益是复位可靠性与RAM控制告警消除。相对串行硬件775→540周期的历史受控优化收益仍为用时−30.32%、吞吐+43.52%。
+
+失败/中断记录：第一次自动板测目录board_p02_final_validation在Vivado冷启动等待期间UART先超时，脚本在正式编程循环前检测failed并停止，没有下载新位流。加入programmer_ready握手、初始化最长600s/单次下载120s、双向失败标志后，在独立_v2目录完成全部验收。这是脚本启动同步问题，非板上功能失败。此前domains与commit两次主动停止的中间构建仍标NOT_RELEASED，不进入交付。
+
+交接下一步：先P00c统一核吞吐及N=256系统延迟，再根据关键路径/资源报告选择P09或P10/P11中的一个机会项；当前P03历史overlap +0.118ns完成记录保留，新增P03b记录当前+0.1ns机会目标未完成。23日性能可靠性冻结，24日音频，25–26日材料。当前P02关闭不覆盖未来音频域、独立时钟停止或独立单端复位，新接入必须重新审查。
+
+### L045｜P00c核级计时对齐（2026-11-19）
+
+仅改tb_fir_wrap_quad和tb_fir128_dma，加入独立边沿记分板；未改RTL、固件或位流，正式版本仍L044。发现旧76周期是CTRL总线任务调用前至o_done观察的窗口，CONT实际引擎接受至末输出72周期；当前128位末输出后1周期RAM提交/DONE，接受至DONE73周期。独立干净系数块c=73、run=72是清历史额外1周期，含义与CONT总完成73不同。详见[P00c性能计时边界](P00c性能计时边界.md)。不是新增算术性能收益。
+
+首轮fir_p00c_edges两例通过；补DONE边界断言后最终fir_p00c_edges_final覆盖fir128_dma、fir128_sched、wrap_quad三例。编译初次因测试台clk声明晚于monitor使用被拒绝，已调整声明顺序后重新编译，未触及硬件。新增N256独立块/CONT零输出校验、既有非零数学参考、计数冻结及每次DONE边界对比保留。原日志不覆盖。
+
+P00c仍部分完成：下一步完整N256系统链路、软件提交窗口和板测；当前3.37/3.556/3.507均对应不同窗口，不能混写排名成绩或宣称提升。当前已上板成绩、资源及哈希不变。
+
+### L046｜P00c完整N256链路基准及真实CPU仿真（2026-11-19）
+
+新增fir_latency.c、build_firmware -LatencyTest独立模式及tb_soc_perf的latency128。首块脏系数、第二块干净系数，预配置DMA LONG/512B，正式输入和golden，打包/配置/校验/UART均在CPU窗口外；运行中FIR启动/轮询计入，超时/错误中止，误差必须0。仿真3312B、UART版本3352B，两者编译通过；正常9160B固件重编译SHA仍81305a...b00f，与L044逐字节一致。P01头文件注释修正为stream组数及末out_fire边界，不改寄存器或RTL。
+
+perf_p00c_latency完整CPU仿真PASS：两次最大误差0、CPU窗口各504周期≈7.172μs；首搬入AR→末搬出B601/604数据周期≈4.623/4.646μs。首次FIR接受→末输出117、第二次73周期，最后提交额外1周期。第二次核节省44周期但轮询相位使总窗口未降，不能宣称对应系统加速。阶段事件与解释见P00c性能计时边界，原始日志与latency_summary.json在该回归目录。首次编译因lrun声明顺序失败，调整测试台后重编译通过；Windows临时obj锁文件按现有脚本验证实际xsim快照，最终退出0。
+
+仅测试台/固件/构建入口变更；板上仍L044，未称新增板测。P00c核计时和完整链路仿真完成，板测仍待办，整项不勾选。下一步制作经源指纹/INIT核对的独立固件候选，重复板测后恢复正常镜像；不复用硬编码旧native504的补丁脚本。硬件资源/时序成绩不变。
+
+### L047｜P00c 独立延迟测试位流候选（2026-11-19）
+
+**结论：已产出独立测试候选（固件 + 位流 + 审计证据），但尚未上板，P00c 不勾选。** 正式交付版本仍 L044，`logs/board128_build_p02_margin/soc_board128.bit` 与 9160B 正常固件未动（复核 SHA-256 仍为 `f5c67d75…618d`，与 L044 一致）。
+
+目标与起点基线：为 P00c 系统延迟板测准备独立固件镜像的候选位流，硬件配置/时钟/约束与 L044 保持一致。
+
+改动文件与实际行为：本次**未修改 RTL、时钟、约束、构建脚本、测试台或计划表**。新增内容均在 `logs/` 下：固件候选 `logs/firmware_latency_uart_candidate/`；候选实现 `logs/board128_build_p00c_latency/` 与裕量候选 `logs/board128_build_p00c_latency_margin/`；审计工作目录 `logs/p00c_lat_work/`（`audit.tcl`、`verify_bram_init.py`、`make_manifest.ps1`、三份 console 日志）；FIFO 载荷审计 `logs/p00c_lat_margin_payload/`。
+
+设计决定 / 寄存器和语义变化：无。未改固件功能（`-LatencyTest` 独立模式本身是 L046 已入内容），未改硬件语义。
+
+运行命令、RunTag、编译参数：
+- 固件：`./tools/build_firmware.ps1 -OutDir logs/firmware_latency_uart_candidate -LatencyTest`（不加 `-SimPrintOnly`）。
+- 候选：`vivado -mode batch -nojournal -nolog -source tools/build_board_wide.tcl -tclargs 128 bit p00c_latency logs/firmware_latency_uart_candidate/fw128.mem 4 1`（工作目录 `logs/p00c_lat_work`）。第 6 参 `1` = `P_SCHED_EN=1`，与 L044 交付配置一致。
+- 裕量：`tools/improve_board_margin.tcl logs/board128_build_p00c_latency/impl.dcp logs/board128_build_p00c_latency_margin`（L044 同流程；优化期间临时 0.100ns 内部 setup 不确定度，签核前恢复 0.000ns）。
+- 结构/Gray：构建内置 `check_bram_reset` 与 `check_gray_report`，裕量流程重跑一次。
+- 载荷：`tools/audit_fifo_payload.tcl logs/board128_build_p00c_latency_margin/impl.dcp logs/p00c_lat_margin_payload`（只读，不写回 DCP/bit）。
+- 审计：`logs/p00c_lat_work/audit.tcl`（`report_timing`/`report_drc`/`report_cdc -details`/`check_timing`/16 bank INIT 转储）。
+
+验证范围、原始日志、失败/中断及未验证项：
+- 固件候选与 L046 的 `logs/firmware_latency_uart` **逐字节一致**：3352 B，`latency_test_only=true`、`sim_print_only=false`、`print_base=8192`、`cpu_hz=70270270`，SHA-256 `c7d4312e885173b6b0c3675fa5e600aacab1563021f7ec04003ed25f536f573f`；`fw128.mem` 210 行，SHA-256 `2bfc71905217c39a6488cd19118b62921840c393e7500f1d21033c1663bf28f2`。
+- 第一轮误用 `P_SCHED_EN=0`（12101 LUT）被拒：与交付硬件不同构，且布线后 WNS −0.082 / TNS −0.991 / 27 失败端点（不出位流）。目录 `logs/board128_build_p00c_lat/` 保留并标 `NOT_RELEASED.txt`。
+- 候选基础实现：布线后 WNS **0.000** / TNS 0 / 失败端点 0；裕量后 **WNS +0.045 / WHS +0.036 / WPWS 2.716**，setup/hold/pulse-width 均 0 失败；CPU 组 +0.324，数据域 +0.045。
+- 未验证（必须列明，不得写作“全部通过”）：候选位流**未上板**（本轮不下载 FPGA、不占用 COM12），延迟固件未在任何硬件上运行；`report_cdc` 只做到汇总与 `-details` 报告归档，**未生成 L044 那样的逐行分类文件**（`cdc_classification.json`），因此“CDC 分类完成”不成立；P00c 的板测重复采集、正常镜像恢复均待办。
+
+板上原始串口 / 测量窗口 / CPU与数据域实际频率：本轮无上板数据；时钟不变（`clkout0` 70.270MHz、`clkout1` 130.000MHz）。
+
+资源、setup/hold、DRC/CDC 与功耗证据：
+- 资源与 L044 完全一致：12924 LUT（11392 logic / 1532 LUTRAM）、8876 FF、18 RAMB36、167 DSP。
+- BRAM 异步控制来源：`check_bram_reset` 覆盖 18 个 RAMB36 的 ADDR/EN/WE，`bram_reset_sources.tsv` 只有表头，unexpected=0。
+- Gray 总线：10 组 / 44 位全部 MET，无 VIOLATED；最小 slack 4.863ns（限制 6.153ns），最大实际 skew 1.290ns，与 L044 一致。
+- FIFO 载荷：5 通道全部通过；预算 CPU→数据域 12.307ns、反向 22.769ns，最小 slack 5.605ns（u_ar），最大载荷 delay 6.735ns。
+- DRC：独立 `report_drc` 0 Errors、19 Warning violations（CFGBVS-1×1、DPIP-1×6、DPOP-1×7、DPOP-2×3、PLBUFGOPT-1×1、PLCK-23×1）、120 Advisories（REQP-31）；REQP-1839 为 0。`write_bitstream` 报 18 warnings（与独立报告计数差 1，与 L044 同现象）。`check_timing`：no_clock 0、unconstrained_internal_endpoints 0、loops 0。
+- CDC 汇总：`clkout1→clkout0` 67 端点（61 safe / 0 unsafe / 6 unknown），`clkout0→clkout1` 2112 端点（1840 safe / 206 unsafe / 66 unknown）；因整域异步分组，这些 crossing 呈 `User Ignored`，安全性仍靠 FIFO 指针协议，未据此声称 CDC 洁净。
+- SRAM 初值：从最终网表 16 个 bank 的 `INIT_00..7F` 重建 65536 B，与 `fw.bin` **逐字节 0 差异**（`firmware_init_check.json`：`mismatched_bytes=0`）。
+- 功耗：未测。
+
+固件/bit/DCP 路径及 SHA-256：
+- 候选位流 `logs/board128_build_p00c_latency_margin/soc_board128.bit`，3825900 B，SHA-256 `109629ff0f765028eb3016636c25c3724dec0458879d16bdf67e16b940d5c138`；对应 `impl.dcp` 与 `source_manifest.json`（28 个硬件输入 + 4 个构建输入指纹）同目录。
+- 固件 `logs/firmware_latency_uart_candidate/fw.bin`，3352 B，SHA-256 `c7d4312e885173b6b0c3675fa5e600aacab1563021f7ec04003ed25f536f573f`。
+- 交付基线未覆盖：`logs/board128_build_p02_margin/*` 与 `logs/firmware_ab_release_v2/fw.bin` 保持原样。
+
+对比结果、能否替换当前基线、回退路径：**不能替换交付基线**，这是独立测试候选（延迟固件专用）。回退即回到 L044 位流与 9160B 正常固件；两者均未被本次改动触达。
+
+下一步；计划表哪些项可以勾选：无勾选项（P00c 仍未完成）。下一步为：先按需要补 `report_cdc -details` 的逐行分类，再在用户许可时上板重复采集（含正常镜像恢复），最后才讨论 P00c 勾选；不上板前不得把本候选当作板测结果。
+
+### L048｜P00c候选复核、重复上板及正常镜像恢复（2026-11-19）
+
+L047候选全部28硬件输入+4构建输入指纹与当前文件匹配，bit/fw哈希一致；复跑verify_bram_init，从16 bank重建65536B与3352B固件补零逐字节一致。CDC新旧报告提取2145行逐行完全一致，引用L044协议/物理审查补cdc_classification.json（2128载荷、15指针、2 IRQ，无未分类）；不声称报告零Critical。静态资源/时序仍12924/8876/18/167，WNS/WHS +0.045/+0.036ns。
+
+COM12、115200/8N1、Digilent3MHz，10次重新配置启动，每次运行两次N256，共20次，最大误差均0。首块系数加载CPU周期507/508.5/512（min/median/max，7.236μs）；干净系数独立块506/508/513（7.229μs）。原始首块[510,508,508,507,512,511,511,507,508,509]、第二块[508,507,508,513,508,508,509,512,506,508]。窗口排除打包/预配置/校验/UART，运行中的控制/轮询与计时读开销计入。不是上电延迟，也不是数据域AR→B硬件计数。
+
+第11次重新配置恢复L044正常位流并确认启动FIR/STREAM/SCHED及p/k/b/e/w/AUZ全PASS，p LONG485、RETRIGGER19028、E2E53830，A/B3616/540，err=0；故障注入0→5077→0。下载脚本与capture均退出0，JTAG/串口已释放。正常bit仍f5c67d75...618d，未覆盖；候选109629ff...c138仅作专用测速镜像，正式交付仍L044。
+
+原始日志/统计/脚本在logs/board_p00c_latency_validation，候选validation_audit.json补齐审计与板测信息。P00c可以按已记录窗口勾选，仿真AR→B不冒充板测；不将7.23μs与初赛不同窗口5.9μs直接算收益。硬件没有新增计时计数器。回查发现L046仿真默认P_SCHED_EN=0、候选为1：补tb_soc_perf仅latency模式启用scheduler，另存perf_p00c_latency_sched1复核，不影响既有perf64/128配置。
+
+配置一致性复核已完成：perf_p00c_latency_sched1真实CPU仿真PASS，两次误差0，CPU均504周期，AR→B仍601/604周期，与旧仿真一致。仅latency模式使能调度器，原perf64/128保持关闭。
+
+后续：P09/P10/P11按关键路径择一评估，不牺牲四路吞吐；23日冻结，24日音频安排保持。
+
+### L049｜P09 CPU提频候选启动（2026-11-19，进行中）
+
+L044最终DCP只读CPU时序检查：17级逻辑、13.526ns延迟，82.6%为布线；现有70.270270MHz CPU裕量+0.324ns。VCO1300MHz不变，除数18.125→71.724138MHz/+0.035ns，18→72.222222MHz/−0.061ns，17.5→74.285714MHz/−0.445ns；hold均+0.036ns。只读评估未写DCP/bit。
+
+选择72.222222MHz候选，先完整重新实现，未通过不交付。新增板级/两种时钟源参数P_CPU_DIVIDE，0保持各自原默认；build_board_wide第9参数支持CPU除数并验证固件build.json cpu_hz，非法步进和不匹配固件的负向拒绝测试通过。四路FIR、130MHz数据域、UART分频和指定CPU核不改。候选固件9168B、CpuHz72222222；独立实现board128_build_p09_cpu72已启动，源指纹冻结在该目录source_manifest.json。
+
+默认/72MHz真实MMCM模型复位和频率检查在system_p09_clocks两例全部通过，周期分别14.231/13.846ns，数据周期均7.692ns；按钮保持/短脉冲/重复复位恢复通过。72.222MHz真实CPU latency128_cpu72仿真ALL PASS，两次误差0，CPU518/517周期，首AR→末B均602数据周期；仅新时钟比例验证，不是板测或新增系统提速。完整布局/布线、最终审计及板测尚未完成，P09不勾选。板上与正式交付仍L044。工作区新增参数默认保持旧行为，但源码哈希已经变化，不能将新源码指纹等同旧L044原构建；L044所有旧产物保留。评估与复现见[P09CPU提频评估](P09CPU提频评估.md)。
+
+### L050｜P09实现策略对照（2026-11-19，进行中）
+
+原72.222MHz完整综合通过，18银行BRAM结构unexpected=0。ExtraTimingOpt布局策略在Post Placement Timing Optimization等阶段耗时显著高于基线，虽仍消耗CPU但长期无最终结果；主动停止该进程以限定试验成本，保留完整日志与synth.dcp，原目录标NOT_RELEASED。未产生最终STA/位流，不能据此说候选已经时序失败。未改板上L044。
+
+复用相同已综合网表，独立目录board128_build_p09_cpu72_explore改place_design -directive Explore，重新opt/place/phys_opt/route/phys_opt；不是固件补丁，也不是拿旧L044布线冒充新实现。脚本logs/p09_cpu72_work/explore.tcl，日志explore_console.log，源指纹及parent_synth SHA另存。完成后仍需最终签核、位流/INIT/CDC/FIFO审计和板测。P09继续不勾选。
+
+### L051｜P10实际位宽舍入电路独立探针（2026-11-19，未集成）
+
+等待P09物理实现期间，只在logs/p10_round_probe建立48位输入/16位输出/shift15候选，主线src/fir未修改。数学可行性181690例通过；旧RTL与候选对比337707例全部一致（极值、量化区间内半LSB/饱和边界及随机）。候选按有符号floor商、guard/sticky/奇偶进位、34位保留正向溢出后饱和，避免旧全宽绝对值和恢复符号。
+
+四路独立输入OOC综合，旧656 LUT→候选76 LUT，FF/DSP均0，模块节省580 LUT（88.4%）；不等于整机可直接减580，未做全参数RTL、SoC集成/完整实现或板测。所有脚本/报告/哈希在该目录summary.json。P10继续不勾选，保留为P09之后有实测依据的面积候选。P09当前仍Explore实现中，未改板上L044。
+
+### L052｜P09 71.724MHz局部时钟候选签核与接板待办（2026-11-19）
+
+72.222MHz的Explore完整新实现仍在收尾，暂未通过。为保留可交付的保守档，另建立board128_build_p09_cpu71_eco：从L044最终已布线DCP局部修改MMCM CLKOUT0_DIVIDE_F=18.125，并替换16个SRAM bank全部INIT为匹配71724138Hz的9168B正常固件，然后重新route_design并签核。**这不是新的全量RTL综合/布局，必须明确标为局部clock/INIT ECO。** 指定CPU核、总线状态机、FIR数学路径不改。
+
+源差异审计：相对L044记录，只有两种时钟源和板顶三份RTL的可选CPU分频参数传递改变；逆向去除这些改动后，三份文件SHA与L044逐字节匹配，其余硬件源SHA原样。网表审计以“只调整期望MMCM参数、屏蔽SRAM INIT的父网表”为golden，路由后的实际网表同样屏蔽INIT后规范化逐token完全一致，sha b72916baf5e2c55b6c4a6f938f34e90328fdf7beafd27c30062bb2038bad4675。未把额外硬件改动伪装成固件更新。
+
+最终WNS/WHS/WPWS +0.035/+0.036/+2.716ns，setup/hold/PW失败均0，12924 LUT/8876 FF/18 RAMB36/167 DSP；内部+0.1ns目标仍未达到。MMCM实际属性20ns输入、M52/D2、CPU除18.125、数据除10，名义71.724138/130MHz。Gray10组满足；18个BRAM ADDR/EN/WE异步来源0；CDC2145行与L044逐行一致、分类文件补齐。FIFO5通道实际预算通过：正向12.307ns、反向因新CPU周期收紧为22.307ns，最小slack5.605ns，最大payload delay6.735ns。审计中仍出现与L044一致的29条RAM宏WCLK非叶起点警告，报告中的实际payload起点均为内部叶CLK，没有借此称工具零告警。
+
+16 bank重建65536B，9168B固件补零逐字节无差异。候选位流logs/board128_build_p09_cpu71_eco/soc_board128.bit，SHA cd493933d9f374a2bffe151ba2759d53fdd44435b01c832f83f35a42d25ce1b5。固件logs/firmware_p09_cpu71/fw.bin；源指纹、父DCP SHA、ECO脚本在候选source_manifest.json，实际脚本及检查在logs/p09_cpu71_work。DRC最终0 errors，遗留告警如L044，未豁免时序或RAM控制问题。
+
+上板前首次启动capture失败：COM12 FileNotFound，重新枚举只剩蓝牙口，CP210x已断开；未启动下载，未编程任何新候选。失败原始目录logs/board_p09_cpu71_validation保留，后续重试须新目录/清晰标记以免误读旧failed文件。已请求用户接板，P09继续不勾选、正式版本仍L044。等待期间生成同71.724MHz的独立N256延迟固件变体，以便新频率板测后统一评分窗口，再恢复正常演示镜像；变体尚在生成，不称通过。
+
+### L053｜71.724MHz两种候选准备完成，等待接板（2026-11-19）
+
+正常演示候选静态验收完成：board128_build_p09_cpu71_eco/soc_board128.bit，SHA cd493933d9f374a2bffe151ba2759d53fdd44435b01c832f83f35a42d25ce1b5，9168B正常固件。独立N256候选board128_build_p09_cpu71_latency/soc_board128.bit，SHA f13f2d94ceba423d8185617297fa7ab44e86909f88125a9e54133791309a2dae，3352B延迟固件firmware_latency_cpu71_uart（与既有延迟UART代码字节一致，仅运行时钟点变化）。两者CPU均71.724138MHz、数据130MHz；时序+0.035/+0.036/+2.716ns、失败0，资源仍12924/8876/18/167。
+
+延迟候选只替换已签核CPU71网表的INIT，规范化后门级逻辑/时钟逐token相同；16 bank全部65536B重建匹配3352B固件补零。正常候选的source_delta_proof、logic_check、最终报告/Gray/CDC/载荷审计保留；两候选分别validation_audit.json、source_manifest.json，末次逐文件指纹均匹配。正常候选CDC2145行与L044一致；反向FIFO预算按CPU新周期收紧为22.307ns并通过，未将旧22.769ns预算套用新频率。
+
+COM12首次capture失败发生在下载脚本启动前；复查只剩蓝牙虚拟口，没有任何CP210x/USB串口，用户接板问题已发但尚未获回复。**本轮未下载任何新位流，没有新板测成绩，P09继续不勾选。**正式交付保持L044，不将名义+2.07%写作已上板收益。失败目录board_p09_cpu71_validation保留；已准备干净重试脚本目录board_p09_cpu71_validation_v2（尚未运行），含capture.py/program.tcl/summarize.py，统计已改按71724138Hz换算，与L044比较微秒而非跨频率直接比较周期。
+
+接板后顺序：先启动_v2/capture.py，再运行_v2/program.tcl；正常候选10次重新配置、19次b、10次p及k/e/s/w/AUZ。随后用同CPU71独立延迟候选重复10次配置/20个N256块，校验误差0；最后恢复并复检CPU71正常候选。任一失败恢复L044，静态候选不能提前替换正式版本。P00c旧7.236/7.229μs成绩属于70.270MHz L044，新频率必须重测后更新，不套用。
+
+72.222MHz Explore完整实现仍在post-route优化，不作为当前可交付点；结果以后续impl_timing.rpt/final_status.json为准，不能把中间负slack当作最终测量。P10独立探针成果见L051，仍未集成。后续优先完成CPU71上板取舍，再集成有证据的舍入面积优化。
+
+### L054｜P09 71.724MHz正式验收、延迟复测与正常镜像恢复（2026-11-19）
+
+**结论：P09按71.724138MHz已验收档位完成，正式正常位流已切换并恢复到该版本。** CPU名义频率相对70.270270MHz提高2.068966%，数据130MHz、四路FIR、DSP/BRAM/LUT/FF不变。局部clock/INIT ECO方法和严格源/网表差异证明见L052，不将其写成新的全量综合/布局。内部0.1ns裕量未达，不作虚假勾选。
+
+用户确认重接后CP210x恢复COM12，Digilent210251A08870、3MHz下载正常。board_p09_cpu71_validation_v2完成10次JTAG重新配置启动（非断电）、19次b、10次p、2次k、2次e、3次s、完整w和A/U/Z，全PASS，FIR/STREAM/调度/A/B误差0、故障0→5077→0。所有p都确认PERF cpu_hz=71724138。原失败目录未复用。
+
+| 窗口 | 最小 / 中位 / 最大CPU周期 | 按71.724138MHz换算 |
+|---|---|---|
+| CPU调度4×504 | 3678 / 3678 / 3684 | 中位51.280μs |
+| 硬件调度4×504 | 550 / 551 / 552 | 中位7.682μs，约262.42MSa/s |
+| DMA LONG 8192B | 493 / 494 / 497 | 中位约1189.40MB/s |
+| FIR RETRIGGER504×100 | 19226 / 19229 / 19234 | 中位约187.99MSa/s |
+| N256打包/DMA/检查E2E | 54969 / 54979 / 54979 | 中位约333.97kSa/s |
+
+同次配对A/B加速比中位6.686倍；这是配对比值的中位数，不是两个独立周期中位数直接相除。k两次均DMA c528/rb=wb8192/rw2/ww0/bst2、FIR c73/run72/in=out64/iw=ob0/bl256。数据域纯DMA带宽仍2016.97MB/s。
+
+相对L044应比较微秒，不能直接比较不同频率的CPU周期：CPU调度用时−0.320%，硬件调度−0.031%，DMA软件LONG−0.209%，FIR重触发−0.950%，含检查E2E+0.067%。主要确定收益是CPU主频+2.07%；其余微小变化不夸大为新的DMA/核吞吐提升，FIR重触发测得约0.96%吞吐增加。没有未知队伍数据，不预测排名分数。
+
+随后board_p09_cpu71_latency_validation用同71.724MHz独立延迟位流重复10次配置/20个N256块，均最大误差0。首次系数加载[518,524,518,516,518,516,524,516,516,518]，min/median/max516/518/524；干净系数10次均518周期。两种CPU窗口中位均7.222115μs，较L044首次/干净7.236346/7.229231μs变化−0.197%/−0.098%，仅小幅变化，不宣称同主频同比改善。窗口仍排除打包/预配置/校验/UART，运行中启动/轮询计入；不冒充数据域AR→B硬件计数。
+
+最后第11次配置恢复71.724MHz正常候选，并通过启动及p/k/b/e/w/AUZ完整复检，PERF cpu_hz71724138。两个capture与program均退出0，COM12/JTAG已释放。正常板测及延迟板测目录的serial_raw.txt/results.json/summary.json/program_console.log完整保存，候选validation_audit.json含日志哈希和恢复证据。
+
+当前正常bit：logs/board128_build_p09_cpu71_eco/soc_board128.bit，SHA cd493933d9f374a2bffe151ba2759d53fdd44435b01c832f83f35a42d25ce1b5；9168B正常FW：firmware_p09_cpu71/fw.bin，SHA a19783b66463071b605c4f694710c7913b8a7d3559f5e14150ac13ca17949c5f。独立延迟bit f13f2d94ceba423d8185617297fa7ab44e86909f88125a9e54133791309a2dae，仅测速用；3352B FW仍c7d4312e885173b6b0c3675fa5e600aacab1563021f7ec04003ed25f536f573f。当前正常资源12924/8876/18/167，WNS/WHS/WPWS +0.035/+0.036/+2.716ns、失败0。回退保持L044 f5c67d75...618d及9160B旧正常FW，不覆盖。
+
+72.222MHz探索结论：原ExtraTimingOpt主动中断记录保留；Explore相同新综合DCP完整实现完成，最终WNS−0.110/WHS+0.056/WPWS+2.716ns，36个setup失败、hold/PW失败0，12903 LUT/8772 FF/18 BRAM/167 DSP。最差路径在130MHz数据域DMA e_rb→rnext_b同步复位控制，不能据此说CPU核心本身最高只能71.724MHz。标NOT_RELEASED，不生成/下载该候选位流。原始logs/p09_cpu72_work/final_status.json、explore_console.log及该build报告留档；观察进程已结束，无遗留后台构建。
+
+下一步：P10按L051探针做参数兼容、逐位RTL等价、FIR/系统回归、完整实现/资源和上板A/B后再决定合入。未改主线rounder，仍不勾选P10；音频集成与24日实测排期不变。所有最终发布材料按CPU71新窗口更新，历史L044/L048数据不删除。收尾发现计划表出现旧Nov17状态，备份logs/p09_cpu71_work/plan_before_final_sync.md，按HEAD排期框架与L054证据恢复已完成项和23/24日安排；未改RTL/成绩，仅修正文档状态。
+
+### L055｜P10参数化等价舍入改写与验证启动（2026-11-19）
+
+已在fixed_round_shift_saturate改0<SHIFT<IN且OUT<=IN分支为有符号floor商+guard/sticky/奇偶进位+饱和，额外1位避免正向进位溢出；SHIFT1专门避免空切片。原SHIFT0、全位移和宽输出legacy分支保留，不改寄存器/流水/四路/指定CPU核。旧模块保存src/sim/model/fixed_round_shift_saturate_legacy.v为测试参考，另备份logs/p10_source_before。
+
+纯算术和整合测试均421929组PASS：375组小位宽/输出/shift配置穷举、实际48/16/Q15的337707组边界/随机、宽输出旧X行为兼容；有效参数以有符号除法/精确余数独立数学参考对照。日志p10_equivalence和fir_p10_integrated/round_equivalence。编译后仅清理空行尾空格，before文件与source_cleanup.json证实tokens完全一致，不改行为。FIR12例与CPU71 latency真实CPU仿真仍在运行，未宣称整体ALL PASS。
+
+build_board_wide可选第10参placement策略，默认保持ExtraTimingOpt，新候选将显式Explore；固件沿用匹配71724138Hz的9168B正常FW。后续全新综合/布局布线，禁止拿旧L054 DCP仅改INIT替代新rounder；当前板上仍L054。P10不勾选，实际整机资源/时序和板测待验收。详见[P10舍入电路优化记录](P10舍入电路优化记录.md)。
+
+### L056｜P10集成回归通过、全新实现启动（2026-11-19，进行中）
+
+fir_p10_integrated完整12项全部PASS（含参数等价、32/64/128位wrapper/DMA/调度/CONT/背压/复位与P01边界）；perf_p10_integrated的CPU71.724MHz真实CPU链路PASS，两次正式N256误差0，CPU515/511周期，数据域首AR→末B603/599周期。没有同频旧RTL对照前不把这些数值当作性能提升；已用冻结legacy模块替代rounder另启动p10_legacy_control同固件/同频/同测试台对照，主线硬件不变。对照已完成ALL PASS：旧/新两次CPU515/511周期、所有链路事件和最终1629757061ps结束时刻完全相同，误差0；comparison.json在logs/p10_legacy_control。证明本改动不增加该窗口的RTL周期，不把它写成性能提升。
+
+全新RTL综合/实现board128_build_p10_round71已启动（非ECO补丁），目标CPU71.724138MHz、数据130MHz、四路保持，正常固件仍9168B/a19783...c5f；独立工作目录logs/p10_round71_work。完整命令：build_board_wide.tcl -tclargs 128 impl p10_round71 logs/firmware_p09_cpu71/fw128.mem 4 1 default none 18.125 Explore。source_manifest在候选目录，冻结当前硬件/构建输入指纹。
+
+实际整机资源/最终STA/Gray/CDC/INIT及板测尚待完成，P10继续不勾选，当前交付/板上仍L054。独立656→76LUT不套用整机。后续若签核失败，保留原版并记录原因，不通过放宽频率或约束制造收益。
+
+### L057｜P10综合网表与增量物理策略对照（2026-11-19，进行中）
+
+P10新综合网表12455 LUT/8705 FF/18 RAMB36/167 DSP，BRAM异步ADDR/EN/WE来源0，综合通过；这是综合阶段，不与L054最终12924/8876直接相减报交付收益。主流程进入布局/物理优化，最终STA未知。
+
+另用同一P10新synth.dcp启动incremental实现，参考L054 CPU71 impl.dcp，仅复用未变更逻辑的物理位置/连线，不导入旧rounder功能，不是INIT补丁。新目录board128_build_p10_round71_incremental，脚本logs/p10_round71_work/incremental.tcl，manifest记录新synth SHA、旧物理reference SHA及脚本SHA。CPU/数据时钟和正常固件与主候选相同，两种策略都须最终签核/板测，不提前采用任何候选；P10不勾选。
+
+### L058｜P10布线中断复核与检查点续跑（2026-11-20）
+
+用户继续任务后检查：旧主流程/增量流程日志分别停在11/19 23:09:52/23:09:47的中间布线阶段，无Vivado进程、旧session不可恢复，均没有impl.dcp/最终STA。因此记录为中断，不根据中间负slack判时序失败，也不认为已经通过。两原目录标NOT_RELEASED，原始日志不覆盖；中断具体外因未确定，不编造断电/崩溃原因。
+
+逐一复核原source_manifest全部硬件/构建输入指纹匹配，placed.dcp存在；主/增量分别在board128_build_p10_round71_resume和board128_build_p10_round71_incremental_resume从冻结placed.dcp重跑route/phys_opt，增加routed.dcp检查点以减少再次中断损失。新manifest保存parent_placed SHA和实际续跑脚本SHA；不是重复综合，也不是使用旧rounder网表。工作目录仍p10_round71_work，日志resume_console.log/incremental_resume_console.log。当前板测/交付仍L054，P10继续不勾选。
+
+### L059｜P10主方案最终STA失败与限定收尾（2026-11-20，进行中）
+
+主续跑完成：12233 LUT/8783 FF/18 RAMB36/167 DSP，WNS −0.346ns/TNS −12.041ns、76个setup失败；hold +0.048ns、PW +2.716ns且失败0。最差在130MHz DMA e_wb→wnext_b_r同步控制，13级逻辑，不在新rounder。18 BRAM异步ADDR/EN/WE来源0、Gray检查通过，但不能替代最终STA。主目录board128_build_p10_round71_resume写final_status.json/NOT_RELEASED，冻结最终DCP/报告哈希，未生成或下载位流。相对L054少691LUT/93FF仅为未签核候选统计，不报交付面积或功耗收益。
+
+另启动一次已有improve_board_margin.tcl限定clock_opt/hold_fix收尾，目录board128_build_p10_round71_margin，输入DCP/脚本SHA已保存；临时+0.100ns用户setup uncertainty优化后恢复0，内在jitter保留，CPU71.724138/数据130MHz不变。增量续跑还在post-route，均待最终结果。额外read-only模块边界review仅检查L054层次，不替换网表或生成位流；工具help输出方式两次失败保留日志，后续改普通help，不影响构建候选。
+
+正式板上/交付仍L054，P10未验收。通过资源减少不能覆盖时序违例；收尾无可签核候选则保留稳定镜像并记录取舍，不无限扫策略。
+
+### L060｜P10机会项本轮暂不采用，保留L054（2026-11-20）
+
+增量方案最终12434 LUT/8877 FF/18 RAMB36/167 DSP，WNS −0.547ns、291个setup失败，hold +0.036/PW +2.716ns且失败0；最差DMA e_size→wnext_b_r控制。主方案一次限定clock_opt/hold_fix恢复原用户uncertainty后仍−0.346ns/76setup失败，脚本按门禁退出1，没有写新DCP/bit。各目录final_status.json/NOT_RELEASED及报告指纹已归档。两种完整实现均未达到130MHz数据域时序，不能为LUT减少而降频或带违例上板；不再盲扫策略，P10本轮暂不采用。
+
+当前板上/交付仍L054正常cd493933...ce1b5，本轮没有JTAG下载或新板测成绩。现有38个P10冻结输入指纹均匹配，L054原bit完整SHA仍匹配。候选RTL/逐位与系统对照保留，P10继续不勾选；工作区候选并非L054原版全量RTL重建，L054仍按L052–L054已验证ECO复现边界交接。纯read-only模块边界查询未匹配对象，不据此进行网表替换。
+
+后续转向P13估算准备与22–23日冻结证据。已启动L044/L054两已验收DCP的只读vectorless敏感性估算，统一温度/电压/翻转率假设、保留各自实际时钟；不是同负载SAIF或板级实测，不据此给出能量/样本成绩。P13尚未完成。
+
+### L061｜P13只读人工活动敏感性估算（2026-11-20）
+
+新增tools/report_power_vectorless.tcl，本机help核实语法；读取已签核L044/L054的routed DCP，不改DCP/bit或板上镜像。统一typical、固定结温25°C、显式主要供电和6.25/12.5/25%人工活动，UART空闲、复位释放、保留各自真实CPU70.270/71.724与数据130MHz。report_power后保存对应条件；初版同时指定ambient且条件先输出，保留旧目录，最终引用p13_power_L044_v2/L054_v2。
+
+12.5%下L044总/动态0.786/0.688W、L0540.787/0.689W，静态均0.098W，基本持平。完整三档、原DCP/脚本/报告SHA保存在logs/p13_power_work/summary.json与各source_manifest.json。无SAIF、不是实际FIR同负载、不是板级功耗；工具High仅反映人工输入覆盖，不意味着测量精确。默认散热模型非实物，固定结温时环境温度由模型反算。
+
+详见[P13功耗估算与证据边界](P13功耗估算与证据边界.md)，已写后续同负载活动/映射覆盖/板级测点/能量窗口方法。P13仍不勾选，不把0.787W与不同窗口峰值吞吐相除当已验收能量。没有新板测或省电结论，交付仍L054。
+
+### L062｜P10候选隔离与默认硬件恢复（出差期间离线收尾）
+
+P10最终时序未过，已把src/fir/fixed_round_shift_saturate.v从logs/p10_source_before逐字节恢复；新算法保存为src/sim/model/fixed_round_shift_saturate_p10_candidate.v，显式重命名仅供等价测试。tb_round_equivalence改为测试candidate与冻结legacy，421929组（实际48位337707组）仍全部PASS，日志fir_offline_candidate_isolation。原候选未改名的完整字节保存在logs/p10_source_candidate，SHA对应历史P10构建指纹；历史manifest不覆盖，重放P10不得误用已回退的生产路径。
+
+L054 source_manifest中37个硬件.v/.xdc当前全部匹配，证明默认硬件不再带P10候选；新增audio/test文件尚未接入主线、工具修改不在该对照范围，L054仍为已记载ECO流程。原bit/FW不改，无下载/新板测。恢复指纹见logs/audio_offline_work/rounder_restore.json及L054_source_restore_check.json，P10总项继续不勾选。
+
+### L063｜音频四路连接与串行链路离线验证、产物核查（出差期间）
+
+新增audio_quad_stream：单声道16位按时间组四路FIR64位输入，逐样本展开；每组首样本锁存旁路模式，旁路仍过FIR以保持连续历史。最多一组在途，要求FIR独占与共同同步复位，启用前配置系数，不提供任意有限尾包补齐、CPU/DMA仲裁或模拟无爆音保证。未接入SoC，没有增加评分主线FIR资源。
+
+tb_audio_quad_stream使用真实82-tap四路核与独立全卷积/有符号除法ties-even/饱和参考，640点PASS，覆盖随机流控、旁路历史、组内模式请求改变、四个状态复位恢复。tb_audio_end_to_end在48kHz/3.072MHz BCLK运行完整ADC串行→双时钟FIFO→组包→真实FIR→解包→双时钟FIFO→双声道DAC链路；比赛系数/golden向量两轮256有效DAC点、16368位PASS，输入/输出队列另132点/轮检查。第二轮在帧间停BCLK，停钟期间共同复位拉低/释放后恢复时钟，未残留旧数据。每轮4次预期启动欠载，之后无新增欠载，采集溢出0；仿真帧延迟n→n+4约83.33μs，不替代L054系统延迟成绩。
+
+最终audio_offline_audio_release_rtl全部3例通过，使用已恢复默认rounder；开发版offline_serial_v1用当时P10等价rounder，保留但不冒充最终源。OOC单独连接层81LUT/133FF/0DSP/0BRAM/0锁存器；HD.CLK_SRC未设置的时钟估算警告保留，仅综合，不称物理时序通过。源、日志、脚本/资源报告SHA和验证范围保存logs/audio_offline_work/summary.json，所有最终回归manifest输入再次逐文件匹配。
+
+新增tools/check_release_artifacts.py只读核对3个已知正常/专用延迟/回退bit+FW的SHA、L054两种镜像的原始最终STA及INIT记录、8份板测日志SHA和37个硬件RTL/XDC，运行PASS，输出logs/release_offline_check/summary.json。不重读FPGA或INIT，不重跑CDC，不产生新板测成绩，也未完成最终打包。
+
+用户21–22日出差，22日原计划实物工作移至23日优先最终复测；24日音频仍需落实时钟/管脚/供电/SoC所有权/CSR/计数快照及物理CDC，再实物验收。12.288MHz有源振荡器状态已询问，待答，未假定到货。详见[音频离线接入验证与上板清单](音频离线接入验证与上板清单.md)。P14总项仍未完成，单独P14a离线接口/连接层范围可勾选，P16冻结总项不勾选。
+
+### L064｜11月23日最终板测通过、正常版恢复与性能镜像冻结（2026-11-23）
+
+用户接板并明确“最多工作到11月24日晚上”。开工后先离线check_release_artifacts PASS，UART COM12与Digilent210251A08870/3MHz、XC7A100T连接成功；全新目录board_final_1123_normal_v1/latency_v1，未复用旧marker、未覆盖旧日志。沿用已验收原bit，不重新提频或替换P10。
+
+正常版10次JTAG重新配置启动、19次b、10次p、2次k、2次e、3次s、完整w/A/U/Z均PASS；所有FIR/STREAM/调度/A-B误差0、故障0→5077→0。CPU/硬件调度中位3678/551周期，硬件连续2016点7.6822115μs/262.4244MSa/s，配对中位6.686倍；DMA软件LONG494周期/1189.401MB/s，数据域c528/8192B、2016.970MB/s。k两次均FIRc73/run72，输入/输出64拍、无背压。重触发中位19227.5周期/188.0066MSa/s，E2E54974周期/334.001kSa/s。主要中位与19日相同，微小变化不称新优化收益。
+
+随后10次独立延迟配置共20个N256块误差0。首次系数周期[524,524,524,518,524,524,516,516,518,518]，min/median/max516/521/524，对应中位7.2639423μs；521是两中间观测值的平均，不是一次实测值。保留系数10次均518周期/7.2221154μs。首次中位较19日+0.579%，范围仍516..524，不能继续写“首次/保留均7.222”。窗口定义仍按P00c，不混用核72/73拍或音频延迟。最后第11次下载恢复正常L054，启动及p/k/b/e/w/A/U/Z复检全部通过，capture/program均退出0，串口和JTAG释放。
+
+冻结包logs/release_final_20261123_v1保存当前正常、专用延迟与L044回退bit/FW、23日原始板测记录、既有静态审计与performance.json、manifest.json，共30文件SHA逐一复核，37个L054硬件RTL/XDC当前匹配。没有复制许可CPU RTL；不等同完整比赛源码提交包。未烧写Flash。正常bit仍cd493933...ce1b5/FW a19783...c5f，资源12924/8876/18/167，既有STA+0.035/+0.036/+2.716ns，同一位流复用原静态签核，未冒充本轮重跑物理实现。旧19日证据保持原样，tools/check_release_artifacts继续PASS。
+
+本轮可勾选P16a性能镜像/证据冻结，不勾选P14音频、P13实测功耗或P16完整材料提交。详见[23日性能冻结与24日截止清单](23日性能冻结与24日截止清单.md)。24日晚停止全部开发，未验收音频不替换正常评分镜像。
+
+### L065｜音频到货确认、V1原理图引脚核对（2026-11-23）
+
+用户确认ADC PCM1808、DAC PCM5102A均已到货；12.288MHz有源振荡器/模块自带晶振状态再次询问待答，不推定有或没有。PDF技能读取本地V1原理图，渲染第1/2页并放大U1L电源、U1D Bank15及JP2，核对JP2针3/4/5/6→H21/H22/K21/J21；H21为IO_L13P_T2_MRCC_15，Bank15接3V3，外部ADC主模式可用于BCLK输入/LRCK输入/ADC数据输入/DAC数据输出。JP2针1=3V3、针2=GND；仍需实物方向/电压确认，不把原理图针号误作照片位置。
+
+新增可选audio_wukong_v1_external_pins.xdc，仅物理绑定/LVCMOS33/输出驱动，不包含时钟、I/O delay或CDC/Gray/载荷约束，默认构建不使用。首probe因XDC中foreach不支持失败，日志保留；改为显式set_property，方向检查留在Tcl，probe_v2通过器件球号/Bank/MRCC核对，未写位流或下载。来源PDF/约束SHA与截图在logs/audio_pin_review_1123，review.json明确未完成音频物理签核。
+
+若无外部晶振，已预计算50MHz输入整数MMCM M29/D2/O59，MCLK约12.2881356MHz、fs约48000.5297Hz（名义+11.03ppm），仅算术备选未实现/签核；ADC须改slave，BCLK/LRCK方向改变，不能混接两个主设备。详见[音频V1引脚与时钟核对](音频V1引脚与时钟核对.md)。新增两个ABITS4 FIFO的Gray预计4组20位，不能沿用AXI10组44位作为完整音频签核。音频SoC接入、时钟/计数/物理审计与实物播放仍待完成，不能勾选P14总项。
+
+### L066｜商家资料复核、选用FPGA主时钟并完成独立验证（2026-11-23）
+
+用户补充商家387（PCM5102A）与480（PCM1808）链接。web入口无法打开，改为直接HTTP下载，原HTML/正文/链接保存logs/audio_seller_1123；480资料ZIP SHA4c781453...c5108，逐成员指纹保存ADC_zip_manifest.json。配套.ino与本地资料字节完全相同，I2S_MODE_MASTER|RX由ESP32提供MCLK/BCLK/LRCK。商家正面图未见晶振，资料未说明模块自带晶振，不据此断言所有实物无晶振。按其支持的slave模式选FPGA提供三路时钟，不再把另购12.288MHz振荡器作为必须前提；外置ADC-master方案保留备选但不可混用方向。
+
+新增src/audio/audio_clock_gen.v，50MHz经整数MMCM M29/D2/O59，VCO725MHz、MCLK12.2881356MHz、BCLK3.07203390MHz、fs48000.5297Hz，名义相对48kHz+11.03ppm（不含板载晶振误差）。ODDR转发MCLK，BUFG分配BCLK，LRCK在BCLK下降沿改变；MMCM不接按钮复位，供下游共同复位期间保持时钟，LOCKED供启动复位控制。PCM1808 MD1/MD0/FMT=0/0/0；DAC SCK按三线PLL接低，格式/静音焊桥按已核对电平。
+
+新增tb_audio_clock_gen、回归audio_clock_gen用例，独立仿真PASS：MCLK周期81.379312ns、帧20833.103250ns、fs48000.530118Hz，验证256:64:1及边沿。OOC综合PASS，7LUT/8FF/1MMCM/3BUFG/1ODDR；初步DRC0Error，仅CFGBVS-1（独立OOC无配置电压设置）Warning，未掩盖。时钟报告、DRC、资源、脚本/源/日志SHA见logs/audio_master_clock_1123/summary.json。未进行布局布线、完整IO/CDC或位流验收，不代表已上板音频。
+
+新增可选audio_wukong_v1_master_pins.xdc：JP2针3/H21=BCLK输出、针4/H22=LRCK输出、针5/K21=ADC数据输入、针6/J21=DAC数据输出、针7/H26=MCLK输出，Bank15 3.3V。默认评分构建不读入，旧external_pins.xdc仅供ADC-master备选。接线/采购文档已明确当前FPGA-master方向，用户无须再为“必须外购晶振”反复确认，但实物供电/焊桥/线路仍需核对。
+
+当前板上仍冻结正常L054，主线37个硬件源指纹继续匹配，check_release_artifacts PASS，未下载任何新音频位流。性能冻结包不修改。下一步音频顶层接入/控制、完整生成时钟与I/O/CDC物理签核，再准备独立候选实物测试；24日晚开发截止不变。
+
+### L067｜独立音频SoC接入、仿真和三轮物理候选（2026-11-23）
+
+新增生成器make_audio_variants.py、独立fir_wrap_audio/soc_top_audio/soc_board_audio、audio_status_snapshot和audio_control.inc；CPU和音频独占同一四路核心，无额外FIR DSP，候选关闭scheduler，不能替代评分版。CSR 0x200页控制/快照，命令a/d/q/x，p/e/w/k先退出；生产FW8856B在firmware_audio_1123_v2，有500ms启动等待。所有权拒绝START/系数写入、退出后CPU重新装载；旁路期间仍维持FIR历史。
+
+所有权和快照audio_ownership_1123_v1 PASS；真实MMCM/ODDR主时钟、I2S和FIR全链路audio_audio_output_fix_1123_v2 PASS（256点/16368串行位，45ns及1ns输入延迟、两次复位）。音频状态改MCLK+采样使能，ADC两级同步，DAC/LRCK改真实BCLK下降沿FF。最初V1 IO setup失败−25.937ns/2，修复后V2 DMA失败−0.586ns/109，V3 DMA失败−0.270ns/45；V3 hold+0.036ns、pulse+2.716ns，14组Gray通过、18BRAM异步控制0，均未生成位流。各轮sources manifest保留，修改前源码归档audio_soc_work_1123/v1_source_before_output_fix、v2_source_before_reset_fix、v3_source_before_cdc_fix。V1物理载荷审计方法原型通过7FIFO+64位快照，非最终签核。
+
+进一步发现原UART边沿检测直接用同步第一级，生成独立uart_audio修正为第二级与其历史比较；音频模式复位改由已同步rst_n_dat释放，ready链使用本地同步复位。L054原UART/37硬件源保持一致；既有P02范围不能扩大声称所有外设CDC均关闭。V4音频CPU控制仿真perf_audio_cdc_fix_1123_v4 PASS（退出后DMA/FIR校验）；V4全链路与完整实现仍运行，完整CPU/UART旧V3源码用例perf_audio_full_uart_1123_v1已通过启动、d/a/q/x，退出后8KB完整p仍运行，不先记总PASS。V4首次调用把Vivado参数放在tclargs后导致usage退出，未构建；重排参数重试开始实际构建，日志保留。
+
+新增三个原创PCM测试音及manifest在audio_demo_assets_1123（1k、12k、混合；48kHz/双声道16bit/5s/淡入淡出）。系数与golden逐项相等，12k数学零点不写成实物近300dB衰减，群延迟约0.844ms不混作评分窗口。具体交接见音频SoC候选收敛与交接.md。
+
+用户上课明确暂停上板；本轮不连接物理UART/JTAG，不下载候选。check_release_artifacts继续PASS，L054和30文件冻结包不变。尚需DMA时序、最终CDC/IO/载荷/INIT完整签核及实物测试，P14总项不勾选。24日晚仍为开发硬截止。
+
+### L068｜音频V4功能与物理组件审计通过，DMA时序仍失败；V5定点改写（2026-11-23）
+
+V4对应audio_audio_cdc_fix_1123_v4两个用例PASS（时钟与完整串行链路256点/16368位），perf_audio_cdc_fix_1123_v4真实CPU控制PASS；audio_uart_cdc_1123_v1收769字节，全部字节覆盖名义及±1.5%波特率、异步相位、收帧中断复位PASS。perf_audio_uart_cdc_1123_v4完整CPU启动N64/128/256与STREAM、真实d/a/q/x串口、稳定后xrun不增长、模式切换不重载系数、退出所有权检查PASS；-AudioCommandsOnly明确排除p，不能宣称此用例验证了性能。旧V3的perf_audio_full_uart_1123_v1仍在完整8KB p中运行，已过BURST1/4，不冒记总PASS。
+
+master130_v4最终setup−0.212ns/23失败，hold+0.036ns、pulse+2.716ns；一次限定布线后clock_opt/hold_fix后仍−0.212ns，未生成位流。资源12610 LUT/8897FF/18RAMB36/167DSP（scheduler关闭，不能同功能对比评分版面积）。最终14组Gray通过、BRAM地址/EN/WE异步源0。新增audit_audio_soc.tcl在20pF短线负载假设下只读审计，DRC Error0，UART第一级真实网表只驱动第二级。原固定M22输入到两个MMCM仍有PLCK-23警告（CLOCK_DEDICATED_ROUTE FALSE）；非零警告保留，不称理想时钟布线。
+
+V4原始2329条CDC由review_audio_cdc.py全部分类，保留71条CDC1/206条CDC13 Critical；这些均在FIFO载荷协议范围，需物理预算与正确性证据，不安装waiver。复位CDC7/11、UART起始检测未知CDC已消除；旧V3报告作负例被拒绝。audio_soc_work_1123/v4_raw_audit与v4_payload_audit完成：7FIFO、64位握手快照预算通过，BCLK C→pin 8.176ns、ADC→sync1 2.805ns；20pF输出、ADC外部45ns、额外2ns guard下，耦合采样余量22.643ns。tools/check_audio_init.py验证16个SRAM字节银行全65536B与8856B生产固件/零填充/128位mem一致；已用已知AB镜像正例及固件、mem、数据INIT篡改负例验证检查器。上述均为组件证据，不能覆盖失败的全局setup。
+
+V4修改前生成器/顶层/构建/时序/捕获脚本保存audio_soc_work_1123/v4_source_before_dma_fix。V5增加独立dma6_audio.v，按拍数计算本页剩余减当前burst，越界边界归整页；避免原byte-add→page-subtract→shift串联。只在地址按4/8/16B对齐、当前burst≤256且不跨4KB的既有AXI约束下等价；362624个边界组合数学恒等验证PASS，实际64/128/128背压DMA回归memory_audio_dma_beats_1123_v5三例PASS，覆盖窄传输、4KB、错误排空及中途复位；perf_audio_dma_beats_1123_v5真实CPU音频控制/退出DMA-FIR自检PASS。V5不增加传输控制周期，没有新带宽板测结论。
+
+V5将20pF假设纳入构建，preflight补充fw128.mem与binary/零填充一致性校验；master130_v5全量实现及perf_audio_uart_dma_1123_v5完整命令仿真启动，仍待结果。L054原37硬件源和评分镜像未修改；用户上课期间继续不连接UART/JTAG。24日晚开发截止不变。
+
+### L069｜补齐音频启用待处理期间的系数写保护（2026-11-23）
+
+审查发现audio_request刚置位而busy_r尚未置位的一拍，背靠背系数AW可能被原busy保护放过。现有普通CPU命令测试因跨域往返较长未触发；不能因此认为所有权完全无竞态。为tb_fir_audio_owner增加精确背靠背控制W→系数AW测试，audio_owner_pending_negative_1123_v5明确失败：resp=0；保留负例日志。修正生成器中系数AW保护为busy_r || audio_request || audio_session，拒绝后返回SLVERR且影子系数不变。owner_pending_fix_1123_v6全部通过，仍包括128点真FIR/旁路历史、快照、部分组STOP和CPU恢复，coeff_ver最终3。
+
+V5生成器/fir_wrap_audio修改前源存audio_soc_work_1123/v5_source_before_owner_guard；V5物理实现与正常UART用例仍运行，但已知缺失该待处理保护，禁止将其作为最终音频候选。V6全量实现master130_v6及真实CPU/UART命令perf_audio_uart_owner_1123_v6、CPU控制perf_audio_owner_1123_v6已启动；DMA拍数算法与V5相同，原64/128/背压回归源仍匹配，无新性能板测。FW仍为8856B生产版，评分L054及其37个硬件输入保持不变。
+
+新增check_audio_signoff.py汇总门禁（需在最终候选实际运行），检查当前源码/同DCP证据、setup/hold/pulse、14Gray、完整INIT、载荷、CDC分类、UART整机、宽DMA、CPU和所有权用例。emit_audio_candidate.tcl只有该门禁通过才允许生成单独离线位流，不接触硬件；拒绝门禁负例测试PASS，未创建输出目录。此处脚本存在/编译通过不代表最终音频签核通过，仍待V6实现结果。用户上课暂停板测，24日晚截止不变。
+
+### L070｜恢复上板、确认评分镜像；音频V6未过时序，V7处理预填充关键路径（2026-11-23）
+
+用户确认板卡已连接，撤销先前上课期间暂停上板限制。17点恢复检测，COM12识别为CP210x，JTAG识别唯一XC7A100T，读探针日志board_resume_1123_v1，无下载。随后check_release_artifacts PASS，已知SHA的L054正常镜像单次重配置，启动、p/k/e/b、3次s、w/A/U/Z及再次k/e全部PASS，保留board_resume_1123_normal_v1原始串口/结果/summary。当前板上恢复正常L054，COM/JTAG已释放。单次复连结果不是重新定义11月23日10轮最终统计。音频模块是否已接线及PCM1808主从配置已另行询问，未获答前不能把FPGA时钟输出接到ADC主模式输出。
+
+V5完整UART命令perf_audio_uart_dma_1123_v5 PASS，但缺待处理系数写保护，且最终setup−0.016ns/2失败；V6修复保护，perf_audio_uart_owner_1123_v6完整命令与perf_audio_owner_1123_v6 CPU控制、owner_pending_fix_1123_v6全部PASS，最终setup−0.223ns/31失败、hold+0.036ns、pulse+2.716ns，一次限定clock_opt后无改善。较早V3源码的perf_audio_full_uart_1123_v1完整8KB p终于全部PASS（四档DMA、504x100重触发和N256 E2E），仅历史整机证据，不替代新RTL签核。V5/V6均无位流。
+
+V6关键路径已移到w_need_r：calc_side后再与prefill串联比较。V7将名义burst先按FIFO门槛上限裁剪，再比较remaining/4KB边界，门槛严格1..63，w_need_r从9位收窄6位；不改AXI突发长度、不加传输状态/周期。tb_dma_audio_prefill直接调用实际新RTL函数，对照未修改的旧calc_side再min(limit)，覆盖10956160组（全4096字节偏移、全部1..63门槛、4档/long、三种beat size、密集短尾及32位随机remaining）PASS，最终目录audio_prefill_equiv_final_1123_v7。64/128/背压DMA三例memory_audio_prefill_1123_v7 PASS，16KB 128位仍1041周期（仿真2046MB/s@130），没有带宽上板提升结论。V7整机CPU/UART仿真与master130_v7完整实现已启动，结果待续。修改前生成器/dma6_audio存v6_source_before_prefill_fix。
+
+新增plot_audio_response.py，生成audio_demo_assets_1123/fir_response_model.png和SVG，已目视核对无裁切/重叠，标注仅系数理论模型、名义48kHz、显示下限−100dB，不能作实物频响。初赛对照入口补齐23日首次7.264/保留7.222μs口径，保留历史L033/L054数据。性能L054冻结包与37硬件输入不变；24日晚硬截止继续执行。
+
+### L071｜音频V7离线全签核与位流生成；按实物丝印交接接线（2026-11-23）
+
+V7最终全量实现setup/hold/pulse +0.010/+0.045/+2.716ns，失败0；CPU71.724138MHz、数据130MHz不变，仍四路164 FIR DSP（全机167）。资源12631 LUT/8847 FF/18RAMB36/167DSP，音频候选关闭scheduler，不能把与L054的差值当作同功能面积收益；内部+0.1ns余量目标未达。布局中间报告曾显示CPU −0.051ns，因此启动独立CPU clock-margin作业，最终原V7报告已转正，未采用该作业；按准确命令行匹配终止唯一自有进程31716，原DCP未修改，部分目录master130_v7_cpu_margin明确不作交付。
+
+最终原DCP SHA `700731243d4ae7bd6560fe73fa39c6c888911d0c24aeb71ce121f2f05422ee3d`。只读v7_raw_audit、v7_payload_audit完成，均20pF短线负载假设；14组Gray/64位覆盖通过、18BRAM异步地址/EN/WE源0、DRC 0Error/16Warning/120Advisory。M22输入到MMCM的CLOCK_DEDICATED_ROUTE FALSE警告和DSP建议保留，不声称零告警。UART第一级网表只驱动第二级。2324条CDC全部归类，保留FIFO载荷相关CDC1/13 Critical，未装waiver；7FIFO、64位握手快照物理预算通过。ADC外部最大45ns、额外2ns guard、BCLK及输入路由/时钟偏差耦合后，采样余量21.619ns；这是约束/布局模型，不是实测波形。
+
+16个SRAM字节银行全65536B与8856B生产固件、fw128.mem及零填充精确一致。V7功能证据为memory_audio_prefill_1123_v7（64/128/背压，16KB仍1041周期）、perf_audio_prefill_1123_v7（真实CPU音频控制及退出后DMA/FIR）、perf_audio_uart_prefill_1123_v7（真实MMCM/CPU/UART启动和d/a/q/x，明确排除完整p）、audio_prefill_equiv_final_1123_v7（10956160组实际函数对照）。写保护owner_pending_fix_1123_v6的RTL/测试源与V7仍匹配。完整非零串行链路audio_audio_cdc_fix_1123_v4的IO/桥/核心源亦未变化；不把版本号不同的记录冒作新增测量。
+
+check_audio_signoff.py已在真实V7上运行PASS，核对43构建输入未变、同DCP的物理/INIT/CDC/载荷证据、实际时钟、timing覆盖与全部失败端点0，以及UART/宽DMA/CPU/所有权/预填充用例。初次因Vivado成功句为“All user specified timing constraints are met.”而脚本只认短句拒绝，已精确兼容该成功句，未放松计数/时序条件。offline_signoff.json保留证据SHA。之后emit_audio_candidate.tcl重新核查DCP与所有证据SHA、STA/DRC，仅生成离线bit，无硬件操作。
+
+候选bit：`logs/audio_release_master130_v7/soc_board_audio.bit`，3825900B，SHA `89c7ac2419f2ea28a0db831331331727ab4ca485769c391e097b547b189f6123`。生产FW8856B SHA `70b8d38c99650863d0be1c7641e180e59d84a4bdbd5cdb505c5dc150f1675921`，CPUHz71724138、非SimPrintOnly、非AudioSelfTest、无SchedDemo。候选目录包含16个被manifest索引文件（artifact_manifest自身另计）：bit、固件/128mem、签核/源manifest、主要报告、接线快照、已验证normal_L054_rollback.bit及README。是本地候选/回退快照，不是完整源码提交包。board_audio_verified仍false，未下载音频位流、未写SPI Flash。
+
+用户补充实物丝印：DAC主排SCK/BCK/DIN/LCK/GND/“JIN”，按同款资料末针应为VIN；侧排FLT/DEMP/XSMT/FMT/3V3/ROUT/AGND/“LROUT”，末针未按照片核准。ADC左FMY/“MDI”/“MDO”/GND/3.3/+5V，右BCK/OUT/LRC/SCK/GND/3.3V，模拟RIN/未标针/LIN。MDI/MDO按MD1/MD0，FMY为FMT。用户确认DAC背面四组均未焊，所以首轮无需焊：侧排FLT/DEMP/FMT→GND，XSMT→本模块3V3；SCK→GND。ADC MD0/MD1/FMY→GND先设slave/I2S，JP2针1供ADC数字3.3V，稳压5V分给ADC+5V/DACVIN，全部共地；不并接DAC3V3输出与FPGA3V3输出。详细逐针表已更新音频V1引脚与时钟核对.md。
+
+用户说可以从电源分线，但实际OUTPUT电压与JP2针1/2方向尚未回复；这两项为安全接线必需事实，当前模块保持断电，不把文字指导当作实物检查。待用户确认电源/接线完成后，先做候选数字命令/稳态xrun/退出恢复，再接音源低音量旁路→FIR。最后恢复评分L054，并分别归档数字上板与模拟音频结果。P14离线子项可勾选，实物总项仍不勾；24日晚硬截止不变。再次check_release_artifacts PASS，原3镜像/37硬件输入/冻结包不变。
+
+### L072｜材料与截止更新、决赛报告及创新点/PPT/视频脚本（2026-11-24）
+
+用户更新：11月26日只交材料，优化允许持续至12月3日；演示视频可纯串口，在12月3日前完成即可，不必先实现音频。原24日晚全部开发停止的约定撤销，历史L001–L071不改。新安排文档11月26材料与12月3演示安排.md已建立；baseline顶部/当前规则、计划表、README、23日冻结清单及音频当前入口已同步，保留旧日程时明确历史/已替代。当前用户自己接线，说明JP2有把握、电源数控可调；不再重复问针1，实际设置5V/完整接线/上电/模拟效果尚未验收。本轮没有操作JTAG/UART或板卡。
+
+新建doc/报告/决赛技术报告.tex及PDF，13页，采用初赛原稿、P00c边界、L054/L064证据与11月23日performance.json，明确理论/仿真/板测及各窗口。初赛技术报告.tex/PDF未覆盖，源文件git diff为空。新报告含系统图（补充CPU访存）、FIR对称四路、128位DMA/全双工口径、分块/重叠、CDC/复位/计数、性能资源、验收/产物及串口/音频候选边界。音频V7单列未上板/关闭scheduler，P10/FFA/outstanding/缓存/WFI等不冒作已交付，功耗估算不冒作实测。
+
+新建从初赛到决赛的创新点与PPT提纲.md：初赛已有、决赛新增已验收、音频候选逐项区分；附建议10页主体、成绩字幕、常见追问和不可混用的倍数。新增串口演示视频脚本与录制清单.md：启动/p/k/b/e/w镜头、旁白、字幕、日志及真实录屏要求；仅脚本准备，不声称PPT或新视频已经完成。
+
+按PDF技能执行XeLaTeX编译及逐页渲染检查。首次latexmk包装器把等号参数拆分失败，改用xelatex独立参数；初次发现一个转义/表线错误及两页孤行，均修正。最终13页、目录页码稳定、无Overfull/Underfull或缺字警告，13页已渲染目视检查，边界检查无越页文本；修正了k的c73不含额外RAM提交拍，CONT末输出72/DONE73另列。PDF正文关键指标按performance.json格式化核对，源/PDF及材料SHA清单在logs/final_report_20261124/material_manifest.json，原始编译与QA图片同目录。doc/报告/README.md提供当前入口与重编译命令。
+
+本轮不改变RTL、固件、已验收位流或音频候选，正式成绩仍L054。P16b仅“当前报告/创新提纲/视频脚本”可勾选，PPT制作、新视频录制、完整源码提交包及音频实物总项仍不勾选。后续先让用户审阅材料并完成接线；按新时间窗口继续候选优化/板测，新成绩通过后再更新版本与材料。
+
+### L073｜将压缩报告纠正为从头到尾的决赛完整报告（2026-11-24）
+
+用户明确决赛报告必须是完整系统报告，而非补充材料；L072的13页版本范围不足。核对初赛PDF为50页，以未改动的初赛LaTeX为底稿逐章整合，现正式入口 doc/报告/决赛技术报告.tex/PDF 为54页，9章正文、7项附录，保留算法推导、完整模块接口/状态/实现、基础验证矩阵/用例/金标准与寄存器/复现/术语/源码/规范/引脚等内容。旧13页版仅备份于 logs/final_report_20261124/condensed_v1/，不再作为当前报告交付；L072记录作为历史保留。
+
+逐章更新128位DMA/SRAM/合并器/FIR银行、dirty与历史清除、输出BRAM提交、固定块调度页所有权及计数快照；按当前RTL核对并纠正旧稿DSP分组为4个/段、11段，历史链22项；实际宽顶层Crossbar仅CPU入口、DMA经宽分流/合并器直达SRAM/FIR，当前不声称DMA可到UART。UART分频按130MHz数据域，明确主线起始边沿使用同步一级的保留边界；新增AXI Gray/载荷物理预算、共同复位和外部中断软件未完成的说明。系统图改为实际宽顶层连接。性能章以L054/11月23日重复统计重写，理论、仿真、板测、计时窗口与局部改进证据分别说明；未采用FFA/P10、功耗估算、音频V7未实物验收等保持边界。
+
+执行XeLaTeX多遍编译，最终 compile_full10.txt 为54页，目录/交叉引用稳定，无Overfull、缺字、未定义引用或超页浮动警告。基础测试矩阵与问题表改可跨页长表；修正中文路径字体、图示重叠、UART标题及末页孤行。全部54页渲染/目视检查，架构图另以高分辨率检查；文本边界越页0，8项关键成绩文本核对通过。证据见 logs/final_report_20261124/qa_full/qa_full_final.json 与 material_manifest.json；初赛原始tex/PDF的git diff为空，源码SHA保持4dff994ded0a181d9e94fd977bdd6d55fbeb6d1d56b3d921eda7290cc77dbf3c。
+
+报告README、计划表P16b/总项及baseline当前入口已同步；PPT提纲与视频脚本继续沿用L072，未制作新PPT或录制新视频。没有操作JTAG/UART/板卡，没有修改RTL、固件、位流或正式成绩。待用户完成接线后另行开展音频候选实物验收；材料排期仍为11月26日，优化可至12月3日。
+
+### L074｜PPT提纲改为完整作品答辩内容（2026-11-24）
+
+用户再次明确：PPT提纲也须讲完整件作品，不是决赛补充。已重写 doc/决赛/从初赛到决赛的创新点与PPT提纲.md，沿用文件名保持链接兼容，标题改为“完整项目答辩PPT提纲与创新点对照”。主体18页，从封面/任务/整体成果，覆盖完整架构、时钟存储、FIR算法与四路微架构、128位银行适配、六配置共享DMA、分块重叠、系数/历史控制、固件驱动、三层验证、可靠性、性能/资源、串口演示与结论；每页给内容、图/证据及讲解重点。补充12页压缩映射与8类备份页；不是赛方规定页数或时长。
+
+阶段创新对照表移至主体提纲之后作备查，整体叙事不再按“决赛新增①②③”组织。保留当前成绩/口径与常见追问，主线使用L054/11月23日统计，音频仍明确离线候选；核对当前Crossbar仅CPU、宽DMA路由限SRAM/FIR、FIR每4DSP一段共11段/22项历史、72/73/74拍窗口等。18页编号连续性检查通过，材料链接核对通过。报告README、计划表P16b、baseline入口与材料manifest已同步。未生成PPT文件、未改PDF报告、未录制视频、未操作板卡，硬件成绩和镜像保持不变。
+
+### L075｜按赛题整理提交物；纠正PPT超页及核对原提交报告（2026-11-24）
+
+用户要求先按赛题整理决赛提交物，并以提交/技术报告.pdf升级。重新阅读并渲染核对赛题PDF第5–6页10.1/10.2，以及现场赛通知第2–3页。硬要求：最终Doc/PDF各1份≤80页；优化源码ZIP含RTL/TB/C；PPT≤15页；讲解MP4原文8分钟；FPGA功能演示MP4≤5分钟；正文和视频匿名。现场通知另规定11月26日前交材料、提交后避免大量修改、路演10分钟/提问5分钟，12月3日18–20点拷贝PPT，外部文件名含学校。先前L074的18页建议未依据赛题，已撤销；问答内容不得追加隐藏页突破总15页。通知要点中“仅初赛匿名”的旧判断已纠正。
+
+逐字节/哈希证实提交/技术报告.pdf与doc/报告/技术报告.pdf完全相同，均50页，SHA0e805433b422b1eb3f8ce819ab20e953cb8e952491d59c968c982cb75658bd0e；两处原Docx亦完全相同，SHAd1f82d32583b508e0d13703c76cf47127e380e7d69498f862968e0416af26c45。因此L073所用底稿就是原提交报告的同一版本，并非另造补充报告；但旧提交目录尚未同步，新Word缺失，不得称整套材料完成。
+
+新增提交/决赛提交物清单.md：原文条款、6项必交文件状态与最终ZIP、报告逐章升级对照、匿名/计分来源/复现/时长验收及执行顺序。原PPT实际15页，仍初赛内容；旧讲解MP4为383.6秒。video/demo.mp4为382.92秒超5分钟，video_20261017_132439.mp4为150.056秒，仅时长通过、内容和镜像版本未验收。旧源代码ZIP96条记录，比较当前路径67同/27不同/1不存在，不能复用作优化源码包。原总ZIP5个文件，没有单列当前演示。按旧包负责人匹配通知附件1第8页，序号4，建议赛题三+序号4.zip，最终核对报名记录。
+
+建立提交/决赛材料准备，复制当前54页PDF及LaTeX/2张实际引用图片，记录提交状态.json和原6文件SHA，原文件未改。状态PREPARATION_INCOMPLETE，未复制旧Word/PPT/视频填空；新版Doc、源码ZIP、PPT和两类视频尚未完成。当前PDF文本和metadata未出现已知学校/负责人/账户名，其他内容/媒体匿名仍待最终验收；PDF只是同SHA复制，未修改正文，无需新渲染。核对证据在logs/submission_audit_20261124，原文截图已目视检查。
+
+提纲正式改为15页完整作品，8分钟讲解分配合计480秒，封面去身份信息，问答备查另存，现场10分钟另调节讲解。报告README、通知要点、新排期、计划表和baseline入口同步。保留用户转达视频可12月3日前补交的安排，同时写明原文仍要求两类视频，延期不是免交，暂缺须按本校/组委会实际补交口径处理。无对外发送，无硬件操作或RTL/镜像变更。下一步优先补原Word并与完整PDF一致，再更新原15页PPT及优化源码包、两类视频。
+
+### L076｜V7首次上板数字检查通过，电脑模拟音源待转接（2026-11-24）
+
+用户确认FPGA原DC供电运行、外设接线/供电完成；电流澄清为0.01A即10mA。原候选16项产物SHA和43构建输入逐项匹配，check_release_artifacts再次PASS。COM12识别为已知CP210x且可打开。v1发p30秒无任何字节，未执行下载，原因未定；证据保留board_audio_1124_v1。v2先经已知Digilent210251A08870/xc7a100t JTAG重载L054，启动FIR三块长/STREAM/SCHED及p通过；然后首次下载V7候选bit，启动及p/k/e/w全部通过，FIR误差0，故障注入0→5077→0。
+
+脚本logs/board_audio_1124_v2/validate.py；实际位流SHA89c7ac2419f2ea28a0db831331331727ab4ca485769c391e097b547b189f6123，生产FW8856B，CPU71.724138/数据130，scheduler关闭。旁路d第一段IN/OUT74788→272052，滤波a为351960→549756；x成功停止后e恢复自检通过，再旁路d为74560→272480。各steady段约4秒，IN/OUT快照计数一致增长；RX overrun始终0，TX underrun启动累计4并在三段内4→4。不可写全程零欠载，也不是长时测试或外部ADC数据质量证明。数字命令/帧推进与退出恢复PASS，结果JSON/原始串口/Tcl/Vivado日志和摘要同目录。首轮x等待marker在运行前核对为实际AUDIO STOPPED，未因错误marker报告虚假失败。
+
+当前板上实际是V7旁路启用，COM12已释放；不是L054已恢复，当前“正式评分基线”与“板上测试状态”分别记录。L054文件/37硬件源/冻结包未修改，SPI Flash未烧写，原音频候选manifest的offline创建历史也不篡改。未来恢复评分演示须重新下载L054。
+
+用户确认音箱USB接适配器、3.5mm接5102输出孔；1808只有LIN/RIN等排针，电脑音源尚未连接。已给单声道接法：电脑耳机输出→3.5mm TRS转接线L/Tip→ADC LIN、GND/Sleeve→已标ADC GND，R先留空；不用颜色推断，建议明确L/R/GND端子。待用户备好转接线/接好音源，先低音量1kHz旁路试听，再a滤波；现成测试音logs/audio_demo_assets_1123/01_1kHz.wav可用。未实测模拟出声、非零ADC采样、引脚波形/频率、音质或模拟频响；P14总项仍不勾，新增P14d仅数字范围勾选。baseline/计划表/音频当前入口已同步，评分材料仍L054，新报告下一轮Doc/PDF同步时更新音频候选进度。
+
+### L077｜11月26日不加入音频演示、材料列计划准备；恢复L054（2026-11-24）
+
+用户手边无3.5转杜邦，需要采购，确认11月26日先不加音频、报告和PPT提及扩展打算和已有准备。已按此执行：正式性能仍L054/11月23日统计，纯串口演示；音频V7独立扩展，器件/接线/RTL固件/离线签核/首轮板上数字初验可如实介绍，模拟采集、出声、频响与长时稳定性未验收不写成果。用户所见4线/3P产品均无标识，建议优先3P TRS并请商家标L/R/GND；不凭颜色接。无标线需断电万用表通断辨认Tip左/环右/Sleeve地；若无表，买带标识产品。4P可能耳麦或其他映射，须商品定义，CTIA与OMTP地/MIC互换，不能仅由4线判定能直用。
+
+已发送x收到AUDIO STOPPED，然后JTAG重新下载原L054，启动三档FIR/STREAM/SCHED及p/k/b/e全通过，AB err0、HW551 CPU拍，故障注入0→5077→0。恢复日志logs/board_audio_1124_restore_l054；当前实际板上L054、COM12释放，未写SPI Flash。音频V7位流和数字初验历史保留，可待线材到位再加载。单次恢复性能不替代11月23日重复成绩。
+
+报告LaTeX/PDF更新音频扩展章节与摘要、亮点/创新/总结相关状态：数字初验完成、启动4次TX欠载及steady无增量、模拟待验，明确11月26日串口展示。XeLaTeX两遍编译仍54页，compile_audio_policy2.txt无Overfull/缺字/未定义引用/超页浮动，54页重新渲染，检查变化的摘要/目录/亮点/创新/音频/总结页；新QA在logs/final_report_20261124/qa_audio_policy。准备目录中的PDF和编辑源同步；原50页提交稿保留。PPT提纲仍15页总计、480秒，在第14页应用和第15页展望写入音频准备文案，不增加页数；实际PPT文件与必交Word尚未更新。
+
+baseline/计划表/README/音频入口/排期/材料manifest同步，P14整体保持未勾。下一步优先完善Word/PPT/源码包和两类视频，线材到位后再继续模拟验收。
+
+### L078｜报告全文改为评委阅读口径，清除交接与未采用方案（2026-11-24）
+
+用户要求：结果直接呈现，不写采用的镜像/日期；摘要只写完成内容、删除“本文从”及音频V7进度；关键词精简；全文去L054等编号、未实现FFA、六通道误称警告、展示边界与排期。已通改doc/报告/决赛技术报告.tex并重编译PDF，保留9章正文/7项附录完整设计，最终48页。原50页初赛tex/PDF不改，旧54页编辑前版本仅存logs/report_editorial_1124/before.tex/PDF作内部历史。
+
+摘要重写为完成的SoC、四路对称FIR/128位搬运/硬件调度及实测结果，关键词Cortex-M0/FIR/DMA/FPGA四个；核心亮点直接列结果与完成设计。创新章改为对称折叠、宽数据协同、自动分块、共享DMA链式、状态与计数；验证章保留真实测试，调试失败日志表改为实现措施与验证结果；性能章保留准确的CPU/数据周期、数据量、窗口和重复统计，删除日期/版本、无法公平对比的旧数和功耗/失败候选讨论。演示章讲已实现的串口链路；音频仅保留完成的接口设计和应用准备，不在摘要/核心亮点列进度或宣称模拟通过。总结与复现附录清除镜像、Hash/RunTag/工作交接、截止时间。数据/字节使能/共享DMA等真实技术结构和准确计时定义保留，未改写为不存在的功能或整体降面积。
+
+源及PDF全文自动扫描L0xx/V7/FFA/P10/P13、日期、候选/尚未/未完成/未采用/待验/不把/本文从等均无命中，抽查数字结果保持262.42/2016.97/1189.40/7.222及资源值。原系数表十六进制FFA6改为等值小写ffa6，未改数据。XeLaTeX最终compile9.txt，48页，目录/交叉引用稳定，无Overfull/缺字/未定义引用/超页浮动，文本越页0；48页渲染目视检查，修正稀疏尾页和小节标题跨页，接口与测试矩阵页另高分辨率复检。QA与源码/PDF SHA见logs/report_editorial_1124/qa/final.json。
+
+报告目录及提交/决赛材料准备的PDF与编辑源已同步，报告README/提交清单/状态manifest和计划P16b同步页数。所有内部版本、失败记录、硬件证据和未验收事实仍保留baseline，未篡改历史日志。没有修改RTL/固件/位流、没有操作板卡、没有改实际PPT或必交Word。本轮只完成用户要求的LaTeX全文和对应PDF修订。
+
+### L079｜报告术语、架构图与代码排版修订（2026-11-24）
+
+按用户九项意见修订完整LaTeX报告：将“金标准”统一为位精确参考模型（GOLDEN MODEL），并区分参考模型、参考输出和参考系数；删除评分权重组织设计句，替换“算得快”“供得上”等口语；图1采用直斜线重排CPU/DMA路径，消除线条重叠，模块标注为“6通道DMA／128位共享搬运引擎”，六个配置上下文仍共用搬运引擎。修正2.1中文引号，2.8仅保留“简化示意”，伪代码注释统一列44、Verilog尾注释列49，并将代码段保持整块排版。现有架构、算法、调度及波形图完整，无必须由用户补充的新图；可选当前板卡与串口实拍。
+
+最终49页，9章正文/7项附录。XeLaTeX compile14.txt无Overfull、缺字、未定义引用及超页浮动；性能数值、资源数值保持不变，源/PDF禁用词扫描及文本越页检查通过（越页0）。全页渲染并复核架构图与代码页，结果在logs/report_revision_1124b/qa/final.json；原48页前稿存同目录before.tex/PDF。正式PDF、编辑源及准备目录同步，提交状态与材料哈希更新。原初赛报告保持不变，没有修改RTL/固件/位流或操作板卡，未改实际PPT与必交Word。
+
+### L080｜图1改为规整分层架构图（2026-11-24）
+
+用户反馈原图1布局混乱。重新设计为三层四列对齐框图：顶层CPU→AHB/AXI→异步桥→Crossbar；中层APB/UART、SRAM合并器、DMA、FIR合并器；底层SRAM、分块调度器、FIR。模块统一尺寸，Crossbar控制支路用水平干线和垂直分支表达，DMA两路数据访问水平连接，存储/计算及调度连线横平竖直，消除斜线及交叉。保留六通道共享DMA、CPU控制与DMA数据路径的真实架构语义。
+
+XeLaTeX最终compile4.txt，仍49页，编译警告检查及全页文本边界检查通过；图1页高分辨率渲染复核通过。日志、编辑前备份与预览保存在logs/report_architecture_1124/。正式报告与准备目录中的PDF和源文件已同步，材料清单哈希更新。未修改RTL、固件、性能数据或操作板卡。
+
+### L081｜PPT提纲按原稿沿用并恢复独立致谢页（2026-11-24）
+
+用户指出新15页提纲遗漏原稿独立致谢页。已实际修改doc/决赛/从初赛到决赛的创新点与PPT提纲.md：明确以原15页PPT为编辑底稿，沿用视觉风格、章节导航及封面/结束页；原第10—11页验证与可靠性合并为第10页60秒，后续性能/资源/演示前移为第11—13页，第14页总结与展望15秒，第15页独立致谢5秒。致谢文字为“谢谢各位老师，敬请批评指正！”。同步音频说明和所有页码引用，改正口语、GOLDEN MODEL及DMA标题用词，补充原稿内容与新提纲的映射。15页编号和表格连续、讲解分配合计480秒自动检查通过。
+
+本次修改的是提纲文件，实际PPTX仍待更新；未修改报告PDF或硬件文件。原PPT第15页真实文字为“请各位专家批评指正！”，原稿保留不覆盖。修改前提纲备份在logs/ppt_outline_1124_thanks/before.md。
 
 ### 后续日志模板（复制后追加，勿改历史）
 

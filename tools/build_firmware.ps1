@@ -3,6 +3,7 @@ param(
   [ValidateRange(1000000,80000000)][int]$CpuHz = 70270270,
   [ValidateRange(4,508)][int]$StreamSamples = 504,
   [switch]$PerfTest,
+  [switch]$LatencyTest,
   [switch]$SchedTest,
   [switch]$SchedDemo,
   [switch]$SchedAbTest,
@@ -11,6 +12,7 @@ param(
   [ValidateSet(512,8192)][int]$PerfBytes = 8192
 )
 $ErrorActionPreference = 'Stop'
+if ($LatencyTest -and ($PerfTest -or $SchedTest -or $SchedDemo -or $SchedAbTest)) { throw 'LatencyTest must be a separate firmware mode' }
 if ($StreamSamples % 4) { throw 'Stream samples must be a multiple of four' }
 if (!$PerfTest -and $PerfBytes -ne 8192) { throw 'Short-copy mode is only allowed with -PerfTest' }
 $root = Split-Path $PSScriptRoot -Parent
@@ -25,12 +27,13 @@ $argsGcc = @('-mcpu=cortex-m0','-mthumb','-Os','-flto','-Wall','-Wextra',
   "-DFW_CPU_HZ=$CpuHz","-DFW_STREAM_SAMPLES=$StreamSamples",
   "-DFW_PRINT_BASE=$PrintBase", "-Wl,--defsym=__fw_limit=$PrintBase",
   '-Wl,--gc-sections,--no-warn-rwx-segments',"-Wl,-Map=$out/fw.map")
+if ($LatencyTest) { $argsGcc += @('-DFW_LATENCY_ONLY','-Wno-unused-function') }
 if ($PerfTest) { $argsGcc += @('-DFW_PERF_ONLY','-DFW_SIM_PRINT_ONLY',"-DFW_PERF_BYTES=$PerfBytes") }
 if ($SchedTest) { $argsGcc += @('-DFW_SCHED_SELFTEST') }
 if ($SchedTest -or $SchedDemo -or $SchedAbTest) { $argsGcc += @('-DFW_ENABLE_SCHED') }
 if ($SchedAbTest) { $argsGcc += @('-DFW_SCHED_AB_ONLY','-DFW_SIM_PRINT_ONLY','-Wno-unused-function') }
 if ($SimPrintOnly) { $argsGcc += @('-DFW_SIM_PRINT_ONLY') }
-$inputs = @('startup.s','main.c','fir_hw/fir_demo.c','fir_hw/fir_stream.c','dma_hw/dma_demo.c') |
+$inputs = @('startup.s','main.c','fir_hw/fir_demo.c','fir_hw/fir_latency.c','fir_hw/fir_stream.c','dma_hw/dma_demo.c') |
   ForEach-Object { Join-Path $fw $_ }
 & arm-none-eabi-gcc @argsGcc @inputs -o $elf -lgcc
 if ($LASTEXITCODE -ne 0) { throw 'Firmware compilation/link failed' }
@@ -48,6 +51,7 @@ foreach ($width in @(32,64,128)) {
 $sourceFiles = @(Get-ChildItem $fw -Recurse -File | Where-Object { $_.Extension -in @('.c','.h','.s','.ld') })
 [ordered]@{
   built_at = (Get-Date).ToString('o'); cpu_hz = $CpuHz; stream_samples = $StreamSamples
+  latency_test_only = [bool]$LatencyTest
   perf_test_only = [bool]$PerfTest; perf_bytes = $PerfBytes; compiler_args = $argsGcc
   # Trimmed test image: the scheduler self-test build removes the e/w/k demos to
   # stay below the 0x2000 print buffer. It is NOT the delivered firmware.

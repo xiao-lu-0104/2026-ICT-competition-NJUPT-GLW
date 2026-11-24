@@ -14,6 +14,53 @@ module tb_fir128_dma #(parameter integer P_SCHED_EN = 0);
 
   reg clk, reset_n;
   integer errs;
+  reg check_done_commit=0;
+  always @(negedge clk) begin
+    if (check_done_commit && dut.done_r &&
+        dut.out_odd[1] !== 64'h0001_0001_0001_0001)
+      $fatal(1,"FIR DONE preceded final BRAM commit");
+  end
+
+
+  // P00c: edge-indexed protocol timing, independent of bus task/poll latency.
+  integer ptick=0, pctrl=0, pstart=0, pfirstin=-1, plastin=0;
+  integer pfirstout=-1, plastout=0, pin=0, pout=0, prun=0;
+  reg ptracking=0;
+  always @(posedge clk) begin
+    ptick=ptick+1;
+    if (!reset_n) ptracking=0;
+    else begin
+      if (dut.start_evt && !dut.busy_r) pctrl=ptick;
+      if ((dut.start_d || dut.sch_start_d) && !dut.busy_r && dut.block_len!=0) begin
+        pstart=ptick; pfirstin=-1; pfirstout=-1; pin=0; pout=0; prun=0; ptracking=1;
+      end
+      if (ptracking) begin
+        if (dut.f_state==3) prun=prun+1;
+        if (dut.feed_fire) begin
+          if (pfirstin<0) pfirstin=ptick;
+          plastin=ptick; pin=pin+1;
+        end
+        if (dut.out_fire) begin
+          if (pfirstout<0) pfirstout=ptick;
+          plastout=ptick; pout=pout+1;
+        end
+        // done_pulse is observed one edge after the DONE/commit edge.
+        if (dut.done_pulse) begin
+          ptracking=0;
+          $display("P00C dw=128 n=%0d ctrl=%0d accept=%0d firstin=%0d lastin=%0d firstout=%0d lastout=%0d done=%0d run=%0d in=%0d out=%0d",dut.block_len,pctrl,pstart,pfirstin,plastin,pfirstout,plastout,ptick-1,prun,pin,pout);
+          if (ptick-1-plastout != 1)
+            $fatal(1,"P00c DONE/last output commit boundary mismatch");
+          #1;
+          if (dut.fc_cyc_s !== plastout-pstart || dut.fc_run_s !== prun ||
+              dut.fc_inw_s !== pin || dut.fc_outw_s !== pout)
+            $fatal(1,"P00c snapshot disagrees with independent edge scoreboard");
+          if (pin != (dut.block_len+3)/4 || pout != pin)
+            $fatal(1,"P00c sample count mismatch");
+          $display("P00C SNAP PASS cyc=%0d run=%0d accept_to_done=%0d",dut.fc_cyc_s,dut.fc_run_s,ptick-1-pstart);
+        end
+      end
+    end
+  end
 
   initial clk = 0;
   always #10 clk = ~clk;
@@ -387,6 +434,51 @@ module tb_fir128_dma #(parameter integer P_SCHED_EN = 0);
         errs = errs + 1; $display("  [P05 FAIL] bad-config error path");
       end
       a_wr32(FB + 32'h304, 32'h6);
+    end
+    // P02: interrupt actual quad-core computation, flush and run a fresh block.
+    begin : reset_compute
+      reg [31:0] status;
+      reg [8:0] saved_idx;
+      a_wr32(FB + 32'h00c, 256);
+      a_wr32(FB + 32'h004, 2);
+      a_wr32(FB, 1);
+      i=0;
+      while (dut.f_state != 3 && i<128) begin @(negedge clk); i=i+1; end
+      if (dut.f_state != 3 || !dut.busy_r) $fatal(1,"FIR reset stimulus missed RUN");
+      i=0;
+      while (dut.out_idx==0 && i<128) begin @(negedge clk);i=i+1;end
+      if (dut.out_idx==0 || !dut.busy_r) $fatal(1,"FIR reset stimulus missed active output");
+      saved_idx=dut.out_idx;
+      #3; reset_n=0;
+      #1;
+      if (dut.out_idx !== saved_idx) $fatal(1,"FIR BRAM index changed asynchronously");
+      repeat (4) @(negedge clk);
+      reset_n=1;
+      a_rd32(FB+4,status);
+      if (status[1:0] !== 0) $fatal(1,"FIR stale busy/done after reset");
+      for (i=0;i<41;i=i+1) a_wr32(FB+32'h100+i*4,1);
+      a_wr32(FB+32'h00c,N);
+      b_wr_burst(FB+32'h400,NENT,64'h1,64'h0,64'h0,64'h0);
+      check_done_commit=1;
+      a_wr32(FB,1);
+      i=0;status=0;
+      while (i<2000 && !status[1]) begin a_rd32(FB+4,status);i=i+1;end
+      if (!status[1]) $fatal(1,"FIR restart timeout");
+      b_rd_burst_chk(FB+32'h800,NENT,
+        128'h0001_0001_0001_0001_0001_0001_0001_0001,128'h0001_0001_0001_0001_0001_0001_0001_0001,
+        128'h0001_0001_0001_0001_0001_0001_0001_0001,128'h0001_0001_0001_0001_0001_0001_0001_0001);
+      $display("FIR COMPUTE RESET RECOVERY PASS");
+    end
+    // P00c: full N=256 independent and CONT blocks, with zero golden output.
+    check_done_commit=0;
+    a_wr32(FB+32'h00c,256);
+    b_wr_burst(FB+32'h400,32,0,0,0,0);
+    for (i=0;i<2;i=i+1) begin
+      a_wr32(FB+4,2);
+      a_wr32(FB,i==0 ? 1 : 3);
+      st2=0;
+      while (!st2[1]) a_rd32(FB+4,st2);
+      b_rd_burst_chk(FB+32'h800,32,0,0,0,0);
     end
     if (errs == 0) $display("==== FIR128+DMA TB ALL PASS ====");
     else           $display("==== FIR128+DMA TB FAIL, errs=%0d ====", errs);

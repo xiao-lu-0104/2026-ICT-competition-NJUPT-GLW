@@ -37,15 +37,15 @@
 
 /* P01: block performance counters at FIR_BASE+0x18/0x1C/0x20..0x38.
    Frozen snapshot of the LAST block (latched at done); write 1 to SNAP to
-   freeze the live set on demand. INW/OUTW count SAMPLES consumed/produced
-   (one bus word carries SPC samples), so INW*SPC ~= BLEN. */
+   freeze the live set on demand. INW/OUTW count core stream groups consumed/produced
+   (one group carries SPC samples), so INW*SPC ~= BLEN. */
 #define FIR_P_REG(off)  (*(volatile uint32_t*)(FIR_BASE + (off)))
 #define FIR_P_SNAP      FIR_P_REG(0x18u)  /* WO bit0: freeze live counters */
 #define FIR_P_VER       FIR_P_REG(0x1Cu)  /* 0x0000_0201 */
-#define FIR_P_CYC       FIR_P_REG(0x20u)  /* start accept -> done cycles */
+#define FIR_P_CYC       FIR_P_REG(0x20u)  /* engine accept -> final out_fire; excludes RAM commit drain */
 #define FIR_P_RUN       FIR_P_REG(0x24u)  /* cycles in F_RUN */
-#define FIR_P_INW       FIR_P_REG(0x28u)  /* consumed input samples */
-#define FIR_P_OUTW      FIR_P_REG(0x2Cu)  /* produced output samples */
+#define FIR_P_INW       FIR_P_REG(0x28u)  /* consumed input groups */
+#define FIR_P_OUTW      FIR_P_REG(0x2Cu)  /* produced output groups */
 #define FIR_P_INWAIT    FIR_P_REG(0x30u)  /* input valid&&!ready cycles */
 #define FIR_P_OUTBP     FIR_P_REG(0x34u)  /* output valid&&!ready cycles */
 #define FIR_P_BLEN      FIR_P_REG(0x38u)  /* BLEN captured at block start */

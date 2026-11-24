@@ -1,4 +1,8 @@
 `timescale 1ns/1ps
+// P02: domain reset is sampled on clk for all local transaction state.
+// Shared system reset flushes masters/slaves together; hold across a clock edge.
+// This prevents reset assertion asynchronously changing BRAM address/control.
+
 module axi_crossbar #(
   parameter   integer P_IDW = 1
 ) (
@@ -224,7 +228,7 @@ module axi_crossbar #(
   wire s1_aw_req = s1_awvalid;
 
   integer k;
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       for (k = 0; k < 4; k = k + 1) begin
         wr_owner[k] <= 2'd0;
@@ -257,7 +261,7 @@ module axi_crossbar #(
   wire s0_ar_req = s0_arvalid;
   wire s1_ar_req = s1_arvalid;
 
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       for (k = 0; k < 4; k = k + 1) begin
         rd_owner[k] <= 2'd0;

@@ -1,4 +1,7 @@
 `timescale 1ns/1ps
+// P02: local transaction/page state resets synchronously with the data clock.
+// System reset flushes all endpoints; reset covers a valid clock edge.
+
 module fir_wrap #(
   parameter   integer P_IDW                  = 1,
   parameter   integer P_TAPS                 = 82,
@@ -60,7 +63,7 @@ module fir_wrap #(
   localparam integer LP_BYTES = P_DW / 8;   //bytes per AXI beat (4 or 8)
   localparam integer LP_OFF = $clog2(LP_BYTES);
 
-  localparam [2:0] F_IDLE=3'd0, F_LOAD=3'd1, F_COMMIT=3'd2, F_RUN=3'd3, F_RESET=3'd4, F_HCLR=3'd5;
+  localparam [2:0] F_IDLE=3'd0, F_LOAD=3'd1, F_COMMIT=3'd2, F_RUN=3'd3, F_RESET=3'd4, F_HCLR=3'd5, F_DRAIN=3'd6;
 
   //2-page buffers; word = {sample 2j+1, sample 2j}
   reg [15:0]coeff_stage [0:40];
@@ -183,7 +186,7 @@ module fir_wrap #(
   wire out_fire = m_axis_data_tvalid && m_axis_data_tready;
 
   //block A: bus writes
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       block_len <= 9'd0;
       cont_mode_r <= 1'b0;
@@ -237,7 +240,7 @@ module fir_wrap #(
   end
 
   //block B: engine
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       f_state <= F_IDLE;
       coeff_idx <= 6'd0;
@@ -313,20 +316,29 @@ module fir_wrap #(
         if (feed_fire) feed_idx <= feed_idx + 9'd1;
         if (out_fire) begin
           if (out_idx == out_words - 9'd1) begin
-            f_state <= F_IDLE;
-            busy_r <= 1'b0;
-            done_r <= 1'b1;
-            done_pulse <= 1'b1;
+            if (P_DW == 128) f_state <= F_DRAIN;
+            else begin
+              f_state <= F_IDLE;
+              busy_r <= 1'b0;
+              done_r <= 1'b1;
+              done_pulse <= 1'b1;
+            end
           end else begin
             out_idx <= out_idx + 9'd1;
           end
         end
+      end else if (f_state == F_DRAIN) begin
+        // Last buffered write commits on this edge, before DONE is published.
+        f_state <= F_IDLE;
+        busy_r <= 1'b0;
+        done_r <= 1'b1;
+        done_pulse <= 1'b1;
       end
     end
   end
 
   //P01 counter body (see declarations above)
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       fc_cyc <= 32'd0; fc_run <= 32'd0; fc_inw <= 32'd0;
       fc_outw <= 32'd0; fc_iw <= 32'd0; fc_ob <= 32'd0;
@@ -337,7 +349,8 @@ module fir_wrap #(
         fc_cyc <= 32'd0; fc_run <= 32'd0; fc_inw <= 32'd0;
         fc_outw <= 32'd0; fc_iw <= 32'd0; fc_ob <= 32'd0;
       end else if (busy_r) begin
-        fc_cyc <= fc_cyc + 32'd1;
+        // P01 remains START -> final out_fire, excluding RAM commit drain.
+        if (f_state != F_DRAIN) fc_cyc <= fc_cyc + 32'd1;
         if (f_state == F_RUN) fc_run <= fc_run + 32'd1;
         if (feed_fire) fc_inw <= fc_inw + 32'd1;
         if (out_fire) fc_outw <= fc_outw + 32'd1;
@@ -353,15 +366,31 @@ module fir_wrap #(
     end
   end
 
-  //out buf write (no reset, ram friendly)
-  always @(posedge clk) begin
-    if (out_fire) begin
-      if (P_DW == 128) begin
-        if (out_idx[0]) out_odd[{cur_out_page, out_idx[6:1]}] <= m_axis_data_tdata;
-        else out_even[{cur_out_page, out_idx[6:1]}] <= m_axis_data_tdata;
-      end else out_buf[{cur_out_page, out_idx[7:0]}] <= m_axis_data_tdata;
+  // RAM write enables come only from clocked state, never asynchronous reset.
+  generate
+    if (P_DW == 128) begin : g_output_commit
+      reg valid_r;
+      reg [7:0] addr_r;
+      reg [16*P_FIR_SPC-1:0] data_r;
+      always @(posedge clk) begin
+        if (!reset_n) valid_r <= 1'b0;
+        else valid_r <= out_fire;
+        if (out_fire) begin
+          addr_r <= {cur_out_page, out_idx[6:0]};
+          data_r <= m_axis_data_tdata;
+        end
+      end
+      always @(posedge clk) begin
+        if (valid_r) begin
+          if (addr_r[0]) out_odd[addr_r[7:1]] <= data_r;
+          else out_even[addr_r[7:1]] <= data_r;
+        end
+      end
+    end else begin : g_output_direct
+      always @(posedge clk)
+        if (out_fire) out_buf[{cur_out_page, out_idx[7:0]}] <= m_axis_data_tdata;
     end
-  end
+  endgenerate
 
   //block C: slave write
   assign s_awready = !sw_active;
@@ -370,7 +399,7 @@ module fir_wrap #(
   assign s_bresp = b_resp_r;
   assign s_bvalid = b_valid;
 
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       sw_active <= 1'b0;
       sw_addr <= 32'h0;
@@ -415,7 +444,7 @@ module fir_wrap #(
   assign s_rresp = sr_bad ? 2'b10 : 2'b00;
   assign s_rlast = (sr_left == 8'd0);
 
-  always @(posedge clk or negedge reset_n) begin
+  always @(posedge clk) begin
     if (!reset_n) begin
       sr_active <= 1'b0;
       sr_addr <= 32'h0;
@@ -527,7 +556,7 @@ module fir_wrap #(
       reg config_write;
       reg [31:0] config_addr, config_data;
       reg [3:0] config_strobes;
-      always @(posedge clk or negedge reset_n) begin
+      always @(posedge clk) begin
         if (!reset_n) begin
           config_write <= 1'b0;
           config_addr <= 32'd0;

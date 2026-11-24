@@ -351,6 +351,19 @@ module tb_sram64;
     if (r_data[0] !== 64'hfeed) begin
       errs = errs + 1; $display("[FAIL] restart after reset");
     end
+    // An accepted final W may commit on the first reset edge; its B is flushed.
+    @(negedge clk); c_awaddr=32'h418; c_awlen=0; c_awvalid=1; c_bready=0;
+    @(posedge clk); while (!c_awready) @(posedge clk);
+    @(negedge clk); c_awvalid=0; c_wdata=64'hcafe; c_wlast=1; c_wvalid=1;
+    @(posedge clk); while (!c_wready) @(posedge clk);
+    @(negedge clk); c_wvalid=0;
+    #2; reset_n=0;
+    repeat (3) @(negedge clk);
+    reset_n=1;
+    axi_rd(32'h418,0);
+    if (r_data[0] !== 64'hcafe || c_bvalid) begin
+      errs=errs+1; $display("[FAIL] accepted final write lost or stale B after reset");
+    end
     $display("SRAM64 reset-in-flight checks complete");
 
     if (errs == 0) $display("==== SRAM64 ALL PASS ====");

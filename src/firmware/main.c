@@ -472,7 +472,11 @@ static void ctr_demo(void)
 
 int main(void)
 {
-#ifdef FW_SCHED_AB_ONLY
+#ifdef FW_LATENCY_ONLY
+  extern void fir_latency_demo(void);
+  fir_latency_demo();
+  while (1) { }
+#elif defined(FW_SCHED_AB_ONLY)
   fir_sched_compare();
   while (1) { }
 #elif defined(FW_PERF_ONLY)

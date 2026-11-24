@@ -344,7 +344,35 @@ module tb_merge64;
     join
     $display("  [OK] concurrent phase completed");
 
-    if (errs == 0) $display("==== MERGE64 TB ALL PASS (7 tests) ====");
+    // T8: flush a read burst stalled at its consumer, then reuse ownership.
+    @(negedge clk); b_araddr = 32'h1000; b_arlen = 7;
+    b_arvalid = 1; b_rready = 0;
+    @(posedge clk); while (!b_arready) @(posedge clk);
+    @(negedge clk); b_arvalid = 0;
+    repeat (3) @(negedge clk);
+    if (!b_rvalid) begin errs = errs + 1; $display("[FAIL] no stalled read before reset"); end
+    #3; reset_n = 0;
+    repeat (3) @(negedge clk);
+    reset_n = 1;
+    @(negedge clk);
+    if (b_rvalid || a_rvalid || dut.rd_busy || dut.wr_busy) begin
+      errs = errs + 1; $display("[FAIL] stale owner/response after reset");
+    end
+    b_rd_burst_chk(32'h1000, 8, 64'h1000_0000);
+    // T9: abort an A-port address with its W beat absent, then restart.
+    @(negedge clk); a_awaddr = 32'h40; a_awvalid = 1; a_wvalid = 0;
+    @(posedge clk); while (!a_awready) @(posedge clk);
+    @(negedge clk); a_awvalid = 0;
+    repeat (2) @(negedge clk);
+    #3; reset_n = 0;
+    repeat (3) @(negedge clk);
+    reset_n = 1;
+    a_wr32(32'h40, 32'h1234_abcd);
+    a_rd32(32'h40, r64[31:0]);
+    if (r64[31:0] !== 32'h1234_abcd) begin
+      errs = errs + 1; $display("[FAIL] recovery after partial AW reset");
+    end
+    if (errs == 0) $display("==== MERGE64 TB ALL PASS (9 tests) ====");
     else           $display("==== MERGE64 TB FAIL, errs=%0d ====", errs);
     $finish;
   end

@@ -12,7 +12,9 @@
 //"130 MHz on real silicon" experiment/evidence, not as the demo default.
 //NOTE: pair this with -generic P_CLK_FAST_HZ=130000000 so the UART divisor
 //becomes 1128 (130e6/115200) instead of 1093.
-module clk_gen_dual64(
+module clk_gen_dual64 #(
+  parameter real P_CPU_DIVIDE = 0.0 // 0 preserves this clock variant default
+)(
   input   wire clk_in,      //board 50 MHz on M22 (V1 board)
   input   wire reset_n,     //async reset, MMCM holds until locked
   output  wire clk,         //70 MHz,  BUFG buffered
@@ -30,7 +32,7 @@ module clk_gen_dual64(
     .CLKFBOUT_MULT_F    (52.000),
     .CLKFBOUT_PHASE     (0.0),
     .CLKIN1_PERIOD      (20.000),
-    .CLKOUT0_DIVIDE_F   (18.500),
+    .CLKOUT0_DIVIDE_F   ((P_CPU_DIVIDE == 0.0) ? 18.500 : P_CPU_DIVIDE),
     .CLKOUT0_DUTY_CYCLE (0.5),
     .CLKOUT0_PHASE      (0.0),
     .CLKOUT1_DIVIDE     (10),
