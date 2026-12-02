@@ -4,6 +4,7 @@
 #include "dma_hw/dma_demo.h"
 #include "dma_hw/dma_regs.h"
 #include "platform_config.h"
+#include "fir_hw/fir_general.h"
 #ifdef FW_ENABLE_SCHED
 #include "fir_hw/fir_sched.h"
 #endif
@@ -308,8 +309,23 @@ static void wave_demo(void)
   int16_t *w_out = (int16_t *)WAVE_OUT;
   unsigned int n;
   unsigned int err = 0u;
+  int16_t custom_coeff[82];
+  unsigned int general = FIR_CTRL & FIR_CTRL_GENERAL;
+  unsigned int custom = general;
 
   print_str("WAVE N=256 P=12 A=16000");
+  if (general) {
+    for(n=0;n<82;n++) custom_coeff[n]=(int16_t)FIR_COEFF_FULL(n);
+    print_str("WAVE MODEL=GENERAL82 CURRENT COEFFICIENTS");
+  } else {
+    const uint32_t *original=fir_demo_coeff_get();
+    for(n=0;n<41;n++) {
+      custom_coeff[n]=(int16_t)FIR_COEFF(n);
+      if((uint16_t)custom_coeff[n]!=(uint16_t)original[n]) custom=1;
+    }
+    for(n=41;n<82;n++) custom_coeff[n]=custom_coeff[81-n];
+    if(custom) print_str("WAVE MODEL=SYMMETRIC41 CURRENT COEFFICIENTS");
+  }
   for (n = 0u; n < FIR_WAVE_N; n++)
     w_in[n] = (int16_t)(((n % 12u) < 6u) ? 16000 : -16000);
 
@@ -321,7 +337,8 @@ static void wave_demo(void)
 
   for (n = 0u; n < FIR_WAVE_N; n++)
   {
-    int d = (int)w_out[n] - (int)(int16_t)fir_wave_expect[n];
+    int16_t reference = custom ? fir_reference_q15(w_in,custom_coeff,n) : (int16_t)fir_wave_expect[n];
+    int d = (int)w_out[n] - (int)reference;
     if (d < 0) d = -d;
     if ((unsigned int)d > err) err = (unsigned int)d;
   }
@@ -344,9 +361,9 @@ static void wave_demo(void)
 static void help_line(void)
 {
 #if defined(FW_ENABLE_SCHED) && !defined(FW_SCHED_SELFTEST)
-  print_str("CMDS: p=perf | k=counters | s=scheduler | b=compare | e=fault | w=wave | h=help | other=echo");
+  print_str("CMDS: p=perf k=counters s=scheduler b=compare e=fault w=wave g=general c=coeff82 t=latency h=help");
 #elif !defined(FW_SCHED_SELFTEST)
-  print_str("CMDS: p=perf | k=hw counter dump | e=fault-inject | w=wave | h=help | other=echo");
+  print_str("CMDS: p=perf k=counters e=fault w=wave g=general c=coeff82 t=latency h=help");
 #else
   print_str("CMDS: p=perf | k=counter dump | s=scheduler | e=fault | w=wave | h=help");
 #endif
@@ -453,6 +470,8 @@ static void ctr_demo(void)
   print_str(((dv == 0x201u) && (cyc != 0u) && (rb == wb) && (rb != 0u) &&
              (DMA_P_BURSTS != 0u)) ? "DMA PASS" : "DMA FAIL");
 
+  /* k uses the fixed reference; c/w retain custom coefficients. */
+  fir_restore_demo_if_needed();
   rc = fir_run_one_check_quiet(256u);
   p = l; p = ap_str(p, "FIR v=");  p = ap_u32(p, FIR_P_VER);
   p = ap_str(p, " c=");  p = ap_u32(p, FIR_P_CYC);
@@ -467,12 +486,25 @@ static void ctr_demo(void)
   print_str((!rc && (FIR_P_VER == 0x201u) && (FIR_P_BLEN == 256u) &&
              (FIR_P_CYC != 0u) && (FIR_P_INW != 0u) && (FIR_P_OUTW != 0u) &&
              (FIR_P_RUN <= FIR_P_CYC)) ? "FIR PASS" : "FIR FAIL");
+  print_kv("FIR steady_samples=",FIR_P_STEADY_SAMPLES);
+  print_kv("FIR steady_MAC_cycles=",FIR_P_STEADY_CYC);
 }
 #endif
 
 int main(void)
 {
-#ifdef FW_LATENCY_ONLY
+#ifdef FW_GENERAL_SELFTEST
+  fir_general_demo();
+  print_str("GENERAL COMMAND LOOP READY");
+  while(1) {
+    if((*(volatile uint32_t *)0x40010004u)&2u) {
+      unsigned c=(*(volatile uint32_t *)0x40010000u)&255u;
+      if(c=='c') fir_coefficients_uart();
+      else if(c=='g') fir_general_demo();
+      else if(c=='t') fir_uart_latency();
+    }
+  }
+#elif defined(FW_LATENCY_ONLY)
   extern void fir_latency_demo(void);
   fir_latency_demo();
   while (1) { }
@@ -521,6 +553,9 @@ int main(void)
       else if ((c == 'e') || (c == 'E'))              fault_demo();
       else if ((c == 'w') || (c == 'W'))              wave_demo();
       else if ((c == 'k') || (c == 'K'))              ctr_demo();
+      else if ((c == 'g') || (c == 'G'))              fir_general_demo();
+      else if ((c == 'c') || (c == 'C'))              fir_coefficients_uart();
+      else if ((c == 't') || (c == 'T'))              fir_uart_latency();
 #endif
 #ifdef FW_ENABLE_SCHED
       else if ((c == 's') || (c == 'S'))              sched_demo();

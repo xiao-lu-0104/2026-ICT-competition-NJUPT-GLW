@@ -7,7 +7,7 @@ Usage:
 
 Flow: open serial -> send 'w' -> read until "WAVE DONE" -> parse
 "WAVE N=... P=... A=...", "WAVE ERR=...", then N lines of "in,out",
-plot square-in vs sine-out and save PNG + CSV under doc/报告/PPT示意图/.
+Plot the input and the actual output for the currently loaded coefficients.
 """
 import argparse
 import os
@@ -47,6 +47,10 @@ def read_wave(port, baud, settle=0.2, total_timeout=60.0):
             meta['err'] = int(line.split('=', 1)[1])
             print('  ' + line)
             continue
+        if line.startswith('WAVE MODEL='):
+            meta['model'] = line.split('=', 1)[1]
+            print('  ' + line)
+            continue
         if line.startswith('WAVE FAIL'):
             raise RuntimeError('firmware reported WAVE FAIL (dma/run error)')
         if ',' in line:
@@ -62,7 +66,7 @@ def read_wave(port, baud, settle=0.2, total_timeout=60.0):
     return meta, pairs
 
 
-def plot_and_save(pairs, meta, port, show=True):
+def plot_and_save(pairs, meta, port, show=True, outdir=None):
     xs = [p[0] for p in pairs]
     ys = [p[1] for p in pairs]
     n = len(pairs)
@@ -71,7 +75,7 @@ def plot_and_save(pairs, meta, port, show=True):
           % (n, min(xs), max(xs), min(ys), max(ys)))
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    outdir = os.path.join(root, 'doc', '报告', 'PPT示意图')
+    outdir = outdir or os.path.join(root, 'doc', '报告', 'PPT示意图')
     os.makedirs(outdir, exist_ok=True)
     stamp = datetime.now().strftime('%m%d_%H%M%S')
     stem = os.path.join(outdir, 'wave_serial_%s_%s' % (port, stamp))
@@ -88,13 +92,15 @@ def plot_and_save(pairs, meta, port, show=True):
     ax[0].set_ylabel('输入（方波, Q1.15）')
     ax[0].grid(True, alpha=0.35)
     ax[1].plot(range(n), ys, color='#0a8f3c', lw=1.6)
-    ax[1].set_ylabel('输出（基波正弦, Q1.15）')
+    ax[1].set_ylabel('FIR实际输出（Q1.15）')
     ax[1].set_xlabel('采样点 n')
     ax[1].grid(True, alpha=0.35)
-    title = '真实硬件 FIR：方波进 → 正弦出（N=%d' % n
+    title = '真实硬件 FIR：输入与当前系数下的输出（N=%d' % n
     if err is not None:
         title += '，逐点误差 ERR=%d' % err
     title += '）'
+    if meta.get('model'):
+        title += '\n' + meta['model']
     ax[0].set_title(title, fontsize=11)
     fig.tight_layout()
     png = stem + '.png'
@@ -171,6 +177,7 @@ def main():
                     help='plot an existing captured CSV instead of the serial port')
     ap.add_argument('--err', type=int, default=None,
                     help='with --csv: annotate this ERR value in the title')
+    ap.add_argument('--output-dir', help='directory for captured CSV and plot')
     args = ap.parse_args()
 
     if args.selftest:
@@ -187,7 +194,8 @@ def main():
         if not pairs:
             raise RuntimeError('no rows in %s' % args.csv)
         meta = {} if args.err is None else {'err': args.err}
-        plot_and_save(pairs, meta, port='CSV', show=not args.noshow)
+        plot_and_save(pairs, meta, port='CSV', show=not args.noshow,
+                      outdir=args.output_dir)
         return 0
 
     if not args.port:
@@ -200,7 +208,8 @@ def main():
     meta, pairs = read_wave(args.port, args.baud)
     if not pairs:
         raise RuntimeError('no sample lines received')
-    plot_and_save(pairs, meta, args.port, show=not args.noshow)
+    plot_and_save(pairs, meta, args.port, show=not args.noshow,
+                  outdir=args.output_dir)
     return 0
 
 

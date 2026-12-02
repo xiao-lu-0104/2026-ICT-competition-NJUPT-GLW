@@ -2,7 +2,9 @@
 
 本仓库保存项目源码、约束、测试向量、构建与验证脚本，以及赛题原文。报告、PPT、工作日志、视频、提交材料及构建产物仅在本地维护，不纳入仓库。
 
-目标平台为QMTECH悟空V1（XC7A100T-FGG676-2）。除命题指定Cortex-M0核外，AXI互连、DMA、FIR、异步桥、存储控制及UART均为自主设计。系统采用128位数据通路、四路对称FIR、双页缓冲和硬件分块重叠调度；CPU主频71.724138 MHz，数据域130 MHz。独立音频SoC候选位于src/audio，已完成板上数字检查，模拟采集与出声仍待验证。
+目标平台为QMTECH悟空V1（XC7A100T-FGG676-2）。除命题指定Cortex-M0核外，AXI互连、DMA、FIR、异步桥、存储控制及UART均为自主设计。系统采用128位数据通路、四路FIR、双页缓冲和硬件分块重叠调度，构建目标为CPU 71.724138 MHz、数据域130 MHz。独立音频SoC位于src/audio，PCM1808采集、PCM5102A播放及2 kHz低通试听已完成。
+
+当前源码支持**82项独立非对称系数模式**，与原41项对称加速模式共用乘法通路。RTL/CPU仿真、物理签核及实物测试均已通过：4次JTAG配置启动，原性能/计数/调度/通用卷积命令各20次，以及MATLAB系数加载、读回、冲激、RMS与CRC拒绝测试。CPU71.724138MHz、数据130MHz；板上对称稳态220/55=4、通用232/116=2 sample/MAC cycle。
 
 赛题原文位于[doc/赛题](doc/赛题/)。
 
@@ -10,10 +12,10 @@
 
 - **双时钟域**：CPU与AHB→AXI侧71.724138MHz；互连、SRAM、FIR、DMA数据侧130MHz；五通道异步FIFO桥负责AXI跨域，IRQ走源域寄存和目标域同步。
 - **128位数据面、32位控制面**：`axi_merge64`保留历史文件名，已支持64/128位参数化；CPU32位访问与DMA宽突发合并接入SRAM/FIR。
-- **DMA**：6个软件公开配置通道共享一个搬运引擎；支持NEXT_CH链式、事件触发、窄拍兼容、最长256拍及4KB边界拆分。调度器另用一个内部私有上下文，不代表7个并行引擎。
-- **FIR**：81阶、82抽头，对称折叠为41个唯一系数；四引擎共164个FIR DSP，整机167个DSP；支持独立块清历史、保留系数和CONT连续流。
+- **DMA**：6个软件公开配置通道共享一个搬运引擎；支持NEXT_CH链式、事件触发、窄拍兼容、最长256拍及4KB边界拆分。调度器使用内部私有上下文提交任务。
+- **FIR**：81阶、82抽头；通用模式支持82项独立系数，四点组分两拍计算，稳态2 sample/MAC cycle；对称模式折叠为41项预加乘法，稳态4 sample/MAC cycle。两种模式共用164条乘法通路，算术由可综合RTL描述并推断DSP。支持独立块清历史、保留系数和CONT连续流。
 - **自动调度**：CPU一次提交多块，控制器用双页组织预取、计算、写回；含页所有权、地址依赖保护、背压保持、错误排空和恢复。
-- **可靠性**：分域复位释放、源域IRQ寄存、Gray物理约束、FIFO发布协议与载荷预算已验收。按钮复位时MMCM持续运行，逻辑两域共同复位；独立停钟/单端复位及未来音频域未纳入本次验收。CDC报告保留协议跨域分类，不宣称报告零告警。
+- **可靠性**：设计包含分域复位释放、源域IRQ寄存、Gray物理约束、FIFO发布协议与载荷预算检查。按钮复位时MMCM持续运行，逻辑两域共同复位；当前候选时序、10组Gray及5通道载荷预算、BRAM复位、64KB固件初始化审计已完成。CDC告警按FIFO载荷、指针同步和中断同步逐类审查，保留原始报告。
 
 ## 地址映射与串口演示
 
@@ -27,6 +29,8 @@
 
 寄存器定义见`src/firmware/fir_hw/fir_regs.h`、`fir_sched.h`、`src/firmware/dma_hw/dma_regs.h`。链式NEXT_CH是配置通道串接，通用内存描述符尚未实现。
 
+通用系数窗口为`0x40000C00 + 4*i`（i=0..81，低16位Q1.15），`FIR_CTRL[5]=1`选择通用模式；原`+0x100`的41项窗口保持兼容。`+0x40/+0x44`新增稳态MAC周期数和有效样本数，统计输出开始后至最后一次输入握手的重叠区间，排除首尾填充与排空：256点时，对称模式220/55=4，通用模式232/116=2；太短而无重叠区间的任务返回0/0。
+
 悟空V1串口为115200、8N1。带`-SchedDemo`的正常固件上电执行Hello、FIR自检、STREAM和SCHED自检，随后进入命令循环：
 
 | 命令 | 功能 |
@@ -37,7 +41,20 @@
 | `b` | 4×504点同负载CPU/硬件调度A/B及逐点校验 |
 | `e` | 故障注入，误差0→5077→0 |
 | `w` | 方波滤波，WAVE ERR=0与256组输入/输出CSV |
+| `g` | 82个非对称系数、256点输入的DMA/FIR/回存及C参考自检 |
+| `c` | 加载82项系数，CRC32、逐项读回与冲激校验；对称系数自动选4样本/拍，其余选2样本/拍 |
+| `t` | PC模拟采样输入至对应UART输出的独立延迟测量 |
 | `h` | 帮助；其他字符回显 |
+
+```powershell
+# MATLAB导出的82个有符号Q1.15整数，串口由脚本独占
+python tools/load_fir_coefficients.py coeff_q15.csv --port COM12 --capture-wave logs/custom/wave.csv
+python tools/check_fir_rrmse.py coeff_q15.csv logs/custom/wave.csv --output logs/custom/precision.json
+python tools/measure_uart_latency.py --port COM12 --runs 10 --output logs/uart_latency/results.json
+python tools/test_fir_compliance.py
+```
+
+`w`按当前实际系数核对，支持通用与自定义对称滤波器；`g`结束及`k`固定参考测试会恢复原系数。精度指标按相对均方根误差小于0.1%计算，同时保留位精确比较。核内稳态吞吐按MAC时钟统计；任务执行时间与PC/USB/UART输入输出延迟分别报告。新命令需使用相应新版串口固件，音频演示固件保持独立。
 
 ## 构建与验证
 
@@ -55,11 +72,13 @@ try {
 } finally { Pop-Location }
 ```
 
-输出位于`logs/board128_build_readme_candidate/`。当前交付CPU71是从冻结L044 DCP派生的局部clock/INIT ECO；上面是独立全量重建，必须重新通过全部检查，不保证相同布局或时序，不能套用ECO报告。精确派生需保留父DCP和`logs/p09_cpu71_work/`脚本/差异证明（生成物未随Git提供）。源码默认分频0仍保留旧频率，显式CPU分频与固件CpuHz必须配套。构建检查固件行宽、BRAM异步控制结构、setup/hold及全部10组Gray总线约束，失败拒绝生成位流；完整脉宽/DRC/CDC与板测仍需单独审查。`fw.mem`为32位仿真镜像，`fw128.mem`为128位板级镜像，不能混用。
+输出位于`logs/board128_build_readme_candidate/`。当前通用系数版来自新源码完整综合及全新布局布线，另经只读审计和上板验收；此前CPU71的局部clock/INIT ECO属于旧对称版历史实现。任何重新构建均须独立签核，不能套用已有时序报告。源码默认分频0仍保留旧频率，显式CPU分频与固件CpuHz必须配套。构建检查固件行宽、BRAM异步控制结构、setup/hold及全部10组Gray总线约束，失败拒绝生成位流；完整脉宽/DRC/CDC与板测仍需单独审查。`fw.mem`为32位仿真镜像，`fw128.mem`为128位板级镜像，不能混用。
 
 ```powershell
 ./tools/regress_wide.ps1 -Suite memory -RunTag local_memory
 ./tools/regress_wide.ps1 -Suite fir -RunTag local_fir
+./tools/build_firmware.ps1 -OutDir logs/firmware_general_test -GeneralTest -PrintBase 12288 -CpuHz 71724138
+./tools/regress_wide.ps1 -Suite perf -CaseFilter '^general_cpu_uart$' -RunTag local_general -FirmwareMem logs/firmware_general_test/fw.mem -PrintBase 12288
 ./tools/regress_wide.ps1 -Suite audio -RunTag local_audio
 python tools/check_release_artifacts.py
 
@@ -85,7 +104,7 @@ FIR硬件计数c/run截至最终out_fire，不含128位输出RAM提交排空；D
 
 ```text
 src/axi/       AXI互连、异步桥/FIFO、DMA、SRAM、FIR wrapper及调度器
-src/fir/       四路对称FIR及定点算术
+src/fir/       四路FIR、通用/对称两种计算方式及定点算术
 src/audio/     I²S接口、音频固件及独立音频SoC候选
 src/uart/      UART
 src/soc/       M0 wrapper、双时钟顶层和板级时钟
@@ -99,3 +118,7 @@ doc/赛题/      赛题原文
 ## 许可说明
 
 CPU采用命题指定的ARM Cortex-M0 DesignStart Eval（AT511 r2p0）。按其许可要求，`src/m0-Kernel/`中的CPU RTL及`vendor/`交付包不在本仓库再分发；本地构建需自行放入授权源码。位流、工具链与其他本地生成物按`.gitignore`管理。
+
+### 拍摄助手
+
+串口演示固件运行时，先释放串口工具对COM12的占用，再从仓库根目录执行`python tools/demo.py wave`、`sym`、`asym`、`crc`或`latency`。系数及MATLAB脚本位于`tools/demo_coefficients`，测量保存在`logs/manual_demo`。先重新下载串口程序并拍默认wave，再加载自定义系数；2kHz低通会衰减P=12方波的基频，非对称测试输出随其系数变化。音频测试使用独立已验证配置。

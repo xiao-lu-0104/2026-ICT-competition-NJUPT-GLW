@@ -25,6 +25,8 @@ module tb_fir128_dma #(parameter integer P_SCHED_EN = 0);
   // P00c: edge-indexed protocol timing, independent of bus task/poll latency.
   integer ptick=0, pctrl=0, pstart=0, pfirstin=-1, plastin=0;
   integer pfirstout=-1, plastout=0, pin=0, pout=0, prun=0;
+  integer output_ticks[0:127];
+  integer steady_expected_cycles,steady_expected_samples,steady_j;
   reg ptracking=0;
   always @(posedge clk) begin
     ptick=ptick+1;
@@ -42,6 +44,7 @@ module tb_fir128_dma #(parameter integer P_SCHED_EN = 0);
         end
         if (dut.out_fire) begin
           if (pfirstout<0) pfirstout=ptick;
+          output_ticks[pout]=ptick;
           plastout=ptick; pout=pout+1;
         end
         // done_pulse is observed one edge after the DONE/commit edge.
@@ -56,6 +59,18 @@ module tb_fir128_dma #(parameter integer P_SCHED_EN = 0);
             $fatal(1,"P00c snapshot disagrees with independent edge scoreboard");
           if (pin != (dut.block_len+3)/4 || pout != pin)
             $fatal(1,"P00c sample count mismatch");
+          steady_expected_cycles=(plastin>pfirstout)?plastin-pfirstout:0;
+          steady_expected_samples=0;
+          for(steady_j=0;steady_j<pout;steady_j=steady_j+1)
+            if(output_ticks[steady_j]>pfirstout && output_ticks[steady_j]<=plastin)
+              steady_expected_samples=steady_expected_samples+4;
+          if (dut.steady_cycles_s !== steady_expected_cycles ||
+              dut.steady_samples_s !== steady_expected_samples)
+            $fatal(1,"Steady counters disagree with independent edge scoreboard");
+          if(steady_expected_cycles!=0)
+            $display("STRICT STEADY samples=%0d MAC_cycles=%0d ratio=%0f",
+              steady_expected_samples,steady_expected_cycles,
+              1.0*steady_expected_samples/steady_expected_cycles);
           $display("P00C SNAP PASS cyc=%0d run=%0d accept_to_done=%0d",dut.fc_cyc_s,dut.fc_run_s,ptick-1-pstart);
         end
       end
@@ -479,6 +494,34 @@ module tb_fir128_dma #(parameter integer P_SCHED_EN = 0);
       st2=0;
       while (!st2[1]) a_rd32(FB+4,st2);
       b_rd_burst_chk(FB+32'h800,32,0,0,0,0);
+    end
+    // Full independent coefficient bank, including h[81] (no mirroring).
+    // This bench uses integer scaling, so an impulse of 1 returns h[n].
+    begin : general_bank
+      reg [31:0] val, word_out;
+      integer sample_index, wanted;
+      for(i=0;i<82;i=i+1) begin
+        a_wr32(FB+32'hc00+i*4,i+1);
+        a_rd32(FB+32'hc00+i*4,val);
+        if(val!==i+1) $fatal(1,"Independent coefficient readback i=%0d",i);
+      end
+      b_wr_burst(FB+32'h400,32,128'h1,0,0,0);
+      a_wr32(FB+4,2); a_wr32(FB,32'h25); // START|PACK|GENERAL
+      i=0;val=0;
+      while(!val[1] && i<2000) begin a_rd32(FB+4,val);i=i+1;end
+      if(!val[1]) $fatal(1,"General mode completion timeout");
+      for(sample_index=0;sample_index<256;sample_index=sample_index+1) begin
+        a_rd32(FB+32'h800+(sample_index/2)*4,word_out);
+        wanted=(sample_index<82)?sample_index+1:0;
+        if(((word_out >> ((sample_index%2)*16)) & 65535)!==wanted)
+          $fatal(1,"General coefficient impulse i=%0d word=%h wanted=%0d",sample_index,word_out,wanted);
+      end
+      a_rd32(FB,val);
+      if(!val[5]) $fatal(1,"General mode readback missing");
+      // Switching mode alone must dirty the bank and force a fresh load.
+      a_wr32(FB,4); a_rd32(FB+32'h14,val);
+      if(val!==1) $fatal(1,"Mode switch did not invalidate coefficient commit");
+      $display("GENERAL MMIO/DMA 82 INDEPENDENT COEFFICIENTS PASS");
     end
     if (errs == 0) $display("==== FIR128+DMA TB ALL PASS ====");
     else           $display("==== FIR128+DMA TB FAIL, errs=%0d ====", errs);

@@ -66,7 +66,9 @@ module fir_wrap #(
   localparam [2:0] F_IDLE=3'd0, F_LOAD=3'd1, F_COMMIT=3'd2, F_RUN=3'd3, F_RESET=3'd4, F_HCLR=3'd5, F_DRAIN=3'd6;
 
   //2-page buffers; word = {sample 2j+1, sample 2j}
-  reg [15:0]coeff_stage [0:40];
+  reg [15:0]coeff_stage [0:P_TAPS-1];
+  reg general_mode_r;
+  wire [6:0] load_count = general_mode_r ? P_TAPS : NCOEF;
   (* ram_style = "distributed" *) reg [16*P_FIR_SPC-1:0]in_buf [0:511];
   (* ram_style = "distributed" *) reg [16*P_FIR_SPC-1:0]out_buf [0:511];
   //128-bit bus: two independent 64-bit banks. Each core beat accesses one
@@ -82,7 +84,7 @@ module fir_wrap #(
 
   //engine
   reg [2:0]f_state;
-  reg [5:0]coeff_idx;
+  reg [6:0]coeff_idx;
   reg [8:0]feed_idx;
   reg [8:0]out_idx;
   reg core_rst_r;
@@ -138,16 +140,21 @@ module fir_wrap #(
 
   wire bus_wr = sw_active && s_wvalid && !sw_bad;
   wire wr_regs = bus_wr && (sw_addr[11:8] == 4'h0);
-  wire wr_ctrl = wr_regs && (sw_addr[5:2] == 4'd0);
-  wire wr_stat = wr_regs && (sw_addr[5:2] == 4'd1);
-  wire wr_blen = wr_regs && (sw_addr[5:2] == 4'd3);
-  wire wr_coeff = bus_wr && (sw_addr[11:8] == 4'h1) && (sw_addr[7:2] <= 6'd40);
+  wire wr_ctrl = wr_regs && (sw_addr[7:2] == 6'd0);
+  wire wr_stat = wr_regs && (sw_addr[7:2] == 6'd1);
+  wire wr_blen = wr_regs && (sw_addr[7:2] == 6'd3);
+  // Keep the legacy 41-tap window; the complete independent bank is at
+  // +0xC00..+0xD44, clear of audio (+0x200) and scheduler (+0x300).
+  wire addr_coeff_legacy = (sw_addr[11:8] == 4'h1) && (sw_addr[7:2] < NCOEF);
+  wire addr_coeff_full = (sw_addr[11:9] == 3'b110) && (sw_addr[8:2] < P_TAPS);
+  wire wr_coeff = bus_wr && (addr_coeff_legacy || addr_coeff_full);
+  wire [6:0] wr_coeff_index = addr_coeff_full ? sw_addr[8:2] : {1'b0,sw_addr[7:2]};
   wire wr_inbuf = bus_wr && (sw_addr[11:10] == 2'b01);
   wire wr_pg = (sw_addr[31:12] == 20'h40002);
   wire [7:0]wr_widx = (P_FIR_SPC == 4) ? sw_addr[9:3] : (pack_mode_r ? sw_addr[9:2] : sw_addr[9:3]);
   wire start_evt = wr_ctrl && wmask_l[0] && wdat_l[0];
   wire clr_done_evt = wr_stat && wmask_l[1] && wdat_l[1];
-  wire wr_psnap = wr_regs && (sw_addr[5:2] == 4'd6); //0x18 WO: freeze counters
+  wire wr_psnap = wr_regs && (sw_addr[7:2] == 6'd6); //0x18 WO: freeze counters
 
   //---- P01: block performance counters (data domain, frozen per block) ----
   //Window = accepted start .. done_pulse. INW/OUTW count consumed samples,
@@ -156,6 +163,12 @@ module fir_wrap #(
   reg [31:0] fc_cyc_s, fc_run_s, fc_inw_s, fc_outw_s, fc_iw_s, fc_ob_s, fc_blen_s;
   reg [31:0] fc_cyc, fc_run, fc_inw, fc_outw, fc_iw, fc_ob;
   reg        fc_snap_wr;
+  // Strict overlap window: after the first output transfer, through the
+  // last input transfer. All MAC clocks count, including the second
+  // arithmetic phase in general mode. Input fill/output drain are excluded.
+  reg steady_seen;
+  reg [31:0] steady_cycles, steady_samples;
+  reg [31:0] steady_cycles_s, steady_samples_s;
 
   //fir core stream ports
   wire s_axis_data_tready;
@@ -166,9 +179,9 @@ module fir_wrap #(
   wire [15:0]s_axis_reload_tdata;
   wire s_axis_config_tready;
   wire s_axis_reload_tvalid = (f_state == F_LOAD);
-  wire s_axis_reload_tlast = (coeff_idx == NCOEF - 1);
+  wire s_axis_reload_tlast = (coeff_idx == load_count - 1);
   wire s_axis_config_tvalid = (f_state == F_COMMIT);
-  wire [31:0]s_axis_config_tdata = 32'h0;
+  wire [31:0]s_axis_config_tdata = {31'd0,general_mode_r};
   wire s_axis_config_tlast = 1'b1;
   wire [8:0]feed_words = (block_len + P_FIR_SPC - 1) >> ((P_FIR_SPC == 2) ? 1 : 2);
   wire [8:0]out_words = (block_len + P_FIR_SPC - 1) >> ((P_FIR_SPC == 2) ? 1 : 2);
@@ -176,7 +189,7 @@ module fir_wrap #(
   wire s_axis_data_tvalid = (f_state == F_RUN) && (feed_idx < feed_words);
   wire m_axis_data_tready = (f_state == F_RUN);
 
-  assign s_axis_reload_tdata = coeff_stage[coeff_idx[5:0]];
+  assign s_axis_reload_tdata = coeff_stage[coeff_idx];
   assign s_axis_data_tdata = (P_DW == 128) ?
       (feed_idx[0] ? in_odd[{cur_in_page, feed_idx[6:1]}] :
                      in_even[{cur_in_page, feed_idx[6:1]}]) :
@@ -195,6 +208,7 @@ module fir_wrap #(
       out_page_r <= 1'b0;
       start_d <= 1'b0;
       sch_start_d <= 1'b0;
+      general_mode_r <= 1'b0;
       fc_snap_wr <= 1'b0;
     end else begin
       start_d <= start_evt;
@@ -204,6 +218,7 @@ module fir_wrap #(
       if (sch_blen_wr && !busy_r) block_len <= sch_blen;
       if (wr_blen && !busy_r) block_len <= wdat_l[8:0];
       if (wr_ctrl && wmask_l[0]) begin
+        if (!busy_r && P_FIR_SPC == 4) general_mode_r <= wdat_l[5];
         cont_mode_r <= wdat_l[1];
         pack_mode_r <= wdat_l[2];
         in_page_r <= wdat_l[3];
@@ -213,7 +228,10 @@ module fir_wrap #(
   end
 
   always @(posedge clk) begin
-    if (wr_coeff) coeff_stage[sw_addr[7:2]] <= wdat_l[15:0];
+    if (wr_coeff) begin
+      if (wstrb_l[0]) coeff_stage[wr_coeff_index][7:0] <= wdat_l[7:0];
+      if (wstrb_l[1]) coeff_stage[wr_coeff_index][15:8] <= wdat_l[15:8];
+    end
     if (wr_inbuf) begin
       //single write port; 64-bit port applies byte lanes in place, 32-bit port keeps half-select
       if (P_DW == 128) begin
@@ -243,7 +261,7 @@ module fir_wrap #(
   always @(posedge clk) begin
     if (!reset_n) begin
       f_state <= F_IDLE;
-      coeff_idx <= 6'd0;
+      coeff_idx <= 7'd0;
       feed_idx <= 9'd0;
       out_idx <= 9'd0;
       core_rst_r <= 1'b0;
@@ -262,6 +280,8 @@ module fir_wrap #(
       hist_clr_r <= 1'b0;
       if (clr_done_evt) done_r <= 1'b0;
       if (wr_coeff) coeff_dirty <= 1'b1;   //any coefficient write invalidates
+      if (wr_ctrl && wmask_l[0] && !busy_r && P_FIR_SPC == 4 &&
+          (wdat_l[5] != general_mode_r)) coeff_dirty <= 1'b1;
 
       if (f_state == F_IDLE) begin
         if ((start_d || sch_start_d) && !busy_r) begin
@@ -283,7 +303,7 @@ module fir_wrap #(
               hist_clr_r <= 1'b1;
               f_state <= F_HCLR;
             end else begin
-              coeff_idx <= 6'd0;
+              coeff_idx <= 7'd0;
               core_rst_r <= 1'b1;
               rst_cnt <= 2'd0;
               f_state <= F_RESET;
@@ -302,8 +322,8 @@ module fir_wrap #(
         f_state <= F_RUN; //history already cleared by the one-cycle pulse
       end else if (f_state == F_LOAD) begin
         if (s_axis_reload_tready) begin
-          if (coeff_idx == NCOEF - 1) f_state <= F_COMMIT;
-          else coeff_idx <= coeff_idx + 6'd1;
+          if (coeff_idx == load_count - 1) f_state <= F_COMMIT;
+          else coeff_idx <= coeff_idx + 7'd1;
         end
       end else if (f_state == F_COMMIT) begin
         if (s_axis_config_tready) begin
@@ -344,10 +364,15 @@ module fir_wrap #(
       fc_outw <= 32'd0; fc_iw <= 32'd0; fc_ob <= 32'd0;
       fc_cyc_s <= 32'd0; fc_run_s <= 32'd0; fc_inw_s <= 32'd0;
       fc_outw_s <= 32'd0; fc_iw_s <= 32'd0; fc_ob_s <= 32'd0; fc_blen_s <= 32'd0;
+      steady_seen <= 1'b0;
+      steady_cycles <= 0; steady_samples <= 0;
+      steady_cycles_s <= 0; steady_samples_s <= 0;
     end else begin
       if ((start_d || sch_start_d) && !busy_r) begin
         fc_cyc <= 32'd0; fc_run <= 32'd0; fc_inw <= 32'd0;
         fc_outw <= 32'd0; fc_iw <= 32'd0; fc_ob <= 32'd0;
+        steady_seen <= 1'b0;
+        steady_cycles <= 0; steady_samples <= 0;
       end else if (busy_r) begin
         // P01 remains START -> final out_fire, excluding RAM commit drain.
         if (f_state != F_DRAIN) fc_cyc <= fc_cyc + 32'd1;
@@ -356,12 +381,21 @@ module fir_wrap #(
         if (out_fire) fc_outw <= fc_outw + 32'd1;
         if (s_axis_data_tvalid && !s_axis_data_tready) fc_iw <= fc_iw + 32'd1;
         if (m_axis_data_tvalid && !m_axis_data_tready) fc_ob <= fc_ob + 32'd1;
+        if (s_axis_data_tvalid) begin
+          if (steady_seen) steady_cycles <= steady_cycles + 1;
+          if (out_fire) begin
+            steady_seen <= 1'b1;
+            if (steady_seen) steady_samples <= steady_samples + P_FIR_SPC;
+          end
+        end
       end
       if (done_pulse || fc_snap_wr) begin
         fc_cyc_s <= fc_cyc; fc_run_s <= fc_run;
         fc_inw_s <= fc_inw; fc_outw_s <= fc_outw;
         fc_iw_s <= fc_iw; fc_ob_s <= fc_ob;
         fc_blen_s <= {23'b0, block_len};
+        steady_cycles_s <= steady_cycles;
+        steady_samples_s <= steady_samples;
       end
     end
   end
@@ -417,10 +451,13 @@ module fir_wrap #(
           sw_size <= s_awsize;
           //P04: coefficient writes while the engine owns the banks are rejected
           //with SLVERR instead of silently landing in a half-written shadow.
-          sw_bad <= !(((s_awaddr[31:12] == 20'h40000) && (s_awaddr[11:0] <= 12'hBFF)) ||
+          sw_bad <= !(((s_awaddr[31:12] == 20'h40000) &&
+                       ((s_awaddr[11:0] <= 12'hBFF) ||
+                        ((s_awaddr[11:9] == 3'b110) && (s_awaddr[8:2] < P_TAPS)))) ||
                       ((s_awaddr[31:12] == 20'h40002) && (s_awaddr[11:10] == 2'b01 || s_awaddr[11:10] == 2'b10))) ||
                     (busy_r && (s_awaddr[31:12] == 20'h40000) &&
-                     (s_awaddr[11:8] == 4'h1) && (s_awaddr[7:2] <= 6'd40));
+                     (((s_awaddr[11:8] == 4'h1) && (s_awaddr[7:2] < NCOEF)) ||
+                      ((s_awaddr[11:9] == 3'b110) && (s_awaddr[8:2] < P_TAPS))));
           b_id_r <= s_awid;
         end
       end else if (s_wvalid) begin
@@ -459,7 +496,9 @@ module fir_wrap #(
           sr_addr <= s_araddr;
           sr_size <= s_arsize;
           sr_left <= s_arlen;
-          sr_bad <= !(((s_araddr[31:12] == 20'h40000) && (s_araddr[11:0] <= 12'hBFF)) ||
+          sr_bad <= !(((s_araddr[31:12] == 20'h40000) &&
+                       ((s_araddr[11:0] <= 12'hBFF) ||
+                        ((s_araddr[11:9] == 3'b110) && (s_araddr[8:2] < P_TAPS)))) ||
                       ((s_araddr[31:12] == 20'h40002) && (s_araddr[11:10] == 2'b01 || s_araddr[11:10] == 2'b10)));
           r_id_r <= s_arid;
         end
@@ -489,8 +528,8 @@ module fir_wrap #(
   always @(*) begin
     rd_mux32 = 32'h0;
     if (read_addr[11:8] == 4'h0) begin
-      case (read_addr[5:2])
-        4'd0: rd_mux32 = {27'b0, out_page_r, in_page_r, pack_mode_r, cont_mode_r, 1'b0};
+      case (read_addr[7:2])
+        4'd0: rd_mux32 = {26'b0, general_mode_r, out_page_r, in_page_r, pack_mode_r, cont_mode_r, 1'b0};
         4'd1: rd_mux32 = {30'b0, done_r, busy_r};
         4'd2: rd_mux32 = P_TAPS;
         4'd3: rd_mux32 = {23'b0, block_len};
@@ -505,12 +544,16 @@ module fir_wrap #(
         4'd12: rd_mux32 = fc_iw_s;      //0x30 input wait cycles
         4'd13: rd_mux32 = fc_ob_s;      //0x34 output backpressure cycles
         4'd14: rd_mux32 = fc_blen_s;    //0x38 BLEN captured at start
+        6'd16: rd_mux32 = steady_cycles_s; //0x40 MAC clocks in input/output overlap
+        6'd17: rd_mux32 = steady_samples_s; //0x44 valid samples in the same window
         default: rd_mux32 = 32'h0;
       endcase
     end else if (read_addr[11:8] == 4'h1 && read_addr[7:2] <= 6'd40) begin
       rd_mux32 = {16'b0, coeff_stage[read_addr[7:2]]};
     end else if (read_addr[11:8] == 4'h3) begin
       rd_mux32 = sc_rdata;   //P05 block scheduler registers (0x300..0x31C)
+    end else if (read_addr[11:9] == 3'b110 && read_addr[8:2] < P_TAPS) begin
+      rd_mux32 = {16'b0, coeff_stage[read_addr[8:2]]};
     end
   end
 

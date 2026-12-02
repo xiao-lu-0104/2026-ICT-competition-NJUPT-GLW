@@ -6,7 +6,17 @@ void print_str(const char *s);
 
 void fir_load_coeffs(const uint32_t *c)
 {
+    FIR_CTRL = FIR_CTRL_PACK;
     for (int i = 0; i < 41; i++) FIR_COEFF(i) = c[i];
+}
+
+int fir_load_coeffs_general(const int16_t *c)
+{
+    if (FIR_STATUS & FIR_ST_BUSY) return -1;
+    FIR_CTRL = FIR_CTRL_PACK | FIR_CTRL_GENERAL;
+    if (!(FIR_CTRL & FIR_CTRL_GENERAL)) return -1;
+    for (unsigned i = 0; i < 82; i++) FIR_COEFF_FULL(i) = (uint16_t)c[i];
+    return 0;
 }
 
 const uint32_t *fir_demo_coeff_get(void)
@@ -17,7 +27,7 @@ const uint32_t *fir_demo_coeff_get(void)
 void fir_run(int n)
 {
     FIR_BLEN = (uint32_t)n;
-    FIR_CTRL = FIR_CTRL_START | FIR_CTRL_PACK;
+    FIR_CTRL = FIR_CTRL_START | FIR_CTRL_PACK | (FIR_CTRL & FIR_CTRL_GENERAL);
 }
 
 int fir_wait_done(int spin_max)
@@ -124,7 +134,9 @@ static int fir_check_block(uint32_t n, int report)
   }
 
   if (report) print_result(n, err);
-  return (err <= 32u) ? 0 : -1;
+  /* Bit-exact GOLDEN MODEL self-check. Relative RMS against the numerical
+     software reference is evaluated separately, never as a 32-LSB proxy. */
+  return (err == 0u) ? 0 : -1;
 }
 
 int fir_run_one_check(uint32_t n)
@@ -146,10 +158,12 @@ int fir_run_custom(const int16_t *in, int16_t *out, uint32_t n)
   uint32_t nwords = n >> 1;
   uint32_t j, w;
 
+  if (!n || n > 508u || (n & 3u) || (FIR_STATUS & FIR_ST_BUSY)) return -1;
+
   for (w = 0; w < nwords; w++)
     pack_buf[w] = ((uint16_t)in[2*w + 1] << 16) | (uint16_t)in[2*w];
 
-  FIR_CTRL = FIR_CTRL_PACK;      /* layout for the IN_BUF DMA writes below */
+  FIR_CTRL = FIR_CTRL_PACK | (FIR_CTRL & FIR_CTRL_GENERAL);
 
   if (dma_copy(0, (uint32_t)pack_buf, FIR_IN_BUF, nwords * 4u) != 0)
     return -1;

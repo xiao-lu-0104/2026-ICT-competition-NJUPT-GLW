@@ -52,7 +52,14 @@ module filt_fir_fixed_core_quad #(
     localparam  integer     LP_ACC_WIDTH       =   P_DATA_WIDTH + P_COEFF_WIDTH + $clog2(P_TAPS);
     localparam  integer     LP_CASCADE_WIDTH   =   (LP_ACC_WIDTH < 48) ? 48 : LP_ACC_WIDTH;
     localparam  integer     LP_OUTPUT_SHIFT    =   P_DATA_FRAC_BITS + P_COEFF_FRAC_BITS - P_OUTPUT_FRAC_BITS;
-    localparam  integer     LP_RELOAD_IDX_WIDTH=   (LP_UNIQUE_TAPS > 1) ? $clog2(LP_UNIQUE_TAPS) : 1;
+    localparam  integer     LP_RELOAD_IDX_WIDTH=   (P_TAPS > 1) ? $clog2(P_TAPS) : 1;
+    // Config 0: 41 symmetric pairs, four samples each clock.
+    // Config 1: 82 independent taps, two partial sums per four-sample group.
+    // Both modes use the same 164 multiply lanes; quantize only the full sum.
+    reg r_general;
+    reg r_second_phase;
+    reg r_issue_tail;
+    reg r_issue_tail2;
 
     //stream control: one word in (4 samples), one word out (4 results)
     reg  [4*P_OUTPUT_WIDTH-1:0]         r_hold_data;
@@ -80,7 +87,8 @@ module filt_fir_fixed_core_quad #(
     assign      w_pipe_rst           =   iw_rst | (iw_hist_clr === 1'b1);
 
     assign      w_step               =   !r_hold_valid || m_axis_data_tready;
-    assign      s_axis_data_tready   =   !w_pipe_rst && w_step && !s_axis_config_tvalid;
+    assign      s_axis_data_tready   =   !w_pipe_rst && w_step && !s_axis_config_tvalid &&
+                                        !(r_general && r_second_phase);
     assign      w_data_fire          =   s_axis_data_tvalid && s_axis_data_tready;
     assign      w_issue              =   !w_pipe_rst && w_step && w_data_fire;
     assign      m_axis_data_tvalid   =   !w_pipe_rst && (r_hold_valid || r_output_valid);
@@ -99,8 +107,14 @@ module filt_fir_fixed_core_quad #(
             r_output_valid <= 1'b0;
             r_output_data <= 0;
             r_issue_dly <= 0;
+            r_second_phase <= 1'b0;
+            r_issue_tail <= 1'b0;
+            r_issue_tail2 <= 1'b0;
         end else if (w_step) begin
             r_issue_dly <= {r_issue_dly[LP_OUT_DLY-2:0], w_issue};
+            r_issue_tail <= r_issue_dly[LP_OUT_DLY-1];
+            r_issue_tail2 <= r_issue_tail;
+            r_second_phase <= r_general && w_data_fire;
 
             if (r_hold_valid) begin
                 r_hold_valid <= r_output_valid;
@@ -113,7 +127,7 @@ module filt_fir_fixed_core_quad #(
                 r_hold_valid <= 1'b0;
             end
 
-            r_output_valid <= r_issue_dly[LP_OUT_DLY-1];
+            r_output_valid <= r_general ? r_issue_tail2 : r_issue_dly[LP_OUT_DLY-1];
             r_output_data <= {w_sat3, w_sat2, w_sat1, w_sat0};
         end
     end
@@ -156,9 +170,10 @@ module filt_fir_fixed_core_quad #(
     reg                                 r_reload_tlast_unexpected       ;
     reg                                 r_config_tlast_missing          ;
     reg                                 r_config_invalid                ;
+    reg                                 r_shadow_general;
 
-    reg signed [P_COEFF_WIDTH-1:0] r_coeff_0 [0:LP_UNIQUE_TAPS-1];
-    reg signed [P_COEFF_WIDTH-1:0] r_coeff_1 [0:LP_UNIQUE_TAPS-1];
+    reg signed [P_COEFF_WIDTH-1:0] r_coeff_0 [0:P_TAPS-1];
+    reg signed [P_COEFF_WIDTH-1:0] r_coeff_1 [0:P_TAPS-1];
 
     integer coeff_index;
 
@@ -166,7 +181,8 @@ module filt_fir_fixed_core_quad #(
     assign      s_axis_config_tready             =   !iw_rst && w_step;
     assign      w_reload_fire                    =   s_axis_reload_tvalid && s_axis_reload_tready;
     assign      w_config_fire                    =   s_axis_config_tvalid && s_axis_config_tready;
-    assign      w_commit                         =   w_config_fire && r_shadow_valid && s_axis_config_tlast && (s_axis_config_tdata == 32'd0);
+    wire w_config_mode_ok = (s_axis_config_tdata == {31'd0, r_shadow_general});
+    assign      w_commit                         =   w_config_fire && r_shadow_valid && s_axis_config_tlast && w_config_mode_ok;
     assign      event_s_reload_tlast_missing     =   r_reload_tlast_missing;
     assign      event_s_reload_tlast_unexpected  =   r_reload_tlast_unexpected;
     assign      event_s_config_tlast_missing     =   r_config_tlast_missing;
@@ -182,11 +198,15 @@ module filt_fir_fixed_core_quad #(
             r_reload_tlast_unexpected   <= 1'b0;
             r_config_tlast_missing      <= 1'b0;
             r_config_invalid            <= 1'b0;
+            r_shadow_general            <= 1'b0;
+            r_general                   <= 1'b0;
         end else begin
-            r_reload_tlast_missing      <= w_reload_fire && (r_reload_index == LP_UNIQUE_TAPS - 1) && !s_axis_reload_tlast;
-            r_reload_tlast_unexpected   <= w_reload_fire && (r_reload_index != LP_UNIQUE_TAPS - 1) && s_axis_reload_tlast;
+            r_reload_tlast_missing      <= w_reload_fire && (r_reload_index == P_TAPS - 1) && !s_axis_reload_tlast;
+            r_reload_tlast_unexpected   <= w_reload_fire &&
+                (r_reload_index != LP_UNIQUE_TAPS - 1) &&
+                (r_reload_index != P_TAPS - 1) && s_axis_reload_tlast;
             r_config_tlast_missing      <= w_config_fire && !s_axis_config_tlast;
-            r_config_invalid            <= w_config_fire && (!r_shadow_valid || !s_axis_config_tlast || s_axis_config_tdata != 32'd0);
+            r_config_invalid            <= w_config_fire && (!r_shadow_valid || !s_axis_config_tlast || !w_config_mode_ok);
 
             if (w_reload_fire) begin
                 if (!r_active_bank)
@@ -194,9 +214,11 @@ module filt_fir_fixed_core_quad #(
                 else
                     r_coeff_0[r_reload_index] <= s_axis_reload_tdata;
 
-                if (s_axis_reload_tlast || r_reload_index == LP_UNIQUE_TAPS - 1) begin
+                if (s_axis_reload_tlast || r_reload_index == P_TAPS - 1) begin
                     r_reload_index <= 0;
-                    r_shadow_valid <= s_axis_reload_tlast && (r_reload_index == LP_UNIQUE_TAPS - 1);
+                    r_shadow_valid <= s_axis_reload_tlast &&
+                        ((r_reload_index == LP_UNIQUE_TAPS - 1) || (r_reload_index == P_TAPS - 1));
+                    r_shadow_general <= (r_reload_index == P_TAPS - 1);
                 end else begin
                     r_reload_index <= r_reload_index + 1'b1;
                 end
@@ -206,6 +228,7 @@ module filt_fir_fixed_core_quad #(
                 r_active_bank      <= !r_active_bank;
                 r_active_valid     <= 1'b1;
                 r_shadow_valid     <= 1'b0;
+                r_general          <= r_shadow_general;
             end
         end
     end
@@ -259,8 +282,17 @@ module filt_fir_fixed_core_quad #(
                     (LP_CR == 1) ? r_hist_1[LP_JR] :
                     (LP_CR == 2) ? r_hist_2[LP_JR] : r_hist_3[LP_JR];
 
-                wire signed [P_COEFF_WIDTH-1:0] w_coeff =
-                    (r_active_valid) ? (r_active_bank ? r_coeff_1[lane_index] : r_coeff_0[lane_index]) : 0;
+                wire signed [P_COEFF_WIDTH-1:0] w_coeff_left =
+                    r_active_bank ? r_coeff_1[lane_index] : r_coeff_0[lane_index];
+                wire signed [P_COEFF_WIDTH-1:0] w_coeff_right =
+                    r_active_bank ? r_coeff_1[P_TAPS-1-lane_index] : r_coeff_0[P_TAPS-1-lane_index];
+                // History shifts at input acceptance. The following edge
+                // issues taps 0..40; the next edge issues taps 81..41.
+                wire signed [P_DATA_WIDTH-1:0] w_mul_left =
+                    (r_general && !r_second_phase) ? w_right : w_left;
+                wire signed [P_DATA_WIDTH-1:0] w_mul_right = r_general ? 0 : w_right;
+                wire signed [P_COEFF_WIDTH-1:0] w_coeff = !r_active_valid ? 0 :
+                    ((r_general && !r_second_phase) ? w_coeff_right : w_coeff_left);
 
                 wire signed [LP_CASCADE_WIDTH-1:0] w_madd_cascade =
                     LP_SEGMENT_FIRST ? {LP_CASCADE_WIDTH{1'b0}} : w_cascade[engine_index*LP_CASC_STRIDE + lane_index];
@@ -275,8 +307,8 @@ module filt_fir_fixed_core_quad #(
                     .iw_clk(iw_clk),
                     .iw_rst(w_pipe_rst),
                     .iw_ce(w_step),
-                    .iw_left(w_left),
-                    .iw_right(w_right),
+                    .iw_left(w_mul_left),
+                    .iw_right(w_mul_right),
                     .iw_coeff(w_coeff),
                     .iw_cascade(w_madd_cascade),
                     .ow_cascade(w_cascade[engine_index*LP_CASC_STRIDE + lane_index + 1])
@@ -339,6 +371,9 @@ module filt_fir_fixed_core_quad #(
 
     //single register stage replacing the multi-phase accumulator
     reg signed [LP_CASCADE_WIDTH-1:0] r_accum [0:LP_ENGINES-1];
+    reg signed [LP_CASCADE_WIDTH-1:0] r_first_sum [0:LP_ENGINES-1];
+    reg signed [LP_CASCADE_WIDTH-1:0] r_full_sum [0:LP_ENGINES-1];
+    wire signed [LP_CASCADE_WIDTH-1:0] w_full_sum [0:LP_ENGINES-1];
 
     genvar accum_index;
     generate
@@ -348,11 +383,23 @@ module filt_fir_fixed_core_quad #(
                 w_phase_sum[accum_index]
             };
             always @(posedge iw_clk) begin
-                if (w_pipe_rst)
+                if (w_pipe_rst) begin
                     r_accum[accum_index] <= 0;
-                else if (w_step)
+                    r_first_sum[accum_index] <= 0;
+                    r_full_sum[accum_index] <= 0;
+                end else if (w_step) begin
                     r_accum[accum_index] <= w_phase_sum_ext;
+                    if (r_issue_dly[LP_OUT_DLY-1])
+                        r_first_sum[accum_index] <= r_accum[accum_index];
+                    // Separate the full-precision partial-sum addition from
+                    // RNE/saturation. The symmetric fast path keeps its
+                    // original latency; general mode adds one pipeline step.
+                    if (r_general)
+                        r_full_sum[accum_index] <= r_first_sum[accum_index] + r_accum[accum_index];
+                end
             end
+            assign w_full_sum[accum_index] = r_general ?
+                r_full_sum[accum_index] : r_accum[accum_index];
         end
     endgenerate
 
@@ -361,7 +408,7 @@ module filt_fir_fixed_core_quad #(
         .P_OUT_WIDTH(P_OUTPUT_WIDTH),
         .P_SHIFT(LP_OUTPUT_SHIFT)
     ) u_saturate_0 (
-        .iw_din(r_accum[0]),
+        .iw_din(w_full_sum[0]),
         .ow_dout(w_sat0)
     );
 
@@ -370,7 +417,7 @@ module filt_fir_fixed_core_quad #(
         .P_OUT_WIDTH(P_OUTPUT_WIDTH),
         .P_SHIFT(LP_OUTPUT_SHIFT)
     ) u_saturate_1 (
-        .iw_din(r_accum[1]),
+        .iw_din(w_full_sum[1]),
         .ow_dout(w_sat1)
     );
 
@@ -379,7 +426,7 @@ module filt_fir_fixed_core_quad #(
         .P_OUT_WIDTH(P_OUTPUT_WIDTH),
         .P_SHIFT(LP_OUTPUT_SHIFT)
     ) u_saturate_2 (
-        .iw_din(r_accum[2]),
+        .iw_din(w_full_sum[2]),
         .ow_dout(w_sat2)
     );
 
@@ -388,7 +435,7 @@ module filt_fir_fixed_core_quad #(
         .P_OUT_WIDTH(P_OUTPUT_WIDTH),
         .P_SHIFT(LP_OUTPUT_SHIFT)
     ) u_saturate_3 (
-        .iw_din(r_accum[3]),
+        .iw_din(w_full_sum[3]),
         .ow_dout(w_sat3)
     );
 

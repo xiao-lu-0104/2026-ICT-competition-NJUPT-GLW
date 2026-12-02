@@ -8,11 +8,13 @@ param(
   [switch]$SchedDemo,
   [switch]$SchedAbTest,
   [switch]$SimPrintOnly,
+  [switch]$GeneralTest,
   [ValidateSet(8192,12288)][int]$PrintBase = 8192,
   [ValidateSet(512,8192)][int]$PerfBytes = 8192
 )
 $ErrorActionPreference = 'Stop'
 if ($LatencyTest -and ($PerfTest -or $SchedTest -or $SchedDemo -or $SchedAbTest)) { throw 'LatencyTest must be a separate firmware mode' }
+if ($GeneralTest -and ($LatencyTest -or $PerfTest -or $SchedTest -or $SchedDemo -or $SchedAbTest)) { throw 'GeneralTest must be a separate firmware mode' }
 if ($StreamSamples % 4) { throw 'Stream samples must be a multiple of four' }
 if (!$PerfTest -and $PerfBytes -ne 8192) { throw 'Short-copy mode is only allowed with -PerfTest' }
 $root = Split-Path $PSScriptRoot -Parent
@@ -33,7 +35,8 @@ if ($SchedTest) { $argsGcc += @('-DFW_SCHED_SELFTEST') }
 if ($SchedTest -or $SchedDemo -or $SchedAbTest) { $argsGcc += @('-DFW_ENABLE_SCHED') }
 if ($SchedAbTest) { $argsGcc += @('-DFW_SCHED_AB_ONLY','-DFW_SIM_PRINT_ONLY','-Wno-unused-function') }
 if ($SimPrintOnly) { $argsGcc += @('-DFW_SIM_PRINT_ONLY') }
-$inputs = @('startup.s','main.c','fir_hw/fir_demo.c','fir_hw/fir_latency.c','fir_hw/fir_stream.c','dma_hw/dma_demo.c') |
+if ($GeneralTest) { $argsGcc += @('-DFW_GENERAL_SELFTEST','-DFW_SIM_PRINT_ONLY','-Wno-unused-function') }
+$inputs = @('startup.s','main.c','fir_hw/fir_demo.c','fir_hw/fir_general.c','fir_hw/fir_latency.c','fir_hw/fir_stream.c','dma_hw/dma_demo.c') |
   ForEach-Object { Join-Path $fw $_ }
 & arm-none-eabi-gcc @argsGcc @inputs -o $elf -lgcc
 if ($LASTEXITCODE -ne 0) { throw 'Firmware compilation/link failed' }
@@ -52,13 +55,14 @@ $sourceFiles = @(Get-ChildItem $fw -Recurse -File | Where-Object { $_.Extension 
 [ordered]@{
   built_at = (Get-Date).ToString('o'); cpu_hz = $CpuHz; stream_samples = $StreamSamples
   latency_test_only = [bool]$LatencyTest
+  general_test_only = [bool]$GeneralTest
   perf_test_only = [bool]$PerfTest; perf_bytes = $PerfBytes; compiler_args = $argsGcc
   # Trimmed test image: the scheduler self-test build removes the e/w/k demos to
   # stay below the 0x2000 print buffer. It is NOT the delivered firmware.
   sched_test_only = [bool]$SchedTest
   scheduler_demo = [bool]($SchedTest -or $SchedDemo -or $SchedAbTest);
   scheduler_ab_only = [bool]$SchedAbTest; print_base = $PrintBase
-  sim_print_only = [bool]($SimPrintOnly -or $PerfTest -or $SchedAbTest)
+  sim_print_only = [bool]($SimPrintOnly -or $PerfTest -or $SchedAbTest -or $GeneralTest)
   sources = @($sourceFiles | ForEach-Object {
     [ordered]@{ path = $_.FullName; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
   })
