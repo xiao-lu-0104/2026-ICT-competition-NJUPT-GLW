@@ -1,12 +1,10 @@
-# M0软核注意事项
+# Cortex-M0 授权源码放置说明
 
-此目录存放 ARM Cortex-M0 DesignStart Eval 的 RTL（按ARM许可不入库）：
+完整 SoC 使用 Arm Cortex-M0 DesignStart Eval（AT511 r2p0）。本目录仅提交说明文件，不再分发授权 CPU RTL。
 
-- CORTEXM0INTEGRATION.v
-- cortexm0ds_logic.v
+请通过 Arm 官方渠道取得适用的授权交付包，按其许可使用，并将以下文件放入本目录：
 
-获取方式：
+- `CORTEXM0INTEGRATION.v`
+- `cortexm0ds_logic.v`
 
-- 直接找我要
-- 到 https://www.arm.com/resources/free-evaluation-arm-cpus 免费注册下载
-  （AT511 r2p0 交付包），从 cores/cortexm0_designstart_r2p0/logical/ 下取出这两个文件放到本目录。
+文件来自交付包的 `cores/cortexm0_designstart_r2p0/logical/` 目录。独立 FIR 等不实例化 CPU 的模块级 testbench 无需这些文件。

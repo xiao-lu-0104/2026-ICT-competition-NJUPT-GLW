@@ -1,15 +1,23 @@
-# Separate audio candidate: shared FIR, CPU71.724/data130, scheduler disabled.
-# No bit is emitted here; post-route IO/CDC/payload/INIT audits are mandatory.
+# Rebuild the 2 kHz audio demonstration from source. No hardware is contacted.
 set root [file normalize [file join [file dirname [info script]] ..]]
-if {[llength $argv]!=1} {error "Usage: build_audio_soc.tcl <run-tag>"}
+if {[llength $argv]!=2} {error "Usage: build_audio_demo.tcl <run-tag> <fw128.mem>"}
 set tag [lindex $argv 0]
 if {![regexp {^[A-Za-z0-9_]+$} $tag]} {error "Invalid tag"}
 set out [file join $root logs audio_soc_build_$tag]
 if {[file exists $out]} {error "Refusing to overwrite audio candidate directory"}
 file mkdir $out
-set init [file join $root logs firmware_audio_1123_v2 fw128.mem]
+set init [file normalize [lindex $argv 1]]
 if {![file exists $init]} {error "Missing audio firmware"}
-puts [exec python [file join $root tools capture_audio_sources.py] $out $init]
+set fd [open $init r]
+set rows 0
+while {[gets $fd line] >= 0} {
+  set line [string trim $line]
+  if {$line eq ""} {continue}
+  if {![regexp {^[0-9A-Fa-f]{32}$} $line]} {error "Expected 128-bit firmware rows"}
+  incr rows
+}
+close $fd
+if {$rows==0 || $rows>4096} {error "Firmware must fit in 64 KB"}
 set_param general.maxThreads 4
 set sources [list src/m0-Kernel/CORTEXM0INTEGRATION.v src/m0-Kernel/cortexm0ds_logic.v \
   src/soc/m0_wrap.v src/soc/clk_gen_dual64_130.v src/axi/ahb2axi.v src/axi/axi_async_bridge.v \
@@ -50,5 +58,11 @@ if {[regexp -all -line {^Slack \(MET\)} $report]!=14 || [string first VIOLATED $
   error "Audio SoC Gray coverage/timing failed; expected 14 groups"
 }
 check_bram_reset $out
-puts "AUDIO SOC IMPLEMENTATION COMPLETE; no bit emitted; final signoff and board test pending"
+set setup [get_timing_paths -delay_type max -max_paths 1]
+set hold [get_timing_paths -delay_type min -max_paths 1]
+if {[llength $setup]!=1 || [llength $hold]!=1} {error "Missing timing paths"}
+if {[get_property SLACK $setup]<0 || [get_property SLACK $hold]<0} {error "Timing failed; bitstream refused"}
+if {[llength [get_drc_violations -filter {SEVERITY == Error}]]} {error "DRC errors; bitstream refused"}
+write_bitstream -force $out/soc_board_audio.bit
+puts "AUDIO BUILD COMPLETE: $out; revalidate the new implementation before use"
 exit

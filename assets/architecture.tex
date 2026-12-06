@@ -1,0 +1,47 @@
+% !TeX program = xelatex
+\documentclass[border=5pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Termes}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\definecolor{navy}{HTML}{1F3B63}
+\definecolor{blue}{HTML}{0067C0}
+\definecolor{green}{HTML}{178164}
+\definecolor{grayt}{HTML}{667386}
+\definecolor{lite}{HTML}{F4F5FC}
+\tikzset{b/.style={draw=navy,line width=.8pt,rounded corners=1.5pt,fill=lite,align=center,inner sep=3pt,font=\small},s/.style={b,font=\scriptsize},ext/.style={b,draw=green,fill=green!4},ar/.style={-{Stealth[length=1.8mm]},draw=navy,line width=.8pt},wide/.style={ar,draw=blue,line width=1.1pt},aud/.style={ar,draw=green,line width=1pt},loc/.style={ar,dashed,draw=grayt},lb/.style={font=\scriptsize,text=grayt,align=center}}
+\begin{document}
+\begin{tikzpicture}
+
+\tikzset{b/.append style={font=\footnotesize},ext/.append style={font=\footnotesize}}
+\node[b,text width=2.2cm,minimum height=.9cm] (cpu) at (0,3.2) {Cortex-M0\\71.724138 MHz};
+\node[b,text width=2.1cm,minimum height=.9cm] (ahb) at (2.9,3.2) {AHB$\to$AXI\\32-bit};
+\node[b,text width=2.25cm,minimum height=.9cm] (cdc) at (5.8,3.2) {5-channel AXI\\async bridge};
+\node[b,text width=2.25cm,minimum height=.9cm] (xb) at (8.7,3.2) {32-bit Crossbar\\Control routing};
+\draw[ar] (cpu)--(ahb);\draw[ar] (ahb)--(cdc);\draw[ar] (cdc)--(xb);
+\node[lb] at (1.3,4.05) {CPU control access};\node[lb] at (7.3,4.05) {Data domain: 130 MHz};
+\node[b,text width=2.2cm,minimum height=.85cm] (apb) at (0,1.6) {AXI$\to$APB\\UART};
+\node[b,text width=2.2cm,minimum height=.85cm] (sm) at (2.9,1.6) {SRAM merger\\32 / 128-bit};
+\node[b,text width=2.25cm,minimum height=.85cm] (dma) at (5.8,1.6) {6-channel DMA\\128-bit engine};
+\node[b,text width=2.25cm,minimum height=.85cm] (fm) at (8.7,1.6) {FIR merger\\32 / 128-bit};
+\draw[navy,line width=.8pt] (xb.south)--(8.7,2.45)--(0,2.45);
+\foreach \n in {apb,sm,dma,fm} {\draw[ar] (\n.north |- 0,2.45)--(\n.north);}
+\draw[wide] (dma.west)--(sm.east);\draw[wide] (dma.east)--(fm.west);
+\node[b,text width=2.2cm,minimum height=.85cm] (ram) at (2.9,0) {On-chip SRAM\\64 KB, 128-bit};
+\node[b,text width=2.25cm,minimum height=.85cm] (sch) at (5.8,0) {Block scheduler\\Pages / requests};
+\node[b,text width=2.25cm,minimum height=1cm] (fir) at (8.7,0) {Four-lane FIR\\Double buffers\\64-bit core stream};
+\draw[ar] (sm)--(ram);\draw[ar] (fm)--(fir);\draw[loc] (sch)--(dma);\draw[loc] (sch)--(fir);
+\node[ext,text width=2.45cm,minimum height=.9cm] (adc) at (12,3.2) {PC analog source\\PCM1808 ADC};
+\node[ext,text width=2.45cm,minimum height=.9cm] (rx) at (12,1.6) {I$^2$S RX / FIFO\\4-sample groups};
+\node[ext,text width=2.45cm,minimum height=1cm] (tx) at (12,0) {FIFO / I$^2$S TX\\PCM5102A DAC\\Powered speaker};
+\draw[aud] (adc)--(rx);
+\draw[aud] (rx.south)--(12,.8)--(10.2,.8)--(10.2,.3)--(fir.east |- 0,.3);
+\draw[aud] (fir.east)--(tx.west);
+\node[lb,text=green] at (12,4.05) {Audio: 48 kHz / 2 kHz LPF};
+\draw[wide] (-.9,-1.05)--(-.2,-1.05);\node[lb,anchor=west] at (-.1,-1.05) {DMA data access};
+\draw[aud] (4.1,-1.05)--(4.8,-1.05);\node[lb,anchor=west] at (4.9,-1.05) {Audio core stream};
+\draw[loc] (9.2,-1.05)--(9.9,-1.05);\node[lb,anchor=west] at (10,-1.05) {Local scheduling};
+\node[lb] at (6,-1.65) {Block and audio configurations reuse the FIR in separate operating configurations.};
+
+\end{tikzpicture}
+\end{document}

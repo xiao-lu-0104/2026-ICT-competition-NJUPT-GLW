@@ -1,0 +1,3 @@
+# Reproduction scripts and host tools only; generated outputs stay local.
+pyserial>=3.5
+matplotlib>=3.6

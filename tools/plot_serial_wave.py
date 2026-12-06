@@ -75,7 +75,7 @@ def plot_and_save(pairs, meta, port, show=True, outdir=None):
           % (n, min(xs), max(xs), min(ys), max(ys)))
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    outdir = outdir or os.path.join(root, 'doc', '报告', 'PPT示意图')
+    outdir = outdir or os.path.join(root, 'logs', 'manual_demo', 'plots')
     os.makedirs(outdir, exist_ok=True)
     stamp = datetime.now().strftime('%m%d_%H%M%S')
     stem = os.path.join(outdir, 'wave_serial_%s_%s' % (port, stamp))
@@ -89,16 +89,16 @@ def plot_and_save(pairs, meta, port, show=True, outdir=None):
     plt.rcParams['axes.unicode_minus'] = False
     fig, ax = plt.subplots(2, 1, figsize=(10, 6), sharex=True)
     ax[0].plot(range(n), xs, color='#2244aa', lw=1.2)
-    ax[0].set_ylabel('输入（方波, Q1.15）')
+    ax[0].set_ylabel('Input (square wave, Q1.15)')
     ax[0].grid(True, alpha=0.35)
     ax[1].plot(range(n), ys, color='#0a8f3c', lw=1.6)
-    ax[1].set_ylabel('FIR实际输出（Q1.15）')
-    ax[1].set_xlabel('采样点 n')
+    ax[1].set_ylabel('FIR output (Q1.15)')
+    ax[1].set_xlabel('Sample index n')
     ax[1].grid(True, alpha=0.35)
-    title = '真实硬件 FIR：输入与当前系数下的输出（N=%d' % n
+    title = 'Hardware FIR: input and output with current coefficients (N=%d' % n
     if err is not None:
-        title += '，逐点误差 ERR=%d' % err
-    title += '）'
+        title += ', bit-exact error ERR=%d' % err
+    title += ')'
     if meta.get('model'):
         title += '\n' + meta['model']
     ax[0].set_title(title, fontsize=11)

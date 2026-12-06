@@ -38,7 +38,7 @@ if ($SchedAbTest) { $argsGcc += @('-DFW_SCHED_AB_ONLY','-DFW_SIM_PRINT_ONLY','-W
 if ($SimPrintOnly) { $argsGcc += @('-DFW_SIM_PRINT_ONLY') }
 $inputs = @('startup.s','fir_hw/fir_demo.c','fir_hw/fir_latency.c','fir_hw/fir_stream.c','dma_hw/dma_demo.c') |
   ForEach-Object { Join-Path $fw $_ }
-$inputs += Join-Path $root 'src/audio/main_audio.c'
+$inputs += Join-Path $root 'src/audio/main_audio_2k.c'
 & arm-none-eabi-gcc @argsGcc @inputs -o $elf -lgcc
 if ($LASTEXITCODE -ne 0) { throw 'Firmware compilation/link failed' }
 & arm-none-eabi-objcopy -O binary $elf $bin
@@ -52,7 +52,7 @@ foreach ($width in @(32,64,128)) {
   & python (Join-Path $root 'tools/bin2mem_wide.py') $bin (Join-Path $out $name) --width $width
   if ($LASTEXITCODE -ne 0) { throw "Memory image conversion failed ($width)" }
 }
-$audioMain = Get-Item (Join-Path $root 'src/audio/main_audio.c')
+$audioMain = Get-Item (Join-Path $root 'src/audio/main_audio_2k.c')
 $sourceFiles = @(Get-ChildItem $fw -Recurse -File | Where-Object { $_.Extension -in @('.c','.h','.s','.ld') })
 $sourceFiles += $audioMain
 [ordered]@{

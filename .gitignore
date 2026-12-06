@@ -1,21 +1,34 @@
-# ---- ARM DesignStart Eval：版权限制，不得入库 ----
-src/m0-Kernel/*
-!src/m0-Kernel/README.md
+# 赛后归档白名单：只跟踪源码、testbench、约束、赛题与说明。
+/*
+!/.gitignore
+!/README.md
+!/src/
+!/constraints/
+!/challenge/
+!/assets/
+!/tools/
+/challenge/*
+!/challenge/03_phytium_fir_soc.pdf
 
-# ---- 本地文档仅保留赛题原文入库 ----
-/doc/*
-!/doc/赛题/
-/doc/赛题/*
-!/doc/赛题/3*.pdf
+# Arm 授权源码不再分发。
+/src/m0-Kernel/*
+!/src/m0-Kernel/README.md
 
-# ---- 完整 ARM 交付包（vendor，版权限制，不进库）----
-vendor/
-
-# ----Vivado生成物 ----
+# 构建、仿真与编辑器产物。
+**/__pycache__/
+*.pyc
 *.jou
 *.log
 *.str
-tight_setup_hold_pins.txt
+*.pb
+*.wdb
+*.vcd
+*.elf
+*.bin
+*.map
+*.mem
+*.bit
+*.dcp
 *.runs/
 *.cache/
 *.hw/
@@ -23,43 +36,35 @@ tight_setup_hold_pins.txt
 *.ip_user_files/
 *.gen/
 .Xil/
-
-# ----Vivado 工程目录（可重建，不入库）----
-project/
-
-# ----XSim仿真产物----
-xvlog.pb
-xelab.pb
 xsim.dir/
-*.wdb
-*.vcd
-src/sim/vec_fir/hw_out.txt
-
-# ----固件编译产物----
-*.elf
-*.bin
-*.map
-
-# ----Quartus生成物----
-db/
-incremental_db/
-output_files/
-
-# ----系统/编辑器----
+/src/sim/vec_fir/hw_out.txt
 Thumbs.db
 Desktop.ini
 .DS_Store
 *.swp
 
-# ----本地日志归档（构建/仿真/尖刀记录，不入库）----
-logs/
-
-# 固件编译产物（可重建）
-*.mem
-
-# ----提交材料/视频素材（本地整理，不入库）----
-video/
-提交/
-
-# ----Python 缓存----
-__pycache__/
+# Only the README architecture and maintained reproduction tools are tracked.
+/assets/*
+!/assets/architecture.tex
+!/assets/architecture.png
+/tools/*
+!/tools/build_firmware.ps1
+!/tools/build_audio_firmware.ps1
+!/tools/bin2mem_wide.py
+!/tools/build_board_wide.tcl
+!/tools/build_audio_demo.tcl
+!/tools/check_bram_reset.tcl
+!/tools/check_gray_report.tcl
+!/tools/program_fpga.tcl
+!/tools/demo.py
+!/tools/load_fir_coefficients.py
+!/tools/check_fir_rrmse.py
+!/tools/measure_uart_latency.py
+!/tools/plot_serial_wave.py
+!/tools/generate_audio_tones.py
+!/tools/requirements.txt
+!/tools/demo_coefficients/
+/tools/demo_coefficients/*
+!/tools/demo_coefficients/coeff_asymmetric_q15.csv
+!/tools/demo_coefficients/coeff_lowpass_q15.csv
+!/tools/demo_coefficients/make_demo_coefficients.m
